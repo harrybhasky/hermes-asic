@@ -75,6 +75,7 @@ module kairos_engine #(parameter integer IDX = 0) (
     input  wire        soft_reset,      // model Engine.reset(): clears architectural state, keeps imem/cfg
     // FIFOs (depth 4 each). host_push: visible to the engine from the next clock.
     input  wire        host_push,  input wire [31:0] host_wdata,  output wire txf_full,
+    output wire        txf_afull,       // start-of-clock TX FIFO count >= 3 (core needs it for peer_room)
     input  wire        host_pop,   output wire [31:0] host_rdata, output wire rxf_empty,
     // peer link: MOV PEER pushes into engine (IDX+1) % NENG
     output wire        peer_push,  output wire [31:0] peer_wdata,
@@ -105,7 +106,8 @@ Engine details the model fixes and that are easy to miss:
   engine-index order (highest IDX wins a set/clear conflict). WAIT/IRQ read `irq_in` as of the start of the clock.
 - FIFO pushes are judged against the count at the start of the clock (host push first, then peer push) and
   land at the end of the clock; engine PULL/autopull pops inside the clock. So
-  `peer_room = (txf_count_at_start + host_push_this_clock + 0) < 4` — no path from this clock's pops.
+  `peer_room = (txf_count_at_start + host_push_this_clock) < 4`, i.e. in signals:
+  `peer_room = !txf_full && !(host_push && txf_afull)` — no path from this clock's pops.
 
 ## kairos_core — model `Chip` (without the loader)
 

@@ -41,7 +41,6 @@ class Lockstep:
         self.mismatches = 0
         self.first = []
         self.soft_resets = 0
-        self.rx_mod_fixups = 0   # clocks where the model's (cnt+1)%period differs from RTL wrap-to-0
         self.levels = []         # per clock: driven level or None
         self._last_in = {}
 
@@ -130,15 +129,7 @@ class Lockstep:
         if lvl is not None and drive:
             self._cmp("line_level", int(d.line_level.value), lvl)
         self.levels.append(lvl)
-        pre_cnt = m.rx_cnt
-        edge = m.rx_prev is not None and lin != m.rx_prev
         m.rx_step(lin)
-        if m.period and m.enc in (ENC["nrz"], ENC["nrzi"]) and m.rx_synced:
-            # Documented divergence: RTL wraps to 0 when cnt+1 >= period instead of (cnt+1) % period.
-            cm = 0 if edge else pre_cnt
-            if cm + 1 > m.period:
-                m.rx_cnt = 0
-                self.rx_mod_fixups += 1
         if cfg is not None:
             m.cfg(*cfg)
         if lvl is not None:
@@ -153,8 +144,7 @@ class Lockstep:
         self.clocks += 1
 
     def report(self, log):
-        log.info("%s: %d clocks, %d mismatches, %d rx-modulo fixups", self.name, self.clocks,
-                 self.mismatches, self.rx_mod_fixups)
+        log.info("%s: %d clocks, %d mismatches", self.name, self.clocks, self.mismatches)
         for s in self.first:
             log.error("  %s", s)
 
@@ -219,11 +209,6 @@ async def test_loopback_encodings(dut):
             data = [first] + [rng.getrandbits(1) for _ in range(95)]
             got = await run_frame(ls, data, tail=3 * period)
             ls.check(dut._log)
-            if enc.startswith("manchester") and period < 5:
-                # Model DPLL: a mid-bit edge is accepted only if rx_cnt (= distance - 1) > 3*period//4,
-                # which never holds for period 3 or 4, so Manchester decoding needs period >= 5.
-                # Lockstep (above) still has to match; decoding is not checked.
-                continue
             assert got[:len(data)] == data, f"{enc} p{period}: decoded {got[:len(data)]} != {data}"
 
 
@@ -266,6 +251,25 @@ async def test_crc(dut):
         tok = [rng5.getrandbits(1) for _ in range(11)]
         crc, _ = await crc_run(dut, f"crc5-token{k}", 5, 0x05, 1, tok)
         assert rev(crc, 5) ^ 0x1F == crc5_usb_ref(tok), hex(crc)
+
+    # crc_enable = 2: the CRC follows decoded RX bits only (NRZ loopback, TX bits are not counted)
+    ls = Lockstep(dut, "crc16 on rx")
+    await ls.reset()
+    await ls.configure(crc_poly_lo=0x005, crc_poly_mid=0x008, crc_width=16, crc_init=1, crc_enable=2,
+                       bit_period_lo=4, enc_mode=ENC["nrz"])
+    frame = [0] + bytes_lsb_first(data)
+    got = await run_frame(ls, frame, tail=1)
+    ls.check(dut._log)
+    assert got[:len(frame)] == frame
+    ref = LineUnit()
+    ref.width, ref.poly, ref.crc, ref.crc_enable = 16, 0x8005, 0xFFFF, 2
+    for b in frame:
+        ref.crc_bit(b, 2)
+    # trailing bits decoded after the frame (line idles at the last level) also count; compare up to them
+    extra = len(got) - len(frame)
+    for b in got[len(frame):]:
+        ref.crc_bit(b, 2)
+    assert int(dut.crc.value) == ref.crc, f"rx crc {int(dut.crc.value):#x} != {ref.crc:#x} ({extra} extra bits)"
 
     # MOV CRC in the same clock as a CRC update: the write wins
     ls = Lockstep(dut, "crc write wins")
@@ -371,7 +375,8 @@ async def random_seq(dut, seed, clocks):
     await ls.reset()
     await ls.configure(bit_period_lo=rng.randint(1, 10), enc_mode=rng.randint(0, 3),
                        stuff_len=rng.choice([0, 0, 3, 5, 6]), stuff_mode=rng.randint(0, 1),
-                       crc_poly_lo=rng.getrandbits(12), crc_width=rng.randint(0, 33), crc_init=1, crc_enable=1)
+                       crc_poly_lo=rng.getrandbits(12), crc_width=rng.randint(0, 33), crc_init=1,
+                       crc_enable=rng.randint(0, 3))
     in_mode = rng.choice(["loop", "loop", "noise", "loopflip"])
     toggle = rng.choice([0.02, 0.1, 0.3])
     noise = 1
@@ -408,20 +413,19 @@ async def random_seq(dut, seed, clocks):
 async def test_random_lockstep(dut):
     seqs = int(os.environ.get("LINE_SEQS", "100"))
     clocks = int(os.environ.get("LINE_CLOCKS", "2000"))
-    total = mism = fix = driven = soft = 0
+    total = mism = driven = soft = 0
     bad = []
     for seed in range(seqs):
         ls = await random_seq(dut, 1000 + seed, clocks)
         total += ls.clocks
         mism += ls.mismatches
-        fix += ls.rx_mod_fixups
         driven += sum(lv is not None for lv in ls.levels)
         soft += ls.soft_resets
         if ls.mismatches:
             ls.report(dut._log)
             bad.append(seed)
     dut._log.info("random lockstep: %d sequences, %d clocks (%d with line driven, %d soft resets), "
-                  "%d mismatches, %d rx-modulo fixups", seqs, total, driven, soft, mism, fix)
+                  "%d mismatches", seqs, total, driven, soft, mism)
     assert mism == 0, f"mismatching seeds: {bad}"
 
 
@@ -454,8 +458,8 @@ def manchester_wave(bits, period, jitter, rng):
 @cocotb.test()
 async def test_manchester_jitter(dut):
     """Report-only: bit error rate of Manchester RX at period 6 with +-1 clock edge jitter."""
-    period, nbits = 6, 600
-    for jitter in (False, True):
+    nbits = 600
+    for period, jitter in ((6, False), (6, True), (10, True), (12, True)):
         errs = total = 0
         for seed in range(4):
             rng = random.Random(500 + seed)

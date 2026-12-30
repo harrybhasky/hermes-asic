@@ -89,7 +89,9 @@ def gen_py(spec):
 
 
 def gen_vh(spec):
-    L = [f"// {BANNER}.", f"// Kairos ISA version {spec['version']}.", "", "`ifndef KAIROS_ISA_VH", "`define KAIROS_ISA_VH", ""]
+    # No include guard: these are module-scoped localparams, so every module must include the file itself.
+    L = [f"// {BANNER}.", f"// Kairos ISA version {spec['version']}.",
+         "// Include inside each module body (no include guard on purpose).", ""]
     L.append(f"localparam integer KISA_VERSION = {spec['version']};")
     L.append(f"localparam integer KISA_IMEM_DEPTH = {spec['imem_depth']};")
     L.append("")
@@ -124,7 +126,7 @@ def gen_vh(spec):
     L.append("")
     for name, idx in spec["reserved_pins"].items():
         L.append(f"localparam integer KPIN_{name.upper()} = {idx};")
-    L += ["", "`endif", ""]
+    L += [""]
     return "\n".join(L)
 
 

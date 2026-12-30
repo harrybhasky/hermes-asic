@@ -559,3 +559,11 @@ def test_wait_edge_on_uo_pin_driven_by_other_engine():
     c.run(30)
     # uo2 goes high at the end of clock 10, so the edge is seen on clock 11 and NOW is read on clock 12.
     assert c.host_pop(0) == 12
+
+
+def test_unused_opcode_halts():
+    c = Chip()
+    c.load(0, assemble("nop\n.word 0x80000000\n nop\n"))     # opcode 16 is unused
+    c.run(10)
+    e = c.engines[0]
+    assert e.halted and e.pc == 1 and e.retired == 1

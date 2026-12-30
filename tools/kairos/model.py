@@ -312,7 +312,11 @@ class Engine:
             self.delay -= 1
             return
         word = self.imem[self.pc]
-        name, f, side, delay = decode(word)
+        try:
+            name, f, side, delay = decode(word)
+        except ValueError:             # [RULE] unused opcodes (16-31) halt the engine like BRK
+            self.halted = True
+            return
         if side is not None and self.c("side_count"):
             self.write_pins(self.c("side_base"), self.c("side_count"), side, bool(self.c("side_pindir")), 2)
         result = getattr(self, "op_" + name)(f)

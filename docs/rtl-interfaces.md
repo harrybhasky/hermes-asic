@@ -92,8 +92,9 @@ module kairos_engine #(parameter integer IDX = 0) (
     input  wire [7:0]  irq_in,
     output wire [7:0]  irq_set, output wire [7:0] irq_clr,
     // debug / status
-    output wire        halted,
-    output wire [5:0]  pc
+    output wire        halted,          // BRK or an unused opcode (16-31) halts the engine
+    output wire [5:0]  pc,
+    output wire        retire           // 1 in a clock where an instruction completes (model Engine.retired += 1)
 );
 ```
 `pin_we/pin_wv` already include the in-engine priority (line > side-set > OUT/SET/MOV). The core picks the

@@ -1,46 +1,49 @@
 # hermes-asic-janestreet
 
-Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/).
+This is my entry for Jane Street's [protocol emulator ASIC challenge](https://blog.janestreet.com/protocol-emulator-asic-competition/). If they like your design, they pay to get it fabricated on a Tiny Tapeout shuttle, which is honestly the main reason I'm doing this. Getting a real chip I designed back in the mail sounds insane.
 
-The goal is a small reprogrammable protocol engine on Tiny Tapeout (IHP SG13CMOS5L 130 nm, 8x4 tiles). Protocols are written as firmware for the engine instead of fixed logic. The baseline is UART/SPI/I2C, with low-speed USB and 10BASE-T as stretch goals.
+## what I'm trying to build
 
-Deadline: 2027-01-18 23:59 AoE. Tapeout target: TTIHP27a (March 2027).
+The idea is a tiny chip that can "speak" different hardware protocols (UART, SPI, I2C, maybe USB and Ethernet if I get time) without each one being hardwired. Instead there's a small engine inside with its own little instruction set (read a pin, set a pin, wait N cycles, shift bits around), and each protocol is just a program you load into it. So if someone wants a protocol I never thought about, they write a new program instead of needing a new chip.
 
-Status: research done. The Tiny Tapeout flow is set up with a placeholder design (a UART TX that repeats one byte); the architecture proposal in `research/architecture-proposal.md` is awaiting review, and no engine RTL has been written yet.
+It's kind of like the PIO blocks on the Raspberry Pi RP2040, which is where a lot of the inspiration comes from.
 
-## Layout
+The chip itself is going on IHP's 130nm process through Tiny Tapeout, and I get an 8x4 tile area, roughly 1 mm². That sounds like a lot until you realise how fast flip-flops eat it.
 
-```
-src/                 RTL (placeholder: src/project.v, top tt_um_harrybhasky_protoemu) + LibreLane config
-test/                cocotb testbench (RTL and gate-level)
-docs/info.md         datasheet text used by the TT docs action
-info.yaml            TT project metadata (8x4 tiles, 50 MHz)
-research/            notes gathered before starting the design
-  README.md          summary + key facts + tool list (read this first)
-  competition.md     rules, FAQ, IO/clock limits, submission checklist, links
-  toolflow-precheck-pdk.md
-  hardcaml-and-entrants.md
-  prior-art.md       PIO, PRU, FlexIO, XMOS, PRISM, area costs
-  protocols.md       timing/electrical notes per protocol
-  demo-board-fpga.md demo board pin map, program loading, FPGA options
-  link-notes.md      notes from the links in the original post
-  architecture-proposal.md  candidate engine architectures + recommendation (draft)
-  entrants/          short digests of other public entries
-  entrants.tsv
-scripts/
-  clone_refs.sh      re-clones the reference repos into refs/ (not committed, ~2.5 GB)
-```
+## where it's at
 
-## Setup
+- Read through the rules, the Tiny Tapeout docs, and a bunch of other people's entries. My notes are in `research/`
+- Got the Tiny Tapeout flow working end to end with a dummy design (a UART that just keeps sending the same byte), so at least the build/test pipeline isn't going to surprise me later
+- Currently figuring out the actual architecture (`research/architecture-proposal.md`). No real engine RTL yet
+
+Deadline is Jan 18, 2027, so this is going to be a busy few weeks.
+
+## repo stuff
+
+- `src/`: the Verilog (just the placeholder for now)
+- `test/`: cocotb tests, both RTL and gate level
+- `docs/info.md`: the datasheet page Tiny Tapeout builds
+- `research/`: all my notes (rules, toolflow, how PIO works, protocol timings, the demo board, etc.)
+- `scripts/clone_refs.sh`: pulls down the reference repos I was reading into `refs/` (not committed, it's like 2.5 GB)
+
+## running it
+
+You need Python, Icarus Verilog and cocotb for the tests:
 
 ```
-# reference material (optional, read-only)
-bash scripts/clone_refs.sh
+cd test
+pip install -r requirements.txt
+make -B
+```
 
-# toolchain (Linux box does hardening)
-python3 -m venv ~/ttsetup/venv && source ~/ttsetup/venv/bin/activate
-pip install librelane==3.1.0 cocotb==2.1.0 pytest==8.4.2
+To build the actual chip layout locally you also need Docker and LibreLane (I use 3.1.0). I run that part on a Linux machine because my laptop doesn't have enough RAM:
+
+```
 export PDK_ROOT=~/ttsetup/pdk PDK=ihp-sg13cmos5l
+pip install librelane==3.1.0
+git clone https://github.com/TinyTapeout/tt-support-tools tt
+./tt/tt_tool.py --pdk $PDK --create-user-config
+./tt/tt_tool.py --pdk $PDK --harden
 ```
 
-Plus Docker, iverilog, verilator, gtkwave/surfer, KLayout and the OSS CAD Suite (yosys, sby, eqy). See `research/README.md` for the full list and versions.
+GitHub Actions runs the same flow plus the Tiny Tapeout precheck on every push.

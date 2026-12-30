@@ -5,3 +5,14 @@ sim_build/
 *.fst
 *.vcd
 __pycache__/
+
+# Tiny Tapeout flow (from ttihp-verilog-template)
+.idea
+*.fst.hier
+tt/
+tt_submission
+src/user_config.json
+src/config_merged.json
+test/sim_build
+test/results.xml
+test/gate_level_netlist.v

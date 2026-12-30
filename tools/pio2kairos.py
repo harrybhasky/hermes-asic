@@ -183,7 +183,6 @@ def parse(src, program=None):
             chosen.append((n, s))
     ps = PioSource(program, [], {}, set(), {})
     sym = {}
-    pending_wrap = []
     for n, s in glob + chosen:
         low = s.lower()
         if low.startswith(".define"):
@@ -245,7 +244,6 @@ def parse(src, program=None):
         ps.instrs.append(PioInstr(n, s, op.lower(), rest.strip(), side, delay, len(ps.instrs)))
     ps.defines.update({k: v for k, v in sym.items() if k not in ps.labels})
     ps._sym = sym
-    del pending_wrap
     return ps
 
 
@@ -685,7 +683,6 @@ def translate(src, program=None, setup=None, name=None):
         if kind == "unsupported":
             tr.unsupported.append(f"init `{init}`: {note}")
         pro.extend(lines)
-    needs_jump = bool(pro) and entry_addr != 0 or (not pro and entry_addr != 0)
     if pro or entry_addr != 0:
         if computed:
             tr.unsupported.append("computed jump (OUT/MOV PC) needs every instruction at its PIO address, but "
@@ -699,9 +696,7 @@ def translate(src, program=None, setup=None, name=None):
                 ctx.extra_addr_labels.add(entry_addr)
             if entry_addr != 0:
                 pro.append(f"jmp {ent_lab}")
-            needs_jump = entry_addr != 0
     tr.prologue = pro
-    del needs_jump
     if computed and origin:
         tr.notes.append(f".origin {origin}: padded with {origin} words so computed jumps keep their addresses")
 
@@ -752,9 +747,6 @@ def translate(src, program=None, setup=None, name=None):
         if addr == pio_wrap:
             out.append(".wrap")
     tr.kasm = "\n".join(out) + "\n"
-    if not computed and pio_wrap_target == 0 and pro:
-        # .wrap_target defaults to the first word in kasm; the prologue must not be part of the loop
-        pass
     if tr.ok:
         try:
             tr.program = kasm_assemble(tr.kasm, tr.name)

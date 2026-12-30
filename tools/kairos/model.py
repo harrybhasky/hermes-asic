@@ -12,6 +12,14 @@ directly with Chip.load(). Rules that the RTL has to follow are marked [RULE].
        (TX room/busy, RX bits, CRC). Bits pushed by OUT LINE can be sent from the next clock, bits
        decoded this clock can be read by IN LINE from the next clock, and CFG writes take effect
        from the next clock. If MOV CRC and a line CRC update hit the same clock, the MOV wins.
+[RULE] FIFOs are judged at the start of the clock and change at its end: a push (host or peer) is
+       accepted if count_at_start + earlier accepted pushes this clock < 4 (host before peer), and
+       pushed words become visible next clock. A host pop returns the head as of the start of the
+       clock and removes it at the end. Engine PULL/OUT-autopull pop inside the clock.
+[RULE] IRQ flags: set/clear requests commit at the end of the clock in engine-index order, so the
+       highest-numbered engine wins a same-clock conflict.
+[RULE] soft reset (Chip.load / Engine.reset) clears all engine registers, both FIFOs and the line
+       unit (back to power-on values); it keeps imem and cfg words. IRQ flags and pins are kept.
 [RULE] For each pin, the highest-numbered engine that writes it in a clock wins. Inside one engine,
        line TX beats side-set, which beats OUT/SET/MOV. Pins hold their last value (sticky).
 """
@@ -222,12 +230,12 @@ class Engine:
         self.index = index
         self.imem = [0] * SPEC["imem_depth"]
         self.cfgw = {"cfg0": 0, "cfg1": 0, "cfg2": 0, "cfg3": 0}
-        self.line = LineUnit()
-        self.txf = []     # host/peer -> engine
-        self.rxf = []     # engine -> host
         self.reset()
 
     def reset(self):
+        self.line = LineUnit()   # power-on values: poly 0, width 32, init 0, period 0, all queues empty
+        self.txf = []            # host/peer -> engine
+        self.rxf = []            # engine -> host
         self.pc = 0
         self.x = self.y = 0
         self.isr = self.osr = 0
@@ -564,6 +572,8 @@ class Chip:
         self.out_dir = [0] * 32
         self.out_val[LOADER_TX_PIN] = 1
         self._prev_in = (0, 0, list(self.out_val))
+        self._host_push_req = {}
+        self._host_pop_req = set()
 
     # ---- program loading (stands in for the UART loader)
     def load(self, engine, program):
@@ -608,7 +618,9 @@ class Chip:
         self._irq_staged.append((idx, val))
 
     def peer_room(self, peer):
-        return len(peer.txf) + self._peer_staged.count(peer) < FIFO_DEPTH
+        # start-of-clock count, so the answer does not depend on the order engines run in
+        host = 1 if peer.index in self._host_push_req else 0
+        return self._txf_len0[peer.index] + host + self._peer_staged.count(peer) < FIFO_DEPTH
 
     def stage_peer(self, peer, val):
         self._peer_staged.append(peer)
@@ -616,15 +628,22 @@ class Chip:
 
     # ---- host side
     def host_push(self, engine, value):
+        """Request a push for the next clock (RTL: host_push high during that clock).
+        Accepted if the FIFO is not full now; the word is visible to the engine one clock later."""
         e = self.engines[engine]
-        if len(e.txf) >= FIFO_DEPTH:
+        if engine in self._host_push_req or len(e.txf) >= FIFO_DEPTH:
             return False
-        e.txf.append(value & M32)
+        self._host_push_req[engine] = value & M32
         return True
 
     def host_pop(self, engine):
+        """Pop during the next clock (RTL: host_pop high during that clock, host_rdata combinational).
+        Returns the current head; it is removed at the end of that clock."""
         e = self.engines[engine]
-        return e.rxf.pop(0) if e.rxf else None
+        if engine in self._host_pop_req or not e.rxf:
+            return None
+        self._host_pop_req.add(engine)
+        return e.rxf[0]
 
     # ---- outputs as seen on the tt_um ports
     def outputs(self):
@@ -647,6 +666,7 @@ class Chip:
         self._irq_staged = []
         self._peer_staged = []
         self._peer_vals = []
+        self._txf_len0 = [len(e.txf) for e in self.engines]
         for e in self.engines:
             e.clock()
         # commit
@@ -655,8 +675,14 @@ class Chip:
             (self.out_dir if is_dir else self.out_val)[idx] = val
         for idx, val in self._irq_staged:
             self.irq[idx] = val
+        for i in sorted(self._host_pop_req):
+            self.engines[i].rxf.pop(0)
+        for i, val in sorted(self._host_push_req.items()):
+            self.engines[i].txf.append(val)
         for peer, val in self._peer_vals:
             peer.txf.append(val)
+        self._host_pop_req = set()
+        self._host_push_req = {}
         self._prev_in = (*self._synced(), prev_vals)
         self._sync = [(self.ui_in, self.uio_in)] + self._sync[:-1]
         self.now = (self.now + 1) & M32

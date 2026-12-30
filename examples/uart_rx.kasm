@@ -1,0 +1,17 @@
+; 8N1 UART receiver on ui0, PIO style: 8 engine ticks per bit, clkdiv = clk / (8 * baud).
+; Each received byte is pushed to the host FIFO in bits [31:24].
+.program uart_rx
+.in_base ui0
+.shift in right auto 8
+.clkdiv 54
+start:
+    wait low ui0                ; start bit
+    set x, 7                [10]; skip to the middle of data bit 0 (1.5 bits)
+bit:
+    in pins, 1
+    jmp x--, bit            [6]
+    jmp !pin ui0, bad           ; stop bit must be high
+    jmp start
+bad:
+    wait high ui0               ; framing error: resync on idle
+.wrap

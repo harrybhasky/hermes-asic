@@ -1,0 +1,15 @@
+; 8N1 UART transmitter, PIO style: 8 engine ticks per bit, baud = clk / (8 * clkdiv).
+; Host pushes one byte per FIFO word (low 8 bits are sent, LSB first).
+.program uart_tx
+.side_set 1
+.side_base uo0
+.out_base  uo0 1
+.shift out right auto 8
+.clkdiv 54                      ; 50 MHz / (8 * 54) = 115741 baud (+0.47 %)
+.wrap_target
+    pull block       side 1 [7] ; stop bit / idle high, wait for data
+    set x, 7         side 0 [7] ; start bit
+bit:
+    out pins, 1                 ; data bit
+    jmp x--, bit            [6]
+.wrap

@@ -1,0 +1,449 @@
+"""Tests for the ISA generator, assembler and golden model.
+
+Where possible the expected values come from an independent oracle (zlib, a hand-written
+decoder, exact edge timestamps) rather than from the model itself.
+"""
+import pathlib
+import random
+import subprocess
+import sys
+import zlib
+
+import pytest
+
+from kairos.asm import AsmError, assemble, decode, encode, INS, ENUMS
+from kairos.model import Chip
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+EX = ROOT / "examples"
+
+
+def prog(path):
+    return assemble((EX / path).read_text(), path)
+
+
+def pin_trace(chip, cycles, pin, feed=None):
+    """Run and record the value of one output pin (index 0-15) after every clock."""
+    out = []
+    for c in range(cycles):
+        if feed:
+            feed(chip, c)
+        chip.clock()
+        out.append(chip.out_val[pin])
+    return out
+
+
+def edges(trace):
+    return [i for i in range(1, len(trace)) if trace[i] != trace[i - 1]]
+
+
+def uart_decode(trace, bit, starts=None):
+    """Independent UART decoder: find falling edges on an idle-high line, sample mid-bit.
+    If `starts` is a list, the index of each frame's start edge is appended to it."""
+    out, i = [], 1
+    while i < len(trace):
+        if trace[i - 1] == 1 and trace[i] == 0:
+            mid = i + bit // 2
+            if mid + 9 * bit >= len(trace):
+                break
+            assert trace[mid] == 0, "start bit glitch"
+            byte = sum(trace[mid + (k + 1) * bit] << k for k in range(8))
+            assert trace[mid + 9 * bit] == 1, "missing stop bit"
+            out.append(byte)
+            if starts is not None:
+                starts.append(i)
+            i = mid + 9 * bit
+        i += 1
+    return out
+
+
+# --------------------------------------------------------------------------- generator / encoding
+def test_generated_files_up_to_date():
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "gen_isa.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_encode_decode_roundtrip_random():
+    rng = random.Random(1)
+    for _ in range(3000):
+        name = rng.choice(list(INS))
+        fields = {}
+        for f, spec in INS[name]["fields"].items():
+            width = spec["msb"] - spec["lsb"] + 1
+            if "enum" in spec:
+                fields[f] = rng.choice(list(ENUMS[spec["enum"]].values()))
+            else:
+                fields[f] = rng.randrange(1 << width)
+        side = rng.choice([None, rng.randrange(16)])
+        delay = rng.randrange(32)
+        w = encode(name, fields, side, delay)
+        assert decode(w) == (name, fields, side, delay)
+
+
+def test_field_overflow_is_rejected():
+    with pytest.raises(AsmError):
+        assemble("set x, 40000")          # 15-bit immediate
+    with pytest.raises(AsmError):
+        assemble("nop [32]")              # 5-bit delay
+    with pytest.raises(AsmError):
+        assemble("out pins, 33")
+
+
+def test_assembler_errors_carry_line_numbers():
+    with pytest.raises(AsmError) as e:
+        assemble("nop\nfrobnicate x\n")
+    assert e.value.line == 2
+
+
+def test_program_too_long():
+    with pytest.raises(AsmError):
+        assemble("nop\n" * 65)
+
+
+def test_labels_and_expressions():
+    p = assemble(".define N 3\nstart:\n nop\nloop: jmp x--, loop\n jmp start\n set x, (N+1)*2 << 1\n")
+    assert decode(p.words[1])[1]["addr"] == 1
+    assert decode(p.words[2])[1]["addr"] == 0
+    assert decode(p.words[3])[1]["imm"] == 16
+
+
+# --------------------------------------------------------------------------- timing contract
+def test_delay_timing_is_exact():
+    # set pins 1 (1+3 ticks) then set pins 0 (1+5 ticks): period exactly 10 clocks.
+    c = Chip()
+    c.load(0, assemble(".set_base uo1 1\n set pins, 1 [3]\n set pins, 0 [5]\n"))
+    e = edges(pin_trace(c, 200, 9))
+    assert len(e) > 30
+    assert {b - a for a, b in zip(e[0::2], e[2::2])} == {10}
+    assert {b - a for a, b in zip(e, e[1:])} == {4, 6}
+
+
+def test_clkdiv_scales_ticks():
+    c = Chip()
+    c.load(0, assemble(".clkdiv 3\n.set_base uo1 1\n set pins, 1\n set pins, 0\n"))
+    e = edges(pin_trace(c, 200, 9))
+    assert {b - a for a, b in zip(e, e[1:])} == {3}
+
+
+def test_side_set_and_wrap():
+    src = """
+    .side_set 2
+    .side_base uo2
+    nop side 1
+    .wrap_target
+    nop side 2
+    nop side 3
+    .wrap
+    """
+    c = Chip()
+    c.load(0, assemble(src))
+    seq = []
+    for _ in range(7):
+        c.clock()
+        seq.append(c.out_val[10] | c.out_val[11] << 1)
+    assert seq == [1, 2, 3, 2, 3, 2, 3]
+
+
+# --------------------------------------------------------------------------- UART programs
+def test_uart_tx_pio_style():
+    c = Chip()
+    c.load(0, prog("uart_tx.kasm"))
+    data = [0x48, 0x00, 0xFF, 0xA5, 0x5A]
+    for b in data:
+        assert c.host_push(0, b) or True
+    sent = []
+
+    def feed(chip, cyc):
+        if len(sent) < len(data) and chip.host_push(0, data[len(sent)]):
+            sent.append(1)
+    c2 = Chip()
+    c2.load(0, prog("uart_tx.kasm"))
+    trace = pin_trace(c2, 8 * 54 * 11 * (len(data) + 1), 8, feed)
+    assert uart_decode(trace, 8 * 54) == data
+
+
+def test_uart_tx_deadline_has_exact_bit_period():
+    c = Chip()
+    c.load(0, prog("uart_tx_deadline.kasm"))
+    data = list(range(0x30, 0x30 + 12))
+    queue = list(data)
+
+    def feed(chip, cyc):
+        if queue and chip.host_push(0, queue[0]):
+            queue.pop(0)
+    trace = pin_trace(c, 434 * 11 * (len(data) + 1), 8, feed)
+    starts = []
+    assert uart_decode(trace, 434, starts) == data
+    assert len(starts) == len(data)
+    # every edge inside a frame is an exact multiple of 434 clocks after that frame's start edge
+    e = edges(trace)
+    for s in starts:
+        frame = [i for i in e if s <= i < s + 434 * 10]
+        assert all((i - s) % 434 == 0 for i in frame), frame
+
+
+def test_uart_rx():
+    bit = 8 * 54
+    data = [0x48, 0x69, 0x00, 0xFF, 0x81]
+    wave = [1] * 300
+    for b in data:
+        wave += [0] * bit + sum(([(b >> k) & 1] * bit for k in range(8)), []) + [1] * bit * 2
+    wave += [1] * 2000
+    c = Chip()
+    c.load(0, prog("uart_rx.kasm"))
+    got = []
+    for cyc, v in enumerate(wave):
+        c.ui_in = v
+        c.clock()
+        w = c.host_pop(0)
+        if w is not None:
+            got.append(w >> 24)
+    assert got == data
+
+
+# --------------------------------------------------------------------------- line unit
+LINE_TX = """
+.shift out right auto 8
+.set_base {pin} 1
+.line_out {pin}
+    set pins, {idle}           ; firmware sets the idle level before the first frame
+    cfg crc_poly, {poly}
+    cfg crc_width, {width}
+    cfg crc_init, {init}
+    cfg crc_enable, 1
+    cfg enc_mode, {enc}
+    cfg stuff_len, {stuff}
+    cfg stuff_mode, {smode}
+    cfg bit_period, {period}
+.wrap_target
+    out line, 8
+.wrap
+"""
+
+LINE_RX = """
+.shift in right auto 8
+.line_in {pin}
+    cfg enc_mode, {enc}
+    cfg stuff_len, {stuff}
+    cfg stuff_mode, {smode}
+    cfg bit_period, {period}
+.wrap_target
+    in line, 8
+.wrap
+"""
+
+
+IDLE = {"nrz": 0, "nrzi": 1, "manchester": 0, "manchester_inv": 1}
+
+
+def line_chip(enc, period, stuff=0, smode=0, poly=0x04C11DB7, width=0, init=1, pin="v0", idle=None):
+    kw = dict(pin=pin, poly=poly, width=width, init=init, enc=enc, stuff=stuff, smode=smode, period=period,
+              idle=IDLE[enc] if idle is None else idle)
+    c = Chip()
+    c.load(0, assemble(LINE_TX.format(**kw)))
+    c.load(1, assemble(LINE_RX.format(**kw)))
+    return c
+
+
+def run_line(c, data, max_cycles, trace_pin=None):
+    queue, got, trace = list(data), [], []
+    for _ in range(max_cycles):
+        if queue and c.host_push(0, queue[0]):
+            queue.pop(0)
+        c.clock()
+        if trace_pin is not None:
+            trace.append(c.out_val[trace_pin])
+        w = c.host_pop(1)
+        if w is not None:
+            got.append(w >> 24)
+        if not queue and not c.engines[0].line.busy() and not c.engines[0].txf and len(got) >= len(data):
+            break
+    return got, trace
+
+
+def test_crc32_matches_zlib():
+    data = bytes(range(0, 200, 7)) + b"Kairos"
+    c = line_chip("nrz", period=2)
+    run_line(c, data, 10000)
+    crc = c.engines[0].line.crc
+    rev = int(f"{crc:032b}"[::-1], 2)
+    assert rev ^ 0xFFFFFFFF == zlib.crc32(data)
+
+
+def test_crc5_usb_token():
+    # USB SETUP token addr 0 endp 0: CRC5 = 0b01000 (transmitted inverted, LSB first in the spec tables)
+    # Independent reference computed bit by bit here, then compared with the line unit.
+    bits = [0] * 11
+    ref = 0b11111
+    for b in bits:
+        fb = ((ref >> 4) & 1) ^ b
+        ref = (ref << 1) & 0x1F
+        if fb:
+            ref ^= 0x05
+    c = Chip()
+    c.load(0, assemble("""
+    .shift out right
+    .line_out v0
+        cfg crc_poly, 5
+        cfg crc_width, 5
+        cfg crc_init, 1
+        cfg crc_enable, 1
+        cfg bit_period, 2
+        set x, 0
+        mov osr, x
+        out line, 11
+    end: jmp end
+    """))
+    c.run(200)
+    assert c.engines[0].line.crc == ref
+    # Known token SETUP addr 0 endp 0 = 0x2D 0x00 0x10. The CRC5 sits in bits 7:3 of the last byte, sent
+    # LSB first, i.e. the wire carries the inverted CRC MSB first: 0,1,0,0,0.
+    inv = ref ^ 0x1F
+    wire = [(inv >> (4 - i)) & 1 for i in range(5)]
+    assert wire == [(0x10 >> (3 + i)) & 1 for i in range(5)]
+
+
+@pytest.mark.parametrize("enc,period", [("nrz", 5), ("nrzi", 4), ("manchester", 6), ("manchester_inv", 8)])
+def test_line_loopback(enc, period):
+    data = [0x80 if enc == "nrzi" else 0x55, 0x55, 0x00, 0xFF, 0x3C, 0xA7, 0x01]
+    c = line_chip(enc, period)
+    got, _ = run_line(c, data, 20000)
+    assert got == data
+
+
+def test_usb_style_nrzi_stuffing_on_the_wire():
+    data = [0x80, 0xFF, 0xFF, 0x7E, 0x00]          # SYNC then long runs of ones
+    c = line_chip("nrzi", period=4, stuff=6, smode=0, pin="uo0")
+    got, trace = run_line(c, data, 20000, trace_pin=8)
+    assert got == data
+    # independent decode of the wire: NRZI with idle level 1, 4 clocks per bit, sample mid-cell
+    first = trace.index(0)
+    raw, level = [], 1
+    for k in range((len(trace) - first) // 4):
+        v = trace[first + 4 * k + 2]
+        raw.append(1 if v == level else 0)
+        level = v
+    sent_bits = [(b >> i) & 1 for b in data for i in range(8)]
+    destuffed, run, skip = [], 0, False
+    for b in raw:
+        if skip:
+            assert b == 0, "stuff bit must be 0"
+            skip, run = False, 0
+            continue
+        destuffed.append(b)
+        run = run + 1 if b else 0
+        if run == 6:
+            skip = True
+    assert destuffed[:len(sent_bits)] == sent_bits
+    assert len(raw) - len(destuffed) >= 2, "expected stuff bits after runs of six ones"
+
+
+def test_can_style_stuffing_loopback():
+    data = [0x00, 0x00, 0xFF, 0xFF, 0x0F, 0xF0]
+    c = line_chip("nrz", period=6, stuff=5, smode=1, idle=1)    # CAN idles recessive (1)
+    got, _ = run_line(c, data, 20000)
+    assert got == data
+    assert c.engines[1].line.stuff_err == 0
+
+
+# --------------------------------------------------------------------------- control flow, ALU, IRQ, pins
+def test_alu_cmp_call_ret():
+    src = """
+    .shift in left auto 32
+        set x, 100
+        add x, 23            ; 123
+        set y, 5
+        shl y, 4             ; 80
+        call sub
+        cmp x, y
+        jmp lt, bad
+        in x, 32             ; push 123+80 = 203
+    done: jmp done
+    sub:
+        add x, y             ; x = 203
+        ret
+    bad: brk
+    """
+    c = Chip()
+    c.load(0, assemble(src))
+    c.run(50)
+    assert c.host_pop(0) == 203
+    assert not c.engines[0].halted
+
+
+def test_wait_timeout_sets_flag():
+    src = """
+    .shift in left auto 32
+        set y, 20
+        wait high ui5 timeout
+        jmp timeout, to
+        set x, 1
+        jmp out
+    to: set x, 2
+    out: in x, 32
+    end: jmp end
+    """
+    c = Chip()
+    c.load(0, assemble(src))
+    c.run(60)
+    assert c.host_pop(0) == 2
+    c = Chip()
+    c.load(0, assemble(src))
+    c.ui_in = 1 << 5
+    c.run(60)
+    assert c.host_pop(0) == 1
+
+
+def test_irq_handshake_between_engines():
+    a = """
+    .set_base uo1 1
+        irq wait 3          ; set flag 3 and wait until engine 1 clears it
+        set pins, 1
+    end: jmp end
+    """
+    b = """
+        set x, 10
+    d:  jmp x--, d          ; burn ~11 ticks
+        wait irq 3          ; wait for flag set, then clear it
+    end: jmp end
+    """
+    c = Chip()
+    c.load(0, assemble(a))
+    c.load(1, assemble(b))
+    trace = pin_trace(c, 60, 9)
+    rise = trace.index(1)
+    assert 12 <= rise <= 20
+
+
+def test_higher_engine_wins_pin_conflicts():
+    c = Chip()
+    c.load(0, assemble(".set_base uo3 1\nl: set pins, 1\n jmp l\n"))
+    c.load(1, assemble(".set_base uo3 1\nl: set pins, 0\n jmp l\n"))
+    assert set(pin_trace(c, 20, 11)) == {0}
+
+
+def test_open_drain_mapping():
+    c = Chip()
+    c.load(0, assemble(".od uio2\n.set_base uio2 1\n set pins, 0 [3]\n set pins, 1 [3]\n"))
+    seen = set()
+    for _ in range(20):
+        c.clock()
+        uo, uio_out, uio_oe = c.outputs()
+        seen.add(((uio_out >> 2) & 1, (uio_oe >> 2) & 1))
+    assert seen == {(0, 1), (0, 0)}        # drive low, or release; never drive high
+
+
+def test_input_synchronizer_latency():
+    c = Chip()
+    c.load(0, assemble(".shift in left auto 32\n wait high ui1\n mov isr, now\n push\nend: jmp end\n"))
+    c.run(5)
+    c.ui_in = 0b10              # external change applied before clock 5
+    c.run(10)
+    t = c.host_pop(0)
+    assert t == 5 + 2 + 1       # visible at clock 7 (2-flop sync), WAIT completes then, MOV at clock 8
+
+
+def test_loader_pins_are_protected():
+    c = Chip()
+    c.load(0, assemble(".set_base uo4 1\nl: set pins, 0\n jmp l\n"))
+    assert set(pin_trace(c, 10, 12)) == {1}

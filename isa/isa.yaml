@@ -1,0 +1,267 @@
+# Kairos ISA — single source of truth.
+#
+# Everything else is generated from this file by tools/gen_isa.py:
+#   src/kairos_isa.vh          Verilog localparams (opcodes, field positions, enum values)
+#   tools/kairos/isa_tables.py Python tables used by the assembler and the golden model
+#   docs/isa.md                human-readable encoding reference
+#
+# Do not hand-edit the generated files; edit this file and run `python tools/gen_isa.py`.
+# Version 0 (draft, 2026-12-30). Field positions are bit indices inside the 32-bit word.
+
+version: 0
+word_bits: 32
+imem_depth: 64          # instruction words per engine (latch memory)
+engines: 2              # default engine count (RTL parameter)
+
+# ---------------------------------------------------------------------------
+# Common header: every instruction has opcode, side-set and delay fields.
+# ---------------------------------------------------------------------------
+header:
+  opcode: {msb: 31, lsb: 27, doc: "operation"}
+  side_en: {msb: 26, lsb: 26, doc: "1 = apply side value this instruction"}
+  side: {msb: 25, lsb: 22, doc: "side-set value for up to 4 pins starting at side_base"}
+  delay: {msb: 21, lsb: 17, doc: "extra idle ticks after the instruction completes (0-31)"}
+operand_bits: 17         # bits [16:0] are instruction specific
+
+# ---------------------------------------------------------------------------
+# Enumerations shared by several instructions
+# ---------------------------------------------------------------------------
+enums:
+  jmp_cond:
+    doc: "JMP conditions. X--/Y-- test the old value (non-zero) and then decrement, as in RP2040 PIO."
+    values:
+      always: 0
+      x_zero: 1          # !X
+      x_dec: 2           # X-- (jump if X != 0, then X = X - 1)
+      y_zero: 3          # !Y
+      y_dec: 4           # Y--
+      x_ne_y: 5          # X != Y
+      pin: 6             # pin[idx] == 1
+      npin: 7            # pin[idx] == 0
+      osr_not_empty: 8   # !OSRE (fewer than pull_thresh bits shifted out)
+      lt: 9              # LT flag (last CMP: dst < src, unsigned)
+      eq: 10             # EQ flag (last CMP: dst == src)
+      ne: 11             # !EQ
+      timeout: 12        # TO flag (last WAIT ended by timeout)
+      line_busy: 13      # line TX still has bits queued or in flight
+      rx_avail: 14       # line RX has at least one decoded bit
+      fifo_avail: 15     # TX FIFO (input to this engine) is not empty
+
+  in_src:
+    values: {pins: 0, x: 1, y: 2, "null": 3, isr: 4, osr: 5, line: 6}
+  out_dst:
+    values: {pins: 0, x: 1, y: 2, "null": 3, pindirs: 4, pc: 5, isr: 6, line: 7}
+  set_dst:
+    values: {pins: 0, x: 1, y: 2, pindirs: 3}
+  mov_dst:
+    values: {pins: 0, x: 1, y: 2, pindirs: 3, pc: 4, isr: 5, osr: 6, t: 7, p: 8, crc: 9, peer: 10}
+  mov_src:
+    values: {pins: 0, x: 1, y: 2, "null": 3, isr: 4, osr: 5, now: 6, t: 7, crc: 8, status: 9}
+  mov_op:
+    values: {none: 0, invert: 1, reverse: 2}
+  alu_op:
+    doc: "CMP only updates LT/EQ. SHL/SHR shift by (src mod 32)."
+    values: {add: 0, sub: 1, and: 2, or: 3, xor: 4, shl: 5, shr: 6, cmp: 7}
+  alu_reg:
+    values: {x: 0, y: 1, isr: 2, osr: 3}
+  wait_src:
+    values: {level: 0, rise: 1, fall: 2, edge: 3, irq: 4}
+  irq_mode:
+    values: {set: 0, clear: 1, setwait: 2}
+  line_field:
+    doc: "CFG LINE fields. Multi-part values are written low part first."
+    values:
+      crc_poly_lo: 0     # polynomial bits [11:0]
+      crc_poly_mid: 1    # polynomial bits [23:12]
+      crc_poly_hi: 2     # polynomial bits [31:24]
+      crc_width: 3       # 1-32 (0 means 32)
+      crc_init: 4        # 0 = all zeros, 1 = all ones; writing it also resets the CRC register
+      stuff_len: 5       # 0 = no stuffing, n = insert a stuff bit after n equal bits
+      stuff_mode: 6      # 0 = after n ones insert 0 (USB, HDLC); 1 = after n identical insert complement (CAN)
+      enc_mode: 7        # see enc_mode enum
+      bit_period_lo: 8   # bit period in clock cycles, bits [11:0]
+      bit_period_hi: 9   # bits [23:12]
+      crc_enable: 10     # 1 = CRC follows line TX/RX bits, 0 = CRC frozen
+      line_reset: 11     # reset stuffer, encoder and DPLL state (value ignored)
+  enc_mode:
+    values: {nrz: 0, nrzi: 1, manchester: 2, manchester_inv: 3}
+
+# ---------------------------------------------------------------------------
+# Instructions. Operand fields live in bits [16:0].
+# Timing contract: an instruction takes 1 tick + delay ticks, except where `stall` says it waits.
+# Side-set is applied on the first tick the instruction is issued, even if it then stalls.
+# ---------------------------------------------------------------------------
+instructions:
+  jmp:
+    opcode: 0
+    syntax: "jmp [cond,] target"
+    fields:
+      cond: {msb: 16, lsb: 12, enum: jmp_cond}
+      idx: {msb: 11, lsb: 7, doc: "pin index for pin/npin"}
+      addr: {msb: 5, lsb: 0}
+    doc: "Jump to addr if cond holds."
+  call:
+    opcode: 1
+    syntax: "call target"
+    fields:
+      addr: {msb: 5, lsb: 0}
+    doc: "Save the return address (next PC) in the single return register and jump."
+  ret:
+    opcode: 2
+    syntax: "ret"
+    fields: {}
+    doc: "Jump to the saved return address."
+  wait:
+    opcode: 3
+    syntax: "wait src, idx [, pol] [timeout]"
+    stall: true
+    fields:
+      src: {msb: 16, lsb: 14, enum: wait_src}
+      pol: {msb: 13, lsb: 13, doc: "level: value to wait for; irq: 1 = wait for set, then clear it"}
+      idx: {msb: 12, lsb: 8, doc: "pin index (0-31) or IRQ flag (0-7)"}
+      to: {msb: 7, lsb: 7, doc: "1 = Y counts down each stalled tick; reaching 0 ends the wait with TO=1"}
+    doc: "Stall until the condition holds. Edges are relative to the previous clock's synchronized pin value."
+  waitt:
+    opcode: 4
+    syntax: "waitt"
+    stall: true
+    fields: {}
+    doc: "Deadline wait: stall until (NOW - T) >= 0 (signed 32-bit), then T = T + P in the same cycle."
+  in:
+    opcode: 5
+    syntax: "in src, count"
+    stall: true
+    fields:
+      src: {msb: 16, lsb: 14, enum: in_src}
+      count: {msb: 4, lsb: 0, doc: "1-32 (0 encodes 32)"}
+    doc: "Shift count bits into ISR. Autopush may stall if the RX FIFO is full. IN LINE stalls until enough decoded bits."
+  out:
+    opcode: 6
+    syntax: "out dst, count"
+    stall: true
+    fields:
+      dst: {msb: 16, lsb: 14, enum: out_dst}
+      count: {msb: 4, lsb: 0, doc: "1-32 (0 encodes 32)"}
+    doc: "Shift count bits out of OSR. Autopull may stall on an empty TX FIFO. OUT LINE stalls while the line TX queue is full."
+  push:
+    opcode: 7
+    syntax: "push [iffull] [block|noblock]"
+    stall: true
+    fields:
+      iffull: {msb: 16, lsb: 16}
+      block: {msb: 15, lsb: 15}
+    doc: "Push ISR to the RX FIFO and clear it. Non-blocking push to a full FIFO drops the data."
+  pull:
+    opcode: 8
+    syntax: "pull [ifempty] [block|noblock]"
+    stall: true
+    fields:
+      ifempty: {msb: 16, lsb: 16}
+      block: {msb: 15, lsb: 15}
+    doc: "Load OSR from the TX FIFO. Non-blocking pull from an empty FIFO copies X into OSR."
+  mov:
+    opcode: 9
+    syntax: "mov dst, [op] src"
+    stall: true
+    fields:
+      dst: {msb: 16, lsb: 13, enum: mov_dst}
+      op: {msb: 12, lsb: 11, enum: mov_op}
+      src: {msb: 10, lsb: 7, enum: mov_src}
+    doc: "Copy src (optionally inverted or bit-reversed) to dst. MOV PEER pushes to the next engine's TX FIFO and stalls if it is full."
+  set:
+    opcode: 10
+    syntax: "set dst, imm"
+    fields:
+      dst: {msb: 16, lsb: 15, enum: set_dst}
+      imm: {msb: 14, lsb: 0, doc: "pins/pindirs use the low set_count bits; X/Y get the zero-extended 15-bit value"}
+    doc: "Load an immediate."
+  alu:
+    opcode: 11
+    syntax: "alu op, dst, src_reg"
+    fields:
+      aop: {msb: 16, lsb: 14, enum: alu_op}
+      dst: {msb: 13, lsb: 13, doc: "0 = X, 1 = Y"}
+      src: {msb: 12, lsb: 11, enum: alu_reg}
+    doc: "dst = dst op src (CMP: flags only)."
+  alui:
+    opcode: 12
+    syntax: "alu op, dst, imm"
+    fields:
+      aop: {msb: 16, lsb: 14, enum: alu_op}
+      dst: {msb: 13, lsb: 13, doc: "0 = X, 1 = Y"}
+      imm: {msb: 12, lsb: 0, doc: "13-bit zero-extended immediate"}
+    doc: "dst = dst op imm (CMP: flags only)."
+  irq:
+    opcode: 13
+    syntax: "irq mode, idx"
+    stall: true
+    fields:
+      mode: {msb: 16, lsb: 15, enum: irq_mode}
+      idx: {msb: 2, lsb: 0}
+    doc: "Set or clear one of 8 shared flags. setwait stalls until the flag is cleared by someone else."
+  cfg:
+    opcode: 14
+    syntax: "cfg field, value"
+    fields:
+      field: {msb: 16, lsb: 12, enum: line_field}
+      value: {msb: 11, lsb: 0}
+    doc: "Write a line-unit configuration field."
+  brk:
+    opcode: 15
+    syntax: "brk"
+    stall: true
+    fields: {}
+    doc: "Halt this engine and flag the host (debug breakpoint)."
+
+# ---------------------------------------------------------------------------
+# Programming rules that are not obvious from the encodings (rendered into docs/isa.md)
+# ---------------------------------------------------------------------------
+notes:
+  - "Line TX drives line_out only while it is sending. Firmware must put the line at its idle level first (for example `set pins, 1` for USB J or CAN recessive), and the first transmitted bit must create an edge so the receiver can lock (NRZ: start with the opposite of idle; Manchester: use a preamble)."
+  - "Deadline waits are exact once armed: an instruction after a WAITT that was on time runs exactly 1 clock after the deadline. After a stall of unknown length (a blocking PULL, a WAIT), re-arm with `mov t, now` followed by two WAITTs: the first is late by design, the second is exact."
+  - "Immediates are 15 bits for SET X/Y and 13 bits for ALU instructions (the proposal's 16 bits did not fit next to separate side-set and delay fields). Build wider constants with SET then SHL/OR, or load them from the TX FIFO."
+  - "The CRC is a serial MSB-first LFSR over bits in wire order. Reflected CRCs (USB, Ethernet) come out bit-reversed: read them with `mov osr, ::crc` (and invert with `mov x, ~crc` where the standard says so)."
+  - "Inputs pass a 2-flop synchronizer: a pin change at the chip boundary is visible to WAIT/JMP/IN two clocks later. Internal virtual pins (v0-v7) have no synchronizer: a write is visible the next clock."
+
+# ---------------------------------------------------------------------------
+# Per-engine configuration, written by the loader (not by instructions).
+# Bit positions inside the 32-bit config words CFG0..CFG3.
+# ---------------------------------------------------------------------------
+engine_config:
+  cfg0:
+    in_base: {msb: 4, lsb: 0}
+    out_base: {msb: 9, lsb: 5}
+    out_count: {msb: 14, lsb: 10, doc: "0-16 pins written by OUT PINS/PINDIRS"}
+    set_base: {msb: 19, lsb: 15}
+    set_count: {msb: 22, lsb: 20, doc: "0-5"}
+    side_base: {msb: 27, lsb: 23}
+    side_count: {msb: 30, lsb: 28, doc: "0-4"}
+    side_pindir: {msb: 31, lsb: 31, doc: "1 = side-set drives pin directions"}
+  cfg1:
+    in_shift_right: {msb: 0, lsb: 0, doc: "1 = shift right (LSB first on the wire)"}
+    out_shift_right: {msb: 1, lsb: 1}
+    autopush: {msb: 2, lsb: 2}
+    autopull: {msb: 3, lsb: 3}
+    push_thresh: {msb: 8, lsb: 4, doc: "0 encodes 32"}
+    pull_thresh: {msb: 13, lsb: 9, doc: "0 encodes 32"}
+    wrap_bottom: {msb: 19, lsb: 14}
+    wrap_top: {msb: 25, lsb: 20}
+    enable: {msb: 26, lsb: 26}
+  cfg2:
+    clkdiv: {msb: 15, lsb: 0, doc: "engine ticks every clkdiv clocks (0 and 1 both mean every clock)"}
+    od_mask: {msb: 23, lsb: 16, doc: "uio pins driven open-drain (0 = drive low, 1 = release)"}
+  cfg3:
+    line_in: {msb: 4, lsb: 0, doc: "pin the line RX samples"}
+    line_out: {msb: 9, lsb: 5, doc: "pin the line TX drives"}
+
+# ---------------------------------------------------------------------------
+# Pin index space seen by every engine (5-bit indices)
+# ---------------------------------------------------------------------------
+pins:
+  - {range: [0, 7], name: uio, doc: "uio[0..7], bidirectional, per-pin direction and open-drain"}
+  - {range: [8, 15], name: uo, doc: "uo_out[0..7], output only (reads return the driven value)"}
+  - {range: [16, 23], name: ui, doc: "ui_in[0..7], input only (writes ignored)"}
+  - {range: [24, 31], name: v, doc: "8 internal virtual pins shared by all engines"}
+reserved_pins:
+  loader_rx: 19   # ui_in[3]  (RP2350 UART1 TX)
+  loader_tx: 12   # uo_out[4] (RP2350 UART1 RX)

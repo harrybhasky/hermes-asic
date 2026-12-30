@@ -1,0 +1,25 @@
+name: model
+on: [push, workflow_dispatch]
+jobs:
+  model:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install pyyaml==6.0.2 pytest==8.4.2
+
+      - name: Generated ISA files are up to date
+        run: python tools/gen_isa.py --check
+
+      - name: Assemble the examples
+        run: for f in examples/*.kasm; do python tools/kasm.py "$f" > /dev/null; done
+
+      - name: ISA, assembler and golden-model tests
+        run: python -m pytest -q tests

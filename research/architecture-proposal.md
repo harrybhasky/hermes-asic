@@ -49,7 +49,7 @@ skeleton (day 6 in §8) is what turns them into real numbers.
 |---|---|---|
 | Placeable area | 1.208 mm² (3580 × 186 sites) | toolflow §2.3 |
 | Practical fill | 43–49K cells at 66–72% utilisation; **routing is the wall** (Metal1–4 only) | prior-art §0, toolflow TL;DR |
-| Engines that routed on 8x4 | 3 (Mimic, Polyglot). 4 failed. | prior-art §4.3 |
+| Engines that routed on 8x4 | 3 (Mimic). Mimic's 4-SM build did not route. Polyglot also stopped at 3 cores, but on 6x4. | prior-art §4.3 |
 | Rule of thumb | post-PnR area ≈ 2× synthesised area (buffers, hold fixes, diodes) | prior-art §5.1 |
 | Synthesised budget (derived) | about **400–450K µm²** of logic for comfortable routing. Mimic's 409K synthesised (3 SMs) routed. | prior-art §4.3 (estimate) |
 | Flops | async-reset only; `dfrbpq_1` ≈ 49 µm²; enabled flop ≈ 67 µm² | toolflow §3.2, prior-art §5.1 |
@@ -191,7 +191,7 @@ headroom at N = 2.
   carry-select adder), and the crossbar from pins on the left to engines up to ~1.5 mm away. **Floorplan the
   pin/crossbar/loader logic at the top-left.**
 - Mimic closed 50 MHz hot and 60 MHz at room temperature with the same structure. tinyrv32e closed 56 MHz at the
-  slow corner. **Target: 50 MHz signed off at the slow corner (`CLOCK_PERIOD 20`), aiming for 60 MHz typical.**
+  slow corner, but on a 4x2 die (weak evidence for 8x4 wire lengths). **Target: 50 MHz signed off at the slow corner (`CLOCK_PERIOD 20`), aiming for 60 MHz typical.**
   If `CLOCK_PERIOD 16.67` closes at the slow corner by the day-6 harden, change `clock_hz` to 60 MHz so that
   10BASE-T is signed off rather than "typical silicon only".
 

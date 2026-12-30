@@ -1,0 +1,25 @@
+; 8N1 UART transmitter timed by deadlines instead of counted instructions.
+; Every edge lands exactly BIT clocks after the previous one, whatever the instructions in between cost.
+.program uart_tx_deadline
+.define BIT 434                 ; 50 MHz / 115200 = 434.03
+.set_base uo0 1
+.out_base uo0 1
+.shift out right auto 8
+    set pins, 1                 ; idle high
+    set x, BIT
+    mov p, x                    ; deadline period = one bit
+.wrap_target
+    pull block                  ; may stall for any time, so the deadline must be re-armed
+    mov t, now                  ; T = a clock that is already running, so this waitt is late
+    waitt                       ; ...completes now and sets T = that clock + BIT
+    waitt                       ; this one lands exactly on its deadline (costs one idle bit)
+    set pins, 0                 ; start bit, 1 clock after the deadline like every later edge
+    set x, 7
+bit:
+    waitt
+    out pins, 1                 ; data bits, exactly BIT apart
+    jmp x--, bit
+    waitt
+    set pins, 1                 ; stop bit
+    waitt
+.wrap

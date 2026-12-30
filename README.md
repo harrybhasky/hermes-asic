@@ -23,6 +23,10 @@ Deadline is Jan 18, 2027, so this is going to be a busy few weeks.
 - `src/`: the Verilog (just the placeholder for now)
 - `test/`: cocotb tests, both RTL and gate level
 - `docs/info.md`: the datasheet page Tiny Tapeout builds
+- `isa/isa.yaml`: the instruction set, written once. `tools/gen_isa.py` turns it into the Verilog constants (`src/kairos_isa.vh`), the Python tables and `docs/isa.md`
+- `tools/kairos/`: the assembler and a cycle-accurate Python model of the engines (the model is the spec the RTL has to match)
+- `examples/`: example programs (`.kasm`), assemble with `python tools/kasm.py examples/uart_tx.kasm`
+- `tests/`: pytest tests for the ISA, assembler and model
 - `research/`: all my notes (rules, toolflow, how PIO works, protocol timings, the demo board, etc.)
 - `scripts/clone_refs.sh`: pulls down the reference repos I was reading into `refs/` (not committed, it's like 2.5 GB)
 
@@ -34,6 +38,13 @@ You need Python, Icarus Verilog and cocotb for the tests:
 cd test
 pip install -r requirements.txt
 make -B
+```
+
+The ISA/model tests just need Python with pyyaml and pytest:
+
+```
+python tools/gen_isa.py --check
+python -m pytest -q tests
 ```
 
 To build the actual chip layout locally you also need Docker and LibreLane (I use 3.1.0). I run that part on a Linux machine because my laptop doesn't have enough RAM:

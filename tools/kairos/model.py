@@ -8,6 +8,10 @@ directly with Chip.load(). Rules that the RTL has to follow are marked [RULE].
        at clock k+2.
 [RULE] All state updates in a clock use values from the start of that clock. Pin outputs, IRQ flags
        and FIFO pushes from other engines become visible on the next clock.
+[RULE] Inside an engine, the instruction sees the line unit as it was at the start of the clock
+       (TX room/busy, RX bits, CRC). Bits pushed by OUT LINE can be sent from the next clock, bits
+       decoded this clock can be read by IN LINE from the next clock, and CFG writes take effect
+       from the next clock. If MOV CRC and a line CRC update hit the same clock, the MOV wins.
 [RULE] For each pin, the highest-numbered engine that writes it in a clock wins. Inside one engine,
        line TX beats side-set, which beats OUT/SET/MOV. Pins hold their last value (sticky).
 """
@@ -52,6 +56,7 @@ class LineUnit:
         self.stuff_mode = 0
         self.enc = 0
         self.period = 0
+        self.crc_written = False
         self.reset_state()
 
     def reset_state(self):
@@ -103,7 +108,7 @@ class LineUnit:
 
     def crc_bit(self, b):
         """Serial MSB-first Galois LFSR (the usual hardware CRC; reflection is a firmware concern)."""
-        if not self.crc_enable:
+        if not self.crc_enable or self.crc_written:
             return
         top = (self.crc >> (self.width - 1)) & 1
         self.crc = (self.crc << 1) & _mask(self.width)
@@ -126,15 +131,18 @@ class LineUnit:
     def tx_room(self):
         return LINE_TX_CAP - len(self.txq)
 
-    def tx_step(self):
-        """Advance one clock. Returns the level to drive on line_out, or None if idle."""
+    def tx_step(self, avail=None):
+        """Advance one clock. Returns the level to drive on line_out, or None if idle.
+        `avail` = queued bits that existed at the start of the clock (later ones wait a clock)."""
         if self.period == 0:
             return None
+        if avail is None:
+            avail = len(self.txq)
         if self.tx_bit is None:
             if self.tx_stuff_next:
                 b = 0 if self.stuff_mode == 0 else 1 - self.tx_last
                 self.tx_stuff_next = False
-            elif self.txq:
+            elif avail:
                 b = self.txq.pop(0)
                 self.crc_bit(b)
             else:
@@ -271,10 +279,20 @@ class Engine:
 
     # ---- one clock
     def clock(self):
-        line_level = self.line.tx_step()
-        self.line.rx_step(self.chip.pin_in(self.c("line_in")))
+        line = self.line
+        self._cfg_q = []
+        line.crc_written = False
+        avail = len(line.txq)
+        level_in = self.chip.pin_in(self.c("line_in"))
+        self._exec()                       # sees the line unit as it was at the start of the clock
+        line_level = line.tx_step(avail)   # bits queued by this clock's OUT LINE wait one clock
+        line.rx_step(level_in)             # bits decoded now are readable from the next clock
+        for field, value in self._cfg_q:   # CFG writes take effect from the next clock
+            line.cfg(field, value)
         if line_level is not None:
             self.chip.stage_pin(self.c("line_out"), line_level, False, self.index, 3)
+
+    def _exec(self):
         if self.halted or not self.c("enable"):
             return
         div = self.c("clkdiv") or 1
@@ -472,6 +490,7 @@ class Engine:
             self.osr, self.osr_cnt = v, 0
         elif dst == "crc":
             self.line.crc = v & _mask(self.line.width)
+            self.line.crc_written = True
         else:
             setattr(self, dst, v)
         return None
@@ -521,7 +540,7 @@ class Engine:
         return None
 
     def op_cfg(self, f):
-        self.line.cfg(f["field"], f["value"])
+        self._cfg_q.append((f["field"], f["value"]))
         return None
 
     def op_brk(self, f):

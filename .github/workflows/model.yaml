@@ -21,5 +21,8 @@ jobs:
       - name: Assemble the examples
         run: for f in examples/*.kasm; do python tools/kasm.py "$f" > /dev/null; done
 
-      - name: ISA, assembler and golden-model tests
-        run: python -m pytest -q tests
+      - name: No hard-coded ISA encodings in the RTL
+        run: python tools/check_no_magic_numbers.py
+
+      - name: ISA, assembler and golden-model tests (includes the encoding-permutation test)
+        run: python -m pytest -q -rx tests

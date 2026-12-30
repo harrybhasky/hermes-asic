@@ -1,0 +1,197 @@
+1293	janestreet/hardcaml	OCaml	2026-12-30	Hardcaml is an OCaml library for designing hardware.
+121	ujamjar/hardcaml	OCaml	2026-12-09	[Deprecated see github.com/janestreet/hardcaml] Register Transfer Level Hardware Design in OCaml
+66	fyquah/hardcaml_zprize	OCaml	2026-10-20	Hardcaml_zprize implements high performance, open source cryptographic solutions for large scale number theoretic transforms (NTT) and multi-scalar multiplications (MSM) in Hardcaml. Originally developed as submissions to the 2022 ZPrize competition.
+48	ujamjar/hardcaml-zinc	OCaml	2026-09-24	HardCaml implementation of the OCaml ZINC Abstract Machine
+45	josusanmartin/wirelingo	Verilog	2026-12-18	Programmable protocol emulator ASIC (Tiny Tapeout, IHP SG13CMOS5L) - Jane Street ASIC competition entry
+45	bluehands/Open-SCPI-Protocol-Emulator	C#	2026-08-02	The Open-SCPI-Protocol-Emulator can be used to emulate Keysight measurement devices by implementing the SCPI protocol using TCP to enable integration tests in continuous integration pipelines or to allow developers to write software for Keysight devices without owning an expensive device.
+45	askvortsov1/hardcaml-mips	OCaml	2026-09-25	
+42	janestreet/hardcaml_template_project	OCaml	2026-12-26	Simple starter project for Hardcaml development
+38	wso2/wso2-protocol-emulator	Java	2026-10-28	
+29	MelvinGr/ProjectFaolan	C#	2026-12-20	Project Faolan is an Age of Conan server protocol emulator
+29	janestreet/hardcaml_circuits	OCaml	2026-12-13	Hardcaml Circuits
+24	janestreet/hardcaml_of_verilog	OCaml	2026-11-09	Convert Verilog to a Hardcaml design
+22	janestreet/hardcaml_verify	OCaml	2026-12-13	Hardcaml Verification Tools
+20	fyquah/hardcaml_arty	OCaml	2026-07-17	A hardcaml library to interface with arty boards
+19	janestreet/hardcaml_waveterm	OCaml	2026-11-16	A terminal based digital waveform viewer for Hardcaml
+18	ujamjar/hardcaml-examples	HTML	2025-08-25	HardCaml example designs
+17	asinghani/advent-of-hardcaml-2024	OCaml	2026-02-14	Solving 2024 Advent of Code entirely on an FPGA using Hardcaml
+16	janestreet/hardcaml_fixed_point	OCaml	2026-11-30	Hardcaml fixed point arithmetic
+15	ujamjar/hardcaml-riscv	Verilog	2025-08-25	RISC-V instruction set CPUs in HardCaml
+15	jordanamr/DivaZaap	NSIS	2026-10-18	A Dofus Unity <-> Ankama Launcher Zaap protocol emulator written in Go
+14	rivootril/MuDevsLicEmulator	C#	2026-11-21	Local GUI license protocol emulator for MuDevs 21.1.2 on Windows x64.
+14	mtelvers/zinc-fpga	OCaml	2026-12-17	An OCaml bytecode (ZINC) CPU in Hardcaml for the Nexys A7-100T
+13	ujamjar/hardcaml-llvmsim	OCaml	2022-05-17	LLVM JIT Cycle Accurate Simulator for HardCaml
+13	mrconstantin/JkBms_LV_Can_Protocol_Emulator		2026-02-14	DIY CAN BMS emulator project to integrate DIY battery with different brands of invertors with CAN or RS485 communication.
+13	janestreet/hardcaml_verilator	OCaml	2026-12-25	Hardcaml Verilator Simulation Backend
+13	janestreet/hardcaml_c	OCaml	2026-11-09	Hardcaml C Simulation Backend
+13	bopurtell/hardcaml_networking	OCaml	2026-09-17	Hardcaml library for networking.
+12	janestreet/hardcaml_xilinx	OCaml	2026-11-09	Hardcaml wrappers for Xilinx memory primitives
+11	asinghani/advent-of-hardcaml-2025	OCaml	2026-06-23	My attempts at solving Advent of Code 2025 in an FPGA
+10	ujamjar/hardcaml-affirm	OCaml	2018-12-08	Verification tools for HardCaml
+10	janestreet/hardcaml_step_testbench	OCaml	2026-11-09	Hardcaml Testbench Monad
+10	janestreet/hardcaml_hobby_boards_kernel	OCaml	2026-12-26	Support code for FPGA hobby boards.
+10	cmangla/altera-sockit-hardcaml	Standard ML	2023-07-20	
+9	ujamjar/hardcaml-waveterm	HTML	2024-12-17	[Deprecated] Digital waveform viewer
+8	ujamjar/hardcaml-yosys	Shell	2019-08-30	[DEPRECATED] Import verilog designs into hardcaml using yosys 
+8	jawline/c8hardcaml	OCaml	2022-12-23	An implementation of a CHIP-8 machine for FPGAs in Hardcaml with a custom assembler for writing test programs
+8	janestreet/ppx_hardcaml	OCaml	2026-11-09	A plugin for the ppx_deriving rewriter that supports the Hardcaml syntax.
+8	janestreet/hardcaml_xilinx_components	OCaml	2026-11-09	Hardcaml Xilinx component definitions
+8	AKLN0401/Nuntius	Python	2026-12-04	Nuntius ("Cat on a Chip") - Jane Street protocol emulator ASIC competition (Tiny Tapeout IHP CMOS5L)
+7	ujamjar/hardcaml-vpi	OCaml	2019-12-08	HardCaml Icarus Verilog VPI cosimulation
+7	art-x/open-protocol-emulator	Python	2026-09-02	This python project emulates an Atlas Copco torque tool for use with for example node-red.
+7	aig/ofx	PHP	2025-12-23	Open Finance eXchange Protocol Emulator
+6	ujamjar/hardcaml-reedsolomon	OCaml	2024-04-18	HardCaml Reed-Solomon Error Correction CODEC 
+6	ripnet/clabgen	Go	2026-12-08	Packet generator and protocol emulator for containerlab labs (control-plane testing)
+6	AjayMT/risk5	OCaml	2025-10-31	RISC-V CPU in Hardcaml
+5	SUPERCILEX/hardcaml_riscv	OCaml	2026-05-20	A riscv32im CPU
+4	ujamjar/hardcaml-mor1kx	OCaml	2017-07-07	OpenRISC mor1kx port to HardCaml
+4	ujamjar/hardcaml-gaa	OCaml	2018-09-18	Guarded Atomic Actions for HardCaml
+4	Rishadd/protocol_emulator	Python	2026-11-30	This repo maintains the codebase and source files for the protocol emulator asic design challenge by Jane Street
+4	pivotvlsi/jane_street_asic_protocol_emulator	Verilog	2026-11-12	Entry for JANE street asic protocol emulator.
+4	janestreet/hardcaml_axi	OCaml	2026-10-15	Hardcaml AXI Interface Types
+3	WhisperingRock/js_asic_pemu	SystemVerilog	2026-12-09	Jane Street's Protocol Emulator Competition 2026-2027
+3	Vertrex-star/ProEm-Open-Source-Protocol-Emulator	Jupyter Notebook	2026-12-24	
+3	uoftasic/protocol-emulator	Python	2026-11-25	
+3	ujamjar/hardcaml-tutorial	OCaml	2017-01-17	Tutorial designs for HardCaml
+3	ujamjar/hardcaml-bloop	Jupyter Notebook	2018-06-13	boolean operations
+3	tarasii/pelco-D-P	Python	2023-06-12	PTZ Pelco-D, Pelco-P protocol emulator, encoder, decoder
+3	smoothjazzchazz/THICotPCotDUIF	Python	2026-10-15	Open source submission to the Jane Street Tinytapeout general-purpose protocol emulator ASIC challenge. 
+3	mifsut-com/industrial-protocol-emulator	Python	2026-12-28	Industrial Protocol Emulator — Modbus, OPC-UA, MQTT, BACnet, DNP3, EtherNet/IP, SNMP with web panel. By mifsut.com
+3	MarcosAsh/protocol-emulator	OCaml	2026-12-24	A protocol chip that won't start firmware whose timing it can't prove. Written in Hardcaml for Tiny Tapeout.
+3	Kryptonite-RU/x-protocol	Python	2024-02-01	X Protocol emulator
+3	janestreet/hardcaml_xilinx_reports	OCaml	2026-11-09	Hardcaml Xilinx Reports
+3	janestreet/hardcaml_handshake	OCaml	2026-11-09	Hardcaml Handshake
+3	janestreet/hardcaml_event_driven_sim	OCaml	2026-11-09	Hardcaml Event Driven Simulator
+3	awto-au/awto-omada	Python	2026-11-05	TP-Link Omada protocol research: adopt/manage protocol emulator, capability DB miner, and Open API controller tooling
+3	ArkaKhorchidian/tt-protocol-emulator	Python	2026-12-28	Polyglot: a programmable protocol-emulator ASIC for Jane Street's Tiny Tapeout competition
+3	andrewray/hardcaml_picorv32	OCaml	2024-11-05	Hardcaml PicoRV32 port
+2	zxygentoo/oberon-risc-hardcaml	OCaml	2026-11-15	Project Oberon RISC machine in Hardcaml.
+2	WilliamZhang20/protocol-emulator	Python	2026-09-23	Tackling Jane Street's ASIC design challenge to get a tapeout!
+2	ujamjar/hardcaml-game-of-life	OCaml	2018-03-26	
+2	TheSiliconForge/SiliconForge-Protocol-Emulator	SystemVerilog	2026-12-21	Open-source programmable protocol emulator ASIC for the Jane Street competition by the team "SiliconForge"
+2	tavelarocque/protocol-emulator	Python	2026-12-02	
+2	RISC-M/COMMS-M	Python	2026-11-17	Protocol Emulator ASIC for the Jane Street Protocol Emulator challenge. Implemented as a dual core transport triggered architecture processor with custom assembly lange and assembler/linker
+2	mrnathanhumphrey-droid/protocol-emulator-asic	Python	2026-12-27	Resolve Research Protocol Emulator: one programmable engine for wire protocols and signal inference (Jane Street ASIC competition, Tiny Tapeout ihp-sg13cmos5l)
+2	mattopia/spectraclock	Python	2026-11-03	Spectracom time protocol emulator
+2	jawline/hardcaml_risc_v	OCaml	2026-09-21	
+2	janestreet/hardcaml_test_harness	OCaml	2026-11-09	A standardized test harness for Hardcaml
+2	janestreet/hardcaml_lws		2026-11-09	Lightweight scheduler for Hardcaml testbenches
+2	janestreet/hardcaml_agents_docs	Makefile	2026-11-09	Hardcaml Agents Docs
+2	Het-Bhavsar/tessera	Python	2026-12-27	Tessera - programmable protocol-emulator ASIC (Jane Street / Tiny Tapeout IHP)
+2	Hardcaml-Mini-Course-at-Stevens/hardcaml-project-template	OCaml	2025-07-16	Example project template for hardcaml designs
+2	AnonymousEccentricPersonality/JanestreetASICReversechllenge	Verilog	2026-09-08	
+1	yibeizzZZ/FoRG-protocol-emulator	Python	2026-10-11	Open-source general-purpose protocol emulator ASIC for the Jane Street Protocol Emulator ASIC Competition.
+1	vaibhavjnf/janus-asic		2026-11-26	JANUS — programmable protocol interposer & fuzzer ASIC · Jane Street Protocol Emulator ASIC Competition entry (Tiny Tapeout IHP 130nm)
+1	TeslaCoilerOW/ttihp-protocol-emulator	Python	2026-11-02	
+1	raghuavy/protocol-emulator-asic	Python	2026-12-26	Entry for the Jane Street Protocol Emulator ASIC Competition (Tiny Tapeout, IHP 130nm)
+1	Nuk3-W/jane-street-protocol-emulator	Verilog	2026-09-26	Jane Street Protocol Emulator challenge
+1	knight-edes/Aalu-ASIC	Python	2026-12-25	Protocol Emulator ASIC
+1	janestreet/hardcaml_tools_config	OCaml	2026-11-09	Hardcaml EDA Tools Config
+1	itsmeleow/jane-street-protocol-emulator	Python	2026-11-28	Jane Street Competition for a Protocol Emulator ASIC supporting UART, SPI, I2C protocols.
+1	ic-icarus/jane-street-protocol-emulator	Makefile	2026-12-02	
+1	dz3ai/protocol-emulator	Verilog	2026-12-21	Walking skeleton for the Jane Street Protocol Emulator ASIC competition (Tiny Tapeout IHP CMOS5L, 8x4)
+0	Zeroo-two1x/jane-street-protocol-emu	Verilog	2026-12-13	
+0	zentec/emul-gs232	Python	2021-01-17	Python GS-232B Satellite Protocol Emulator
+0	wonkyqubit139/ttihp-protocol-emulator	Verilog	2026-12-16	Reprogrammable protocol emulator ASIC for the Jane Street × Tiny Tapeout competition
+0	WayneHsieh9/Jane-Street-Protocol-Emulator	Python	2026-12-25	Jane Street ASIC challenge
+0	vrajeshkumar1/ProtocolEmulatorASIC	Verilog	2026-11-19	ASIC design files(RTL, GDS etc) for Jane Street protocol emulator challenge(https://blog.janestreet.com/protocol-emulator-asic-competition/)
+0	varun-r-mallya/janestreet-asic-design-contest	OCaml	2026-09-16	
+0	ujamjar/hardcaml-docs	HTML	2017-05-30	HardCaml OCamlDoc documentation
+0	Tfloow/JaneStreetChip	Verilog	2026-09-18	
+0	TBK9119/ttihp-protocol-emulator	Verilog	2026-12-27	
+0	talsania/asic-puzzle-2026-sol	Verilog	2026-10-13	my solution to janestreet/asic-puzzle-2026
+0	TAEHYUN9999/protocol-emulator-site	HTML	2026-11-20	Four-Hart Protocol Emulator: site of a Jane Street Protocol Emulator ASIC Competition entry (Tiny Tapeout IHP sg13cmos5l)
+0	supreetgulavani/jane_street_protocol_emulator_asic_competition	Python	2026-11-30	Jane Street Protocl Emulator ASIC Competiton Submission
+0	skwuwu/Janestreet_ASIC_challenge	Python	2026-11-30	Jane Street protocol emulator ASIC competition (Tiny Tapeout IHP CMOS5L)
+0	Sheffield-Chip-Design-Team/piolab	Python	2026-12-25	A Framework for Architecting Programmable IO Engines for the Jane Street Protocol ASIC Challenge
+0	SethBarberee/jane_street_protocol_challenge	Verilog	2026-09-25	
+0	segfault610/JaneStreet_Protocol_ASIC_TTIHP_Template	SystemVerilog	2026-12-13	JaneStreet Protocol ASIC Competition
+0	sankalpswarup/jane_street_asic_challenge	Verilog	2026-10-02	Jane Street protocol emulator ASIC challenge — Tiny Tapeout prototypes
+0	Sameerakhatoon/Jane-Street-Protocol-Emulator-ASIC-Competition	Python	2026-11-28	A two-lane programmable protocol chip with a 16-instruction ISA
+0	rohen97/Jane-Street-Protocol-Emulator-ASIC-Competition	HTML	2026-12-25	Programmable protocol emulator for the Jane Street ASIC competition
+0	rj-905/ttihp-proto-emu	Verilog	2026-12-16	Open-source programmable protocol emulator ASIC for Tiny Tapeout IHP 130nm (Jane Street protocol emulator ASIC competition)
+0	Raghuveer22/jane-street-protocol-emulator	Python	2026-10-10	Jane Street protocol-emulator ASIC on the Tiny Tapeout CMOS5L template
+0	qong022/ttihp-protocol-emulator	Python	2026-12-27	Dual-Lane Deterministic Protocol Emulator ASIC (UART, SPI, I2C, 1-Wire) for the Jane Street x Tiny Tapeout IHP 130nm Competition
+0	proxima-602110/jane-street-protocol-emulator-challenge		2026-12-11	
+0	propane865/ProtocolEmulator	Verilog	2026-11-14	
+0	Prayag-Mohanty/Jane-Street-Protocol-Emulator-ASIC		2026-11-21	The challenge is to design an open-source, general-purpose protocol emulator ASIC
+0	Pratham-Jain-3903/protocol-emulator-asic		2026-11-08	Jane Street protocol-emulator ASIC entry (Tiny Tapeout, IHP sg13cmos5l)
+0	prasadp4009/tt_um_pemu	Verilog	2026-12-24	Tarang — timing-exact programmable protocol emulator with independent timestamped Observer/trace engine — Jane Street Protocol Emulator ASIC Competition entry (Tiny Tapeout, IHP CMOS5L, 6x4)
+0	PrakashDV-byte/Jane-Street-ASIC-protocol-Emulator-challenge		2026-11-23	Jane Street Protocol Emulator challenge
+0	pragyaangaur/linecraft	Python	2026-12-13	A chip that learns new wire protocols from software and proves its line codes decode correctly, built for the Jane Street protocol emulator ASIC competition.
+0	Poorvi-007/protocol-emulator-asic	Verilog	2026-11-01	Open-source programmable ASIC protocol emulator for UART, SPI, I2C, and other digital communication protocols, designed for the Jane Street Protocol Emulator ASIC Competition.
+0	pierregobin/Hardcaml		2025-12-24	
+0	PeterL-Engineering/jane-street-protocol-emulator	SystemVerilog	2026-11-19	
+0	parzi-val/janestreet-asic	Python	2026-12-23	
+0	Pagol1/ttihp-protocol-emulator-asic	Verilog	2026-12-19	https://blog.janestreet.com/protocol-emulator-asic-competition/
+0	nirnayrana/SoCratics	Verilog	2026-12-17	Open-source reprogrammable protocol emulator ASIC — Jane Street Protocol Emulator Challenge
+0	neight777/EXPEM	Verilog	2026-12-22	EXtensible (serial) Protocol EMulator - programmable digital serial protocol emulator ASIC in Hardcaml
+0	nanda-s-circuits/ttihp-protocol-emulator	Verilog	2026-11-21	
+0	muchmirul/protocol-emulator-asic-submission-progress	SystemVerilog	2026-11-24	Public progress snapshot for the Jane Street protocol-emulator ASIC competition; not the final submission
+0	mtanneer/janestreet.asic.protocol-emulator	Dockerfile	2026-09-15	Design an open-source, general-purpose protocol emulator ASIC. Project from Jane Street ASIC Competition. https://blog.janestreet.com/protocol-emulator-asic-competition/
+0	Megha06-byte/sounika_protemul	Verilog	2026-10-13	PROTOCOL EMULATOR ASIC CHALLENGE 
+0	lrgt2004/Advent-of-Hardcaml2025	OCaml	2026-01-15	My code of solving questions in advent of codes in Hardcaml
+0	LjuAdmir/franchise-protocol	HTML	2026-04-02	A simple franchise protocol emulator
+0	LightningItself/js-protocol-emulator-challenge	Verilog	2026-09-22	Protocol Emulator chip for the Jane Street chip design challenge.
+0	Kleven2k/silverfox-tt	OCaml	2026-09-23	Reprogrammable protocol emulator ASIC built with Hardcaml, for Jane Street's protocol emulator competition
+0	kashif/jane-street-protocol-emulator	Python	2026-12-28	4-tile pin-owned programmable protocol emulator ASIC (IHP SG13CMOS5L 8x4) for the Jane Street Tiny Tapeout competition
+0	Kanishk234/protocol-emulator-asic	Python	2026-12-28	Jane Street Protocol Emulator ASIC Competition
+0	Kaenyne/braavos-v0.2-lab	Python	2026-12-25	BRAAVOS v0.2 Architecture Lab, v0.1 Pain-Test Suite & Verification Research for Tiny Tapeout ttihp27a / Jane Street Protocol Emulator ASIC Competition
+0	jypkaa/Janestreet-asic-design-comp	Verilog	2026-12-01	
+0	JunnyCoder/CanEmulater	C#	2026-10-11	WPF Based CAN Protocol Emulator
+0	jss08-cloud/ttihp-protocol-emulator	Python	2026-12-11	
+0	jrrk2/hardcaml-lua	SystemVerilog	2024-08-30	hardcaml-lua
+0	jisung77/ttihp-protocol-engine	Verilog	2026-11-21	Single-context programmable protocol engine for Tiny Tapeout IHP CMOS5L
+0	jhg45-ua/jane-street-protocol-emulator	Python	2026-11-13	
+0	jenithion/ttihp-protocol-emu	Verilog	2026-11-22	
+0	IshanJoshi27/tt-flow-check	Python	2026-12-20	Tiny Tapeout IHP flow check (8-bit counter) for the Jane Street protocol emulator ASIC entry
+0	hotchillispice/badman-emulator-asic	Verilog	2026-11-30	A programmable protocol emulator ASIC.
+0	higuoxing/janestreet-asic	Verilog	2026-11-28	https://blog.janestreet.com/protocol-emulator-asic-competition/
+0	gsomani/protocol_emulator	Python	2026-12-10	Protocol emulator
+0	Gad101/scarab-130-asic	Verilog	2026-12-28	SCARAB-130. This is a programmable hardware protocol emulator ASIC targeting IHP 130 nm CMOS5L, designed for the Jane Street Protocol Emulator ASIC Competition.
+0	fuzzylogique/weft	Python	2026-10-29	Jane Street Protocol Emulator ASIC Challenge
+0	frolsa08/Engine	Verilog	2026-10-01	general-purpose protocol emulator ASIC
+0	frameyl/protocols-emu	Go	2019-01-15	A protocols emulator by golang
+0	fjpolo/ProtocolEmulatorr	F#	2026-10-02	Can you design a chip? Announcing the protocol emulator ASIC competition
+0	emeskai/ttihp-yodha-protocore	SystemVerilog	2026-12-13	Yodha-ProtoCore: Dual-Engine 60 MHz SRAM-Backed Programmable Protocol Emulator ASIC on IHP 130nm SG13CMOS5L (8x4 Tiny Tapeout ttihp27a, Jane Street Protocol Emulator Challenge)
+0	elcruzo/protocol-emulator	Verilog	2026-10-11	Jane Street Protocol Emulator
+0	DyDestroyer1027/JaneStreetASIC	Verilog	2026-11-26	Repo for GT Team doing the Jane Street Protocol Emulation Challenge
+0	dwan-ith/wirespec	Python	2026-12-14	A self-checking protocol emulator
+0	dratini0/janestreet-asic-puzzle-2026	Verilog	2026-09-06	
+0	DiffusionMachines/duet	Verilog	2026-12-28	Two programmable I/O engines for the Jane Street protocol emulator ASIC competition
+0	Dannysinno/hello_world	Shell	2026-07-29	First hardcaml repo
+0	danieltyukov/jane-street-protocol-emulator	Python	2026-12-24	Vernier: a chip that runs hardware protocols from firmware and times every pin edge to a fraction of a clock cycle. IHP 130 nm through Tiny Tapeout, for the Jane Street protocol emulator ASIC competition. Try it: https://danieltyukov.github.io/jane-street-protocol-emulator/
+0	CUB3D/jane-street-protocol-emu-challenge	Verilog	2026-10-19	
+0	CppWizard01/ChronIO	Verilog	2026-12-11	A Reconfigurable Protocol  Emulator
+0	cop4047/jane-street-protocol-asic	Python	2026-12-29	Jane street comp
+0	Cocomilk22/js-emulator		2026-10-12	Open-source protocol emulator ASIC for the Jane Street protocol emulator ASIC competition
+0	chrehall68/aoc-hardcaml	OCaml	2026-01-09	My experiments with hardcaml
+0	chironaga/pemu	Ruby	2018-07-08	pemu is a Protocol EMUlator.
+0	Chaitya5225/jane_street-protocol-emulator	Python	2026-11-20	
+0	cferreira21/Link-Layer-Emulator	Python	2025-09-22	 link-layer protocol emulator 
+0	Caper1399/protocol-emulator	Verilog	2026-12-18	Tiny Tapeout Jane Street protocol emulator competition entry
+0	CalumCheah/Jane-Street-Protocol-Emulator	Python	2026-12-29	
+0	cailean17/ditto-protocol-emulator-asic	Verilog	2026-12-18	Jane Street Protocol Emulator ASIC Challenge
+0	bopurtell/hardcaml_asic_example	Python	2026-11-26	An example ASIC for use with hardcaml_asic and silver.
+0	bopurtell/hardcaml_asic	Python	2026-11-12	ASIC development tools for Hardcaml. 
+0	Bhawna99bolt/ttihp-protocol-emulator-asic	Verilog	2026-12-26	Open-source 16-bit Programmable Protocol Emulator ASIC (IHP 130nm CMOS5L) and Python Compiler Toolchain for UART, SPI, and I2C.
+0	bhavsar-dhruv/Jane-street-protocol-emulator	Verilog	2026-10-04	
+0	bhagwat-rahul/rahulbhagwat-protocol-emulator	Verilog	2026-11-23	My submission for the Jane Street protocol emulator ASIC challenge
+0	Belthazar-RS3/RS3Emulation	Java	2014-08-08	Holds Source Code for RS3 Protocol Emulator
+0	b3elz3bub/ProtoEmu	C++	2026-10-12	A General Purpose Protocol Emulator ASIC
+0	arshadri/ips-janestreet-competition	Verilog	2026-11-29	Development for Janestreet ASIC competition
+0	ArrogantElephant/ProtocolEmulator		2026-12-07	
+0	ArnostDvorak/Innovate-emulator	C++	2023-10-03	Innovate ISP2 protocol emulator
+0	Arcaderydoo/protoemu	Python	2026-11-01	Jane Street Tapeout Protocol Emulator
+0	Aravinth-k246/ttihp-protocol-emulator	Verilog	2026-12-04	Reprogrammable protocol emulator ASIC (UART, SPI, I2C) for the Jane Street x Tiny Tapeout competition
+0	andychiem19/protocol-emulator-asic		2026-12-20	Personal repository for the Jane Street protocol emulator ASIC challenge
+0	al-nf/my_rv32	Verilog	2026-11-30	rv32 core in hardcaml
+0	AKRAMHERE/Jane-street-protocol-emulator	Python	2026-12-12	JaneStreet-ASIC-Competition
+0	akemiyu/protocol-emulator	Python	2026-12-23	Submission for Jane Street protocol emulator ASIC competition
+0	Adamm-Zhang/jane-Street-Protocol-Emulator		2026-09-17	Jane street asic stuff yo
+0	AbhishekPratap9/Pinforge	Verilog	2026-09-25	For protocol emulator ASIC competition
+0	aaruche/jane-street-protocol-emulator-ASIC	Verilog	2026-09-30	
+0	aabhimittal/Jane-street-chip-design	Python	2026-12-28	
+0	aaarus/protocol-emulator-v2	Verilog	2026-10-27	as part of jane street protocol emulator competition
+0	a-lalit/jpe30-hardcaml-asic	Verilog	2026-12-28	JPE-3.0 Universal Protocol Fabric ASIC (Hardcaml + Lean 4 + Tiny Tapeout ttihp27a 8x4 dual-SRAM + PVT/MC SPICE)
+0	a-lalit/jpe23-hardcaml-asic	Verilog	2026-12-28	JPE-2.3 Dual-Engine Reprogrammable Protocol Emulator ASIC in OCaml/Hardcaml (Tiny Tapeout ttihp27a, IHP SG13CMOS5L 8x4 tiles, 2x 512x16 SRAM)

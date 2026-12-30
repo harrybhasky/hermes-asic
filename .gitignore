@@ -1,0 +1,7 @@
+refs/
+.DS_Store
+runs/
+sim_build/
+*.fst
+*.vcd
+__pycache__/

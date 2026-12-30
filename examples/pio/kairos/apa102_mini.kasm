@@ -1,0 +1,17 @@
+; Translated by tools/pio2kairos.py from PIO program 'apa102_mini'. Do not edit by hand.
+.program apa102_mini
+.side_set 1
+.side_base uo0
+.out_base uo1 1
+.shift in right 32
+.shift out left auto 32
+.wrap_target
+    out pins, 1 side 0                    ; timing: out pins, 1   side 0
+    nop side 1                            ; exact: nop           side 1
+.wrap
+
+; ---- mapping report
+; program apa102_mini: 2 PIO words -> 2 Kairos words; timing differs
+;    0 timing       out pins, 1   side 0                     -> out pins, 1 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 exact        nop           side 1                     -> nop side 1
+;   timing: line 21 `out pins, 1   side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

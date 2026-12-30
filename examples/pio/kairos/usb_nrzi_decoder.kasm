@@ -1,0 +1,45 @@
+; Translated by tools/pio2kairos.py from PIO program 'usb_nrzi_decoder'. Do not edit by hand.
+.program usb_nrzi_decoder
+.in_base ui0
+.shift in right auto 8
+.shift out right 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    mov osr, ~null
+.wrap_target
+start:
+set_y:
+    set y, 6                              ; exact: set y, BIT_REPEAT_COUNT
+irq_wait:
+    wait irq 4, 1                         ; exact: wait 1 irq DECODER_TRIGGER
+    jmp !y, flip                          ; exact: jmp !y flip
+    jmp !pin ui0, pin_high                ; exact: jmp PIN pin_high
+pin_low:
+    jmp !x, K1                            ; exact: jmp !x K1
+K2:
+J1:
+    in null, 1                            ; exact: in null, 1
+flip:
+    mov x, ~x                             ; exact: mov x, ~x
+.wrap
+pin_high:
+    jmp !x, J1                            ; exact: jmp !x J1
+J2:
+K1:
+    in osr, 1                             ; exact: in osr, 1
+    jmp y--, irq_wait                     ; exact: jmp y-- irq_wait
+
+; ---- mapping report
+; program usb_nrzi_decoder: 10 PIO words -> 11 Kairos words; timing preserved
+;    0 exact        set y, BIT_REPEAT_COUNT                  -> set y, 6
+;    1 exact        wait 1 irq DECODER_TRIGGER               -> wait irq 4, 1
+;    2 exact        jmp !y flip                              -> jmp !y, flip
+;    3 exact        jmp PIN pin_high                         -> jmp !pin ui0, pin_high   # JMP_PIN folded into the instruction's pin index; input-inverted pin: JMP PIN becomes JMP !PIN
+;    4 exact        jmp !x K1                                -> jmp !x, K1
+;    5 exact        in null, 1                               -> in null, 1
+;    6 exact        mov x, ~x                                -> mov x, ~x
+;    7 exact        jmp !x J1                                -> jmp !x, J1
+;    8 exact        in osr, 1                                -> in osr, 1
+;    9 exact        jmp y-- irq_wait                         -> jmp y--, irq_wait
+;   prologue: mov osr, ~null
+;   note: FIFO join (rx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)
+;   note: input inversion on pins [16, 17]: WAIT polarity and JMP PIN/!PIN flipped statically

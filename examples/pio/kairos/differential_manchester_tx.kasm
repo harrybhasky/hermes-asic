@@ -1,0 +1,44 @@
+; Translated by tools/pio2kairos.py from PIO program 'differential_manchester_tx'. Do not edit by hand.
+.program differential_manchester_tx
+.side_set 1
+.side_base uo0
+.shift in right 32
+.shift out right auto 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    pull
+.wrap_target
+start:
+initial_high:
+    out x, 1                              ; timing: out x, 1
+    jmp !x, high_0 side 1 [6]             ; exact: jmp !x high_0     side 1 [6]
+high_1:
+    nop                                   ; exact: nop
+    jmp initial_high side 0 [6]           ; exact: jmp initial_high  side 0 [6]
+high_0:
+    jmp initial_low [7]                   ; exact: jmp initial_low          [7]
+initial_low:
+    out x, 1                              ; timing: out x, 1
+    jmp !x, low_0 side 0 [6]              ; exact: jmp !x low_0      side 0 [6]
+low_1:
+    nop                                   ; exact: nop
+    jmp initial_low side 1 [6]            ; exact: jmp initial_low   side 1 [6]
+low_0:
+    jmp initial_high [7]                  ; exact: jmp initial_high         [7]
+.wrap
+
+; ---- mapping report
+; program differential_manchester_tx: 10 PIO words -> 11 Kairos words; timing differs
+;    0 timing       out x, 1                                 -> out x, 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 exact        jmp !x high_0     side 1 [6]             -> jmp !x, high_0 side 1 [6]
+;    2 exact        nop                                      -> nop
+;    3 exact        jmp initial_high  side 0 [6]             -> jmp initial_high side 0 [6]
+;    4 exact        jmp initial_low          [7]             -> jmp initial_low [7]
+;    5 timing       out x, 1                                 -> out x, 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    6 exact        jmp !x low_0      side 0 [6]             -> jmp !x, low_0 side 0 [6]
+;    7 exact        nop                                      -> nop
+;    8 exact        jmp initial_low   side 1 [6]             -> jmp initial_low side 1 [6]
+;    9 exact        jmp initial_high         [7]             -> jmp initial_high [7]
+;   prologue: pull
+;   note: FIFO join (tx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)
+;   timing: line 25 `out x, 1`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 34 `out x, 1`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

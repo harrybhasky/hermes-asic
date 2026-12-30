@@ -1,0 +1,12 @@
+; Transcription (not a copy): pico-examples builds this one-instruction program at run time in C.
+; Source: refs/pico-examples/pio/logic_analyser/logic_analyser.c, upstream
+; https://github.com/raspberrypi/pico-examples file pio/logic_analyser/logic_analyser.c
+; License: BSD-3-Clause, Copyright (c) 2020 Raspberry Pi (Trading) Ltd.
+; logic_analyser_init(): capture_prog_instr = pio_encode_in(pio_pins, pin_count), wrap = offset..offset,
+; autopush, shift right, threshold bits_packed_per_word(pin_count). pin_count = CAPTURE_PIN_COUNT = 2.
+; logic_analyser_arm() then runs pio_sm_exec(pio_encode_wait_gpio(trigger_level, trigger_pin)) (see the
+; corpus setup in tools/pio_corpus.py).
+.program logic_analyser
+.wrap_target
+    in pins, 2
+.wrap

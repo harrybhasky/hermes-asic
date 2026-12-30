@@ -1,0 +1,17 @@
+; Translated by tools/pio2kairos.py from PIO program 'clocked_input'. Do not edit by hand.
+.program clocked_input
+.in_base ui0
+.shift in left auto 8
+.shift out right 32
+.wrap_target
+    wait low ui1                          ; exact: wait 0 pin 1
+    wait high ui1                         ; exact: wait 1 pin 1
+    in pins, 1                            ; exact: in pins, 1
+.wrap
+
+; ---- mapping report
+; program clocked_input: 3 PIO words -> 3 Kairos words; timing preserved
+;    0 exact        wait 0 pin 1                             -> wait low ui1   # IN_BASE-relative index resolved statically
+;    1 exact        wait 1 pin 1                             -> wait high ui1   # IN_BASE-relative index resolved statically
+;    2 exact        in pins, 1                               -> in pins, 1
+;   note: FIFO join (rx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)

@@ -1,0 +1,59 @@
+; Translated by tools/pio2kairos.py from PIO program 'hub75_data_rgb888'. Do not edit by hand.
+.program hub75_data_rgb888
+.side_set 1
+.side_base uo0
+.out_base uio0 6
+.shift in left 32
+.shift out right auto 24
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    mov pindirs, ~null
+.wrap_target
+entry_point:
+shift0:
+    pull side 0                           ; timing: pull             side 0
+    in osr, 1 side 0                      ; exact: in osr, 1        side 0
+    out null, 8 side 0                    ; timing: out null, 8      side 0
+    in osr, 1 side 0                      ; exact: in osr, 1        side 0
+    out null, 8 side 0                    ; timing: out null, 8      side 0
+    in osr, 1 side 0                      ; exact: in osr, 1        side 0
+    out null, 32 side 0                   ; timing: out null, 32     side 0
+shift1:
+    pull side 0                           ; timing: pull             side 0
+    in osr, 1 side 1                      ; exact: in osr, 1        side 1
+    out null, 8 side 1                    ; timing: out null, 8      side 1
+    in osr, 1 side 1                      ; exact: in osr, 1        side 1
+    out null, 8 side 1                    ; timing: out null, 8      side 1
+    in osr, 1 side 1                      ; exact: in osr, 1        side 1
+    out null, 32 side 1                   ; timing: out null, 32     side 1
+    in null, 26 side 1                    ; exact: in null, 26      side 1
+    mov pins, ::isr side 1                ; exact: mov pins, ::isr  side 1
+.wrap
+
+; ---- mapping report
+; program hub75_data_rgb888: 16 PIO words -> 17 Kairos words; timing differs
+;    0 timing       pull             side 0                  -> pull side 0   # PULL with autopull: PIO makes it a no-op when the OSR is full (e.g. just background-refilled); Kairos always loads the next FIFO word. Equivalent when the OSR is empty at the PULL (the fence idiom), since PIO's refilled word is Kairos's FIFO head
+;    1 exact        in osr, 1        side 0                  -> in osr, 1 side 0
+;    2 timing       out null, 8      side 0                  -> out null, 8 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    3 exact        in osr, 1        side 0                  -> in osr, 1 side 0
+;    4 timing       out null, 8      side 0                  -> out null, 8 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    5 exact        in osr, 1        side 0                  -> in osr, 1 side 0
+;    6 timing       out null, 32     side 0                  -> out null, 32 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    7 timing       pull             side 0                  -> pull side 0   # PULL with autopull: PIO makes it a no-op when the OSR is full (e.g. just background-refilled); Kairos always loads the next FIFO word. Equivalent when the OSR is empty at the PULL (the fence idiom), since PIO's refilled word is Kairos's FIFO head
+;    8 exact        in osr, 1        side 1                  -> in osr, 1 side 1
+;    9 timing       out null, 8      side 1                  -> out null, 8 side 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   10 exact        in osr, 1        side 1                  -> in osr, 1 side 1
+;   11 timing       out null, 8      side 1                  -> out null, 8 side 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   12 exact        in osr, 1        side 1                  -> in osr, 1 side 1
+;   13 timing       out null, 32     side 1                  -> out null, 32 side 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   14 exact        in null, 26      side 1                  -> in null, 26 side 1
+;   15 exact        mov pins, ::isr  side 1                  -> mov pins, ::isr side 1
+;   prologue: mov pindirs, ~null
+;   note: FIFO join (tx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)
+;   timing: line 81 `pull             side 0`: PULL with autopull: PIO makes it a no-op when the OSR is full (e.g. just background-refilled); Kairos always loads the next FIFO word. Equivalent when the OSR is empty at the PULL (the fence idiom), since PIO's refilled word is Kairos's FIFO head
+;   timing: line 83 `out null, 8      side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 85 `out null, 8      side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 87 `out null, 32     side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 89 `pull             side 0`: PULL with autopull: PIO makes it a no-op when the OSR is full (e.g. just background-refilled); Kairos always loads the next FIFO word. Equivalent when the OSR is empty at the PULL (the fence idiom), since PIO's refilled word is Kairos's FIFO head
+;   timing: line 91 `out null, 8      side 1`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 93 `out null, 8      side 1`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 95 `out null, 32     side 1`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

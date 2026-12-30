@@ -1,0 +1,17 @@
+; Translated by tools/pio2kairos.py from PIO program 'hello'. Do not edit by hand.
+.program hello
+.out_base uo0 1
+.shift in right 32
+.shift out right 32
+.wrap_target
+loop:
+    pull                                  ; exact: pull
+    out pins, 1                           ; exact: out pins, 1
+    jmp loop                              ; exact: jmp loop
+.wrap
+
+; ---- mapping report
+; program hello: 3 PIO words -> 3 Kairos words; timing preserved
+;    0 exact        pull                                     -> pull
+;    1 exact        out pins, 1                              -> out pins, 1
+;    2 exact        jmp loop                                 -> jmp loop

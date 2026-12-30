@@ -1,0 +1,28 @@
+; Translated by tools/pio2kairos.py from PIO program 'blink'. Do not edit by hand.
+.program blink
+.set_base uo0 1
+.shift in right 32
+.shift out right 32
+    pull                                  ; exact: pull block
+    out y, 32                             ; exact: out y, 32
+.wrap_target
+    mov x, y                              ; exact: mov x, y
+    set pins, 1                           ; exact: set pins, 1
+lp1:
+    jmp x--, lp1                          ; exact: jmp x-- lp1
+    mov x, y                              ; exact: mov x, y
+    set pins, 0                           ; exact: set pins, 0
+lp2:
+    jmp x--, lp2                          ; exact: jmp x-- lp2
+.wrap
+
+; ---- mapping report
+; program blink: 8 PIO words -> 8 Kairos words; timing preserved
+;    0 exact        pull block                               -> pull
+;    1 exact        out y, 32                                -> out y, 32
+;    2 exact        mov x, y                                 -> mov x, y
+;    3 exact        set pins, 1                              -> set pins, 1
+;    4 exact        jmp x-- lp1                              -> jmp x--, lp1
+;    5 exact        mov x, y                                 -> mov x, y
+;    6 exact        set pins, 0                              -> set pins, 0
+;    7 exact        jmp x-- lp2                              -> jmp x--, lp2

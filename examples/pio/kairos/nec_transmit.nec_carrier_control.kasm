@@ -1,0 +1,36 @@
+; Translated by tools/pio2kairos.py from PIO program 'nec_carrier_control'. Do not edit by hand.
+.program nec_carrier_control
+.shift in right 32
+.shift out right 32
+.clkdiv 43
+.wrap_target
+    pull                                  ; exact: pull
+    set x, 15                             ; exact: set X, (NUM_INITIAL_BURSTS - 1)
+long_burst:
+    irq set 7                             ; exact: irq BURST_IRQ
+    jmp x--, long_burst                   ; exact: jmp X-- long_burst
+    nop [15]                              ; exact: nop [15]
+    irq set 7 [1]                         ; exact: irq BURST_IRQ [1]
+data_bit:
+    out x, 1                              ; exact: out X, 1
+    jmp !x, burst                         ; exact: jmp !X burst
+    nop [3]                               ; exact: nop [3]
+burst:
+    irq set 7                             ; exact: irq BURST_IRQ
+    jmp !osre, data_bit                   ; exact: jmp !OSRE data_bit
+.wrap
+
+; ---- mapping report
+; program nec_carrier_control: 11 PIO words -> 11 Kairos words; timing preserved
+;    0 exact        pull                                     -> pull
+;    1 exact        set X, (NUM_INITIAL_BURSTS - 1)          -> set x, 15
+;    2 exact        irq BURST_IRQ                            -> irq set 7
+;    3 exact        jmp X-- long_burst                       -> jmp x--, long_burst
+;    4 exact        nop [15]                                 -> nop [15]
+;    5 exact        irq BURST_IRQ [1]                        -> irq set 7 [1]
+;    6 exact        out X, 1                                 -> out x, 1
+;    7 exact        jmp !X burst                             -> jmp !x, burst
+;    8 exact        nop [3]                                  -> nop [3]
+;    9 exact        irq BURST_IRQ                            -> irq set 7
+;   10 exact        jmp !OSRE data_bit                       -> jmp !osre, data_bit
+;   note: FIFO join (tx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)

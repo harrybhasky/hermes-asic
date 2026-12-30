@@ -1,0 +1,32 @@
+; Translated by tools/pio2kairos.py from PIO program 'nec_receive'. Do not edit by hand.
+.program nec_receive
+.in_base ui0
+.shift in right auto 32
+.shift out right 32
+.wrap_target
+next_burst:
+    set x, 30                             ; exact: set X, BURST_LOOP_COUNTER
+    wait low ui0                          ; exact: wait 0 pin 0
+burst_loop:
+    jmp pin ui0, data_bit                 ; exact: jmp pin data_bit
+    jmp x--, burst_loop                   ; exact: jmp X-- burst_loop
+    mov isr, null                         ; exact: mov ISR, NULL
+    wait high ui0                         ; exact: wait 1 pin 0
+    jmp next_burst                        ; exact: jmp next_burst
+data_bit:
+    nop [14]                              ; exact: nop [ BIT_SAMPLE_DELAY - 1 ]
+    in pins, 1                            ; exact: in PINS, 1
+.wrap
+
+; ---- mapping report
+; program nec_receive: 9 PIO words -> 9 Kairos words; timing preserved
+;    0 exact        set X, BURST_LOOP_COUNTER                -> set x, 30
+;    1 exact        wait 0 pin 0                             -> wait low ui0   # IN_BASE-relative index resolved statically
+;    2 exact        jmp pin data_bit                         -> jmp pin ui0, data_bit   # JMP_PIN folded into the instruction's pin index
+;    3 exact        jmp X-- burst_loop                       -> jmp x--, burst_loop
+;    4 exact        mov ISR, NULL                            -> mov isr, null
+;    5 exact        wait 1 pin 0                             -> wait high ui0   # IN_BASE-relative index resolved statically
+;    6 exact        jmp next_burst                           -> jmp next_burst
+;    7 exact        nop [ BIT_SAMPLE_DELAY - 1 ]             -> nop [14]
+;    8 exact        in PINS, 1                               -> in pins, 1
+;   note: FIFO join (rx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)

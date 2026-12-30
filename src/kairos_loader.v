@@ -42,7 +42,10 @@ module kairos_loader #(
     input  wire [3:0]  halted
 );
 
+  // Only KISA_VERSION is used; the rest of the shared header is intentionally unused here.
+  /* verilator lint_off UNUSEDPARAM */
 `include "kairos_isa.vh"
+  /* verilator lint_on UNUSEDPARAM */
 
   // ------------------------------------------------------------------ constants
   localparam [7:0] SYNC_REQ   = 8'hA5;
@@ -65,8 +68,10 @@ module kairos_loader #(
   localparam [3:0] RC_UNSUP   = 4'd5;
 
   localparam integer CW   = (CLKS_PER_BIT < 4) ? 2 : $clog2(CLKS_PER_BIT);
-  localparam [CW-1:0] BIT_END  = CLKS_PER_BIT - 1;
-  localparam [CW-1:0] HALF_END = CLKS_PER_BIT / 2 - 1;
+  localparam integer  BIT_END_I  = CLKS_PER_BIT - 1;
+  localparam integer  HALF_END_I = CLKS_PER_BIT / 2 - 1;
+  localparam [CW-1:0] BIT_END  = BIT_END_I[CW-1:0];
+  localparam [CW-1:0] HALF_END = HALF_END_I[CW-1:0];
 
   // CRC-16/CCITT-FALSE, one byte, MSB first
   function [15:0] crc16_byte;
@@ -179,8 +184,9 @@ module kairos_loader #(
   reg [127:0] buf_q;      // payload words / response words, little-endian bytes
   reg [15:0]  crc;
   reg [2:0]   k;          // words done in EXEC
-  reg [3:0]   rcode;      // response code
-  reg [4:0]   rlen;       // response payload length
+  reg [3:0]   rcode;      // response code       } saved response of the last executed packet,
+  reg [4:0]   rlen;       // response payload len } resent unchanged for a duplicate
+  reg         nak_crc;    // this response is a BAD_CRC NAK (does not overwrite the saved response)
   reg [2:0]   rcnt;       // words pushed/popped (response payload byte 0)
   reg [4:0]   tidx;       // response byte index
   reg [TO_BITS-1:0] tmo;
@@ -202,11 +208,14 @@ module kairos_loader #(
     endcase
   end
 
-  wire [15:0] crc_rx_next = crc16_byte(crc, rxb);
+  // one CRC network, shared by the receive path (rxb) and the response path (rsp_byte)
+  wire [7:0]  crc_in      = (p_st == P_RESP) ? rsp_byte : rxb;
+  wire [15:0] crc_next    = crc16_byte(crc, crc_in);
+  wire [15:0] crc_rx_next = crc_next;
   wire        body_last   = (pidx == len + 5'd1);
   wire        in_payload  = (pidx < len);
   wire        has_arg     = (op != OP_PUSH);
-  wire [4:0]  dbyte       = pidx - {4'd0, has_arg};             // data byte index into buf_q
+  wire [3:0]  dbyte       = pidx[3:0] - {3'd0, has_arg};        // data byte index into buf_q (< 16)
   wire [2:0]  nwords      = (op == OP_POP) ? arg[2:0] : len[4:2];
   wire        is_dup      = (cmd[3:2] != 2'b00) && (cmd == last_cmd);
 
@@ -223,7 +232,19 @@ module kairos_loader #(
     endcase
   end
 
-  wire [31:0] cur_word = buf_q[{k[1:0], 5'd0} +: 32];
+  // buffer views: 16 bytes / 4 words
+  wire [7:0]  buf_b [0:15];
+  wire [31:0] buf_w [0:3];
+  genvar gi;
+  generate
+    for (gi = 0; gi < 16; gi = gi + 1) begin : g_bytes
+      assign buf_b[gi] = buf_q[8*gi +: 8];
+    end
+    for (gi = 0; gi < 4; gi = gi + 1) begin : g_words
+      assign buf_w[gi] = buf_q[32*gi +: 32];
+    end
+  endgenerate
+  wire [31:0] cur_word = buf_w[k[1:0]];
   wire        exec_wr   = (p_st == P_EXEC) && (op == OP_WRITE);
   wire        exec_push = (p_st == P_EXEC) && (op == OP_PUSH) && !txf_full;
   wire        exec_pop  = (p_st == P_EXEC) && (op == OP_POP) && !rxf_empty;
@@ -231,28 +252,30 @@ module kairos_loader #(
 
   // response byte stream
   wire        cnt_first = (op == OP_PUSH) || (op == OP_POP);
+  wire [3:0]  t_code    = nak_crc ? RC_BADCRC : rcode;
+  wire [4:0]  t_len     = nak_crc ? 5'd0 : rlen;
   wire [4:0]  pay_idx   = tidx - 5'd3;
-  wire [4:0]  buf_idx   = pay_idx - {4'd0, cnt_first};
+  wire [3:0]  buf_idx   = pay_idx[3:0] - {3'd0, cnt_first};  // < 16
   reg  [7:0]  rsp_byte;
   always @(*) begin
     if (tidx == 5'd0)                   rsp_byte = SYNC_RSP;
-    else if (tidx == 5'd1)              rsp_byte = {rcode, op};
-    else if (tidx == 5'd2)              rsp_byte = {3'd0, rlen};
-    else if (tidx == rlen + 5'd3)       rsp_byte = crc[15:8];
-    else if (tidx == rlen + 5'd4)       rsp_byte = crc[7:0];
+    else if (tidx == 5'd1)              rsp_byte = {t_code, op};
+    else if (tidx == 5'd2)              rsp_byte = {3'd0, t_len};
+    else if (tidx == t_len + 5'd3)      rsp_byte = crc[15:8];
+    else if (tidx == t_len + 5'd4)      rsp_byte = crc[7:0];
     else if (cnt_first && pay_idx == 5'd0) rsp_byte = {5'd0, rcnt};
-    else                                rsp_byte = buf_q[{buf_idx[3:0], 3'd0} +: 8];
+    else                                rsp_byte = buf_b[buf_idx];
   end
   wire rsp_go   = (p_st == P_RESP) && !t_busy;
-  wire rsp_last = (tidx == rlen + 5'd4);
+  wire rsp_last = (tidx == t_len + 5'd4);
   assign t_go   = rsp_go;
   assign t_byte = rsp_byte;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       p_st <= P_HUNT; cmd <= 8'h00; last_cmd <= 8'h00; len <= 5'd0; pidx <= 5'd0; arg <= 8'h00;
-      buf_q <= 128'd0; crc <= 16'hFFFF; k <= 3'd0; rcode <= RC_OK; rlen <= 5'd0; rcnt <= 3'd0;
-      tidx <= 5'd0; tmo <= {TO_BITS{1'b0}};
+      crc <= 16'hFFFF; k <= 3'd0; rcode <= RC_OK; rlen <= 5'd0; rcnt <= 3'd0;
+      tidx <= 5'd0; tmo <= {TO_BITS{1'b0}}; nak_crc <= 1'b0;
     end else begin
       // inter-byte timeout while inside a packet
       if (p_st == P_HUNT || rx_stb) tmo <= {TO_BITS{1'b0}};
@@ -281,15 +304,12 @@ module kairos_loader #(
         P_BODY: if (rx_stb) begin
           crc  <= crc_rx_next;
           pidx <= pidx + 1'b1;
-          if (in_payload) begin
-            if (has_arg && pidx == 5'd0) arg <= rxb;
-            else                         buf_q[{dbyte[3:0], 3'd0} +: 8] <= rxb;
-          end
+          if (in_payload && has_arg && pidx == 5'd0) arg <= rxb;
           if (body_last) begin
-            k    <= 3'd0;
-            tidx <= 5'd0;
+            k       <= 3'd0;
+            tidx    <= 5'd0;
+            nak_crc <= (crc_rx_next != 16'h0000);
             if (crc_rx_next != 16'h0000) begin
-              rcode <= RC_BADCRC; rlen <= 5'd0;
               p_st  <= P_RESP;
             end else begin
               last_cmd <= cmd;
@@ -329,17 +349,12 @@ module kairos_loader #(
               if (rxf_empty) begin
                 rcode <= RC_EMPTY; p_st <= P_RESP;
               end else begin
-                buf_q[{k[1:0], 5'd0} +: 32] <= host_rdata;
                 k <= k + 1'b1; rcnt <= rcnt + 1'b1;
                 rlen <= {rcnt + 3'd1, 2'b00} + 5'd1;
                 if (exec_last) p_st <= P_RESP;
               end
             end
             OP_STATUS: begin
-              buf_q[31:0] <= {KISA_VERSION[7:0],
-                              BURST, 1'b0 /* no readback */, 1'b0, txf_full, rxf_empty,
-                              4'd0, halted,
-                              PROTO_VER};
               p_st <= P_RESP;
             end
             default: p_st <= P_RESP;                  // OP_CTRL: soft_reset pulses this clock
@@ -350,7 +365,7 @@ module kairos_loader #(
           if (rsp_go) begin
             tidx <= tidx + 1'b1;
             if (tidx == 5'd0)      crc <= 16'hFFFF;
-            else if (tidx < rlen + 5'd3) crc <= crc16_byte(crc, rsp_byte);
+            else if (tidx < t_len + 5'd3) crc <= crc_next;
             if (rsp_last) p_st <= P_HUNT;             // last byte handed to the transmitter
           end
         end
@@ -359,6 +374,28 @@ module kairos_loader #(
       // abort a partial packet on a framing error or a timeout
       if ((p_st == P_CMD || p_st == P_LEN || p_st == P_BODY) && (rx_ferr || (&tmo)))
         p_st <= P_HUNT;
+    end
+  end
+
+  // ------------------------------------------------------------------ payload / response buffer
+  // Written with decoded per-byte enables (cheaper than a variable part-select write).
+  wire        buf_rx_we  = (p_st == P_BODY) && rx_stb && in_payload && !(has_arg && pidx == 5'd0);
+  wire        buf_pop_we = exec_pop;
+  wire        buf_st_we  = (p_st == P_EXEC) && (op == OP_STATUS);
+  wire [31:0] status_w   = {KISA_VERSION[7:0],
+                            BURST, 1'b0 /* no readback */, 1'b0, txf_full, rxf_empty,
+                            4'd0, halted,
+                            PROTO_VER};
+  integer bj;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      buf_q <= 128'd0;
+    end else begin
+      for (bj = 0; bj < 16; bj = bj + 1) begin
+        if (buf_rx_we && dbyte == bj[3:0])          buf_q[8*bj +: 8] <= rxb;
+        if (buf_pop_we && k[1:0] == bj[3:2])        buf_q[8*bj +: 8] <= host_rdata[8*(bj%4) +: 8];
+        if (buf_st_we && bj < 4)                    buf_q[8*bj +: 8] <= status_w[8*(bj%4) +: 8];
+      end
     end
   end
 

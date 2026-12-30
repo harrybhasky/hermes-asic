@@ -23,12 +23,12 @@
  *    (engine 0 sets + engine 1 clears -> cleared; engine 0 clears + engine 1 sets -> set). Inside one
  *    engine set and clear of the same flag in one clock cannot happen in the model (one instruction per
  *    clock, at most one IRQ action); if an engine ever asserted both, clear wins.
- *  - peer links: engine i's MOV PEER pushes into engine (i+1) % NENG. peer_room is the target's
- *    start-of-clock !txf_full. This matches the model exactly under the contract's host-push equivalence
- *    (model Chip.host_push before clock k == RTL host_push during clock k-1): in the model the peer push of
- *    clock k-1 is committed before the host push, so a same-clock RTL host push never takes room away from
- *    the peer; the engine FIFO must order a same-clock peer push before the host push and drop the host
- *    push when there is no room left (model host_push returns False). See docs/rtl-interfaces.md.
+ *  - peer links: engine i's MOV PEER pushes into engine (i+1) % NENG. The model accepts a peer push iff
+ *    txf_count_at_start + host_push_this_clock < 4 (host before peer, docs/rtl-interfaces.md). The
+ *    engine interface only exports txf_full (count == 4), so the core cannot tell count 3 from 0-2; it
+ *    uses peer_room = !txf_full && !(host push to that engine this clock). This never overflows, and it
+ *    equals the model except that a peer push which coincides with a host push into a FIFO holding 0-2
+ *    words waits one extra clock. Exact behaviour needs an engine output "txf count >= 3" (requested).
  *  - 32-bit timestamp `now`: 0 in the first clock after reset, +1 every clock.
  *  - loader-side bus demultiplexed by `eng`; an `eng` without an engine ignores writes and reads back
  *    rxf_empty = 1, txf_full = 1, host_rdata = 0.
@@ -155,7 +155,7 @@ module kairos_core #(
           .rxf_empty   (e_rxf_empty[gi]),
           .peer_push   (e_peer_push[gi]),
           .peer_wdata  (e_peer_wdata[gi]),
-          .peer_room   (~e_txf_full[TGT]),
+          .peer_room   (~e_txf_full[TGT] & ~(host_push & (eng == TGT))),
           .peer_in_push(e_peer_push[SRC]),
           .peer_in_data(e_peer_wdata[SRC]),
           .pin_in      (pin_in),

@@ -10,11 +10,12 @@
  *   7  move one word txf -> rxf (one-shot; engine-side pop of its TX FIFO, models PULL + PUSH)
  *   8  bit0 = halted               9  pc[5:0]
  *   64..67 cfg0..cfg3 (od_mask = cfg2[23:16], as in the real engine)
- * soft_reset clears every stub register except cfg; FIFOs are kept (as model Engine.reset()).
+ * soft_reset clears every stub register except cfg and empties both FIFOs (model Engine.reset()); the stub
+ * does not act (no pin/IRQ/peer requests) in the soft_reset clock.
  *
- * TX FIFO acceptance follows the model order inside one clock: engine pop, then peer push, then the
- * host push if there is still room (otherwise the host word is dropped, like Chip.host_push -> False).
- * rxf: host_pop pops the head (host_rdata = head, combinational).
+ * FIFO rules follow the model: a host push is accepted iff the TX FIFO was not full at the start of the
+ * clock; host and peer words are appended at the end of the clock (host first); the engine-side move pops
+ * inside the clock; host_pop returns the start-of-clock head (combinational) and removes it at the end.
  */
 
 `default_nettype none
@@ -66,15 +67,17 @@ module kairos_engine #(
   reg [31:0] rxf[0:3];
   reg [2:0]  txf_n, rxf_n;
 
-  wire move = wr_en && wr_addr == 7'd7 && txf_n != 0 && rxf_n != 4;
+  wire move = wr_en && !soft_reset && wr_addr == 7'd7 && txf_n != 0 && rxf_n != 4;
+  wire act  = !soft_reset;   // the engine does not execute in the soft_reset clock
+  reg  overflow;             // sticky: a peer push arrived with no room (testbench checks it stays 0)
 
-  assign pin_we     = r_pin_we;
+  assign pin_we     = act ? r_pin_we : 32'd0;
   assign pin_wv     = r_pin_wv;
-  assign dir_we     = r_dir_we;
+  assign dir_we     = act ? r_dir_we : 32'd0;
   assign dir_wv     = r_dir_wv;
-  assign irq_set    = r_irq[7:0];
-  assign irq_clr    = r_irq[15:8];
-  assign peer_push  = r_peer_req & peer_room;
+  assign irq_set    = act ? r_irq[7:0] : 8'd0;
+  assign irq_clr    = act ? r_irq[15:8] : 8'd0;
+  assign peer_push  = act & r_peer_req & peer_room;
   assign peer_wdata = r_peer_data;
   assign od_mask    = r_cfg2[23:16];
   assign halted     = r_halted;
@@ -92,25 +95,30 @@ module kairos_engine #(
     if (!rst_n) begin
       r_pin_we <= 0; r_pin_wv <= 0; r_dir_we <= 0; r_dir_wv <= 0; r_irq <= 0;
       r_peer_data <= 0; r_cfg2 <= 0; r_peer_req <= 0; r_halted <= 0; r_pc <= 0;
-      txf_n <= 0; rxf_n <= 0;
+      txf_n <= 0; rxf_n <= 0; overflow <= 0;
       for (k = 0; k < 4; k = k + 1) begin txf[k] <= 0; rxf[k] <= 0; end
     end else begin
-      // ---- FIFOs (model order: engine pop, peer push, host push)
+      // ---- FIFOs (model rules: pushes judged on the start-of-clock count and appended at the end,
+      //      host before peer; engine pop (move) inside the clock; host pop removes the head at the end)
       for (k = 0; k < 4; k = k + 1) begin tq[k] = txf[k]; rq[k] = rxf[k]; end
       tq[4] = 0; rq[4] = 0;
       tn = txf_n; rn = rxf_n;
-      if (host_pop && rn != 0) begin
-        for (k = 0; k < 4; k = k + 1) rq[k] = rq[k+1];
-        rn = rn - 1;
-      end
       if (move) begin
         rq[rn] = tq[0];
         rn = rn + 1;
         for (k = 0; k < 4; k = k + 1) tq[k] = tq[k+1];
         tn = tn - 1;
       end
-      if (peer_in_push && tn != 4) begin tq[tn] = peer_in_data; tn = tn + 1; end
-      if (host_push && tn != 4) begin tq[tn] = host_wdata; tn = tn + 1; end
+      if (host_pop && rxf_n != 0) begin
+        for (k = 0; k < 4; k = k + 1) rq[k] = rq[k+1];
+        rn = rn - 1;
+      end
+      if (host_push && txf_n != 4) begin tq[tn] = host_wdata; tn = tn + 1; end
+      if (peer_in_push) begin
+        if (tn == 4) overflow <= 1'b1;   // must never happen: the core's peer_room prevents it
+        else begin tq[tn] = peer_in_data; tn = tn + 1; end
+      end
+      if (soft_reset) begin tn = 0; rn = 0; end
       for (k = 0; k < 4; k = k + 1) begin txf[k] <= tq[k]; rxf[k] <= rq[k]; end
       txf_n <= tn; rxf_n <= rn;
 

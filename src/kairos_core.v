@@ -8,7 +8,7 @@
  *    WAIT rise/fall/edge (model Chip._sync / Chip._prev_in).
  *  - pin_in / pin_prev buses in the isa.yaml pin index space:
  *        [7:0]   uio  synchronized pad value          (prev: synchronized value one clock earlier)
- *        [15:8]  uo   value currently driven (sticky)  (prev: driven value one clock earlier)
+ *        [15:8]  uo   value currently driven (sticky)  (prev: SAME as pin_in -- follows the model)
  *        [23:16] ui   synchronized pad value          (prev: one clock earlier)
  *        [31:24] v    virtual pins (sticky registers)  (prev: one clock earlier)
  *  - NENG engines; per-pin arbitration: the highest-numbered engine that writes a pin in a clock wins,
@@ -24,11 +24,9 @@
  *    engine set and clear of the same flag in one clock cannot happen in the model (one instruction per
  *    clock, at most one IRQ action); if an engine ever asserted both, clear wins.
  *  - peer links: engine i's MOV PEER pushes into engine (i+1) % NENG. The model accepts a peer push iff
- *    txf_count_at_start + host_push_this_clock < 4 (host before peer, docs/rtl-interfaces.md). The
- *    engine interface only exports txf_full (count == 4), so the core cannot tell count 3 from 0-2; it
- *    uses peer_room = !txf_full && !(host push to that engine this clock). This never overflows, and it
- *    equals the model except that a peer push which coincides with a host push into a FIFO holding 0-2
- *    words waits one extra clock. Exact behaviour needs an engine output "txf count >= 3" (requested).
+ *    txf_count_at_start + host_push_this_clock < 4 (host before peer, docs/rtl-interfaces.md), i.e.
+ *    peer_room = !txf_full && !(host push to that engine this clock && txf_afull), with txf_full =
+ *    count == 4 and txf_afull = count >= 3 at the start of the clock. Same-clock pops never add room.
  *  - 32-bit timestamp `now`: 0 in the first clock after reset, +1 every clock.
  *  - loader-side bus demultiplexed by `eng`; an `eng` without an engine ignores writes and reads back
  *    rxf_empty = 1, txf_full = 1, host_rdata = 0.
@@ -107,7 +105,9 @@ module kairos_core #(
   reg  [7:0]  out_dir;
 
   wire [31:0] pin_in   = {out_val[31:24], ui_s2, out_val[15:8], uio_s2};
-  wire [31:0] pin_prev = {prev_val[31:24], ui_s3, prev_val[15:8], uio_s3};
+  // NOTE: the model (Chip._pin_from) returns the CURRENT driven value for uo pins in pin_prev as well, so
+  // edges on uo pins are never seen; the core follows the model (reported). Use prev_val[15:8] if fixed.
+  wire [31:0] pin_prev = {prev_val[31:24], ui_s3, out_val[15:8], uio_s3};
 
   // ------------------------------------------------------------------ shared state
   reg  [31:0] now;
@@ -125,6 +125,8 @@ module kairos_core #(
   wire [31:0] e_host_rdata[0:NENG-1];
   wire [NENG-1:0] e_peer_push;
   wire [NENG-1:0] e_txf_full;
+  wire [NENG-1:0] e_txf_afull;
+  wire [NENG-1:0] e_host_push;
   wire [NENG-1:0] e_rxf_empty;
   wire [NENG-1:0] e_halted;
 
@@ -134,6 +136,7 @@ module kairos_core #(
       localparam integer TGT = (gi + 1) % NENG;   // engine this one pushes into
       localparam integer SRC = (gi + NENG - 1) % NENG;  // engine that pushes into this one
       wire sel = (eng == gi);
+      assign e_host_push[gi] = host_push & sel;
       /* verilator lint_off UNUSEDSIGNAL */
       wire [5:0] pc;   // debug only (lockstep tests read it hierarchically)
       /* verilator lint_on UNUSEDSIGNAL */
@@ -147,7 +150,7 @@ module kairos_core #(
           .wr_addr     (wr_addr),
           .wr_data     (wr_data),
           .soft_reset  (soft_reset & sel),
-          .host_push   (host_push & sel),
+          .host_push   (e_host_push[gi]),
           .host_wdata  (host_wdata),
           .txf_full    (e_txf_full[gi]),
           .host_pop    (host_pop & sel),
@@ -155,7 +158,8 @@ module kairos_core #(
           .rxf_empty   (e_rxf_empty[gi]),
           .peer_push   (e_peer_push[gi]),
           .peer_wdata  (e_peer_wdata[gi]),
-          .peer_room   (~e_txf_full[TGT] & ~(host_push & (eng == TGT))),
+          .txf_afull   (e_txf_afull[gi]),
+          .peer_room   (~e_txf_full[TGT] & ~(e_host_push[TGT] & e_txf_afull[TGT])),
           .peer_in_push(e_peer_push[SRC]),
           .peer_in_data(e_peer_wdata[SRC]),
           .pin_in      (pin_in),
@@ -241,6 +245,6 @@ module kairos_core #(
 
   // Direction writes above uio and the prev copies of uio/ui bits are not observable on any port
   // (pin_prev takes uio/ui from the synchronizer); synthesis removes them.
-  wire _unused = &{1'b0, dir_nx[31:8], prev_val[23:16], prev_val[7:0]};
+  wire _unused = &{1'b0, dir_nx[31:8], prev_val[23:0]};
 
 endmodule

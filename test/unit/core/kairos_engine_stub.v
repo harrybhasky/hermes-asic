@@ -36,6 +36,7 @@ module kairos_engine #(
     input  wire        host_push,
     input  wire [31:0] host_wdata,
     output wire        txf_full,
+    output wire        txf_afull,
     input  wire        host_pop,
     output wire [31:0] host_rdata,
     output wire        rxf_empty,
@@ -83,6 +84,7 @@ module kairos_engine #(
   assign halted     = r_halted;
   assign pc         = r_pc;
   assign txf_full   = (txf_n == 4);
+  assign txf_afull  = (txf_n >= 3);
   assign rxf_empty  = (rxf_n == 0);
   assign host_rdata = rxf[0];
 
@@ -144,6 +146,6 @@ module kairos_engine #(
     end
   end
 
-  wire _unused = &{1'b0, pin_in, pin_prev, now, irq_in, IDX[0], r_irq[31:16], r_cfg2[31:24], r_cfg2[15:0]};
+  wire _unused = &{1'b0, pin_in, pin_prev, now, irq_in, IDX[0], r_irq[31:16], overflow, r_cfg2[31:24], r_cfg2[15:0]};
 
 endmodule

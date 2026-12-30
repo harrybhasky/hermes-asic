@@ -7,9 +7,9 @@ peer FIFO staging, host push/pop and timestamp are what the RTL is compared agai
 On top of the per-clock comparison, each test makes directed assertions about the rule it targets.
 
 Bus/model equivalences (docs/rtl-interfaces.md), with RTL "clock m" = the clock ended by rising edge m:
-  write / soft_reset during clock m   -> applied to the model after model clock m
-  host_push during clock m            -> Chip.host_push after model clock m (before clock m+1)
-  host_pop during clock m             -> Chip.host_pop before model clock m (after clock m-1)
+  write during clock m                -> applied to the model after model clock m
+  soft_reset during clock m           -> stub does not act in clock m; Engine.reset() after model clock m
+  host_push / host_pop during clock m -> Chip.host_push / Chip.host_pop before model clock m
 """
 import os
 import pathlib
@@ -40,6 +40,7 @@ class StubState:
         self.chip, self.e = chip, e
         self.clear()
         self.move = False
+        self.skip = False
 
     def clear(self):
         self.pin_we = self.pin_wv = self.dir_we = self.dir_wv = self.irq = 0
@@ -47,6 +48,9 @@ class StubState:
 
     def clock(self, _engine=None):
         chip, e = self.chip, self.e
+        if self.skip:                            # soft_reset clock: the engine does not execute
+            self.skip = self.move = False
+            return
         if self.move and e.txf and len(e.rxf) < FIFO_DEPTH:      # engine-side pop happens during the clock
             e.rxf.append(e.txf.pop(0))
         self.move = False
@@ -90,7 +94,8 @@ class StubState:
 
 
 def sig(h):
-    return h.value.to_unsigned()
+    v = h.value
+    return int(v) if not hasattr(v, "to_unsigned") else v.to_unsigned()
 
 
 class Bench:
@@ -140,6 +145,10 @@ class Bench:
             assert obs_i == (exp_in, exp_prev, chip.now, sum(b << k for k, b in enumerate(chip.irq))), \
                 f"clock {self.cycle} eng {i}: pin_in/pin_prev/now/irq RTL {[hex(x) for x in obs_i]} " \
                 f"model {[hex(exp_in), hex(exp_prev), hex(chip.now), chip.irq]}"
+            me = chip.engines[i]
+            fifo = (sig(h.txf_n), sig(h.rxf_n), sig(h.overflow))
+            assert fifo == (len(me.txf), len(me.rxf), 0), \
+                f"clock {self.cycle} eng {i}: txf/rxf count/overflow RTL {fifo} model {len(me.txf), len(me.rxf)}"
             obs = {"pin_in": obs_i[0], "pin_prev": obs_i[1], "now": obs_i[2], "irq": obs_i[3]}
         obs.update(uo=got[0], uio_out=got[1], uio_oe=got[2])
         self.trace.append(obs)
@@ -169,11 +178,20 @@ class Bench:
             elif kind == "srst":
                 d.soft_reset.value = 1
                 if e < NENG:
-                    post = self.stubs[e].clear
+                    self.stubs[e].skip = True
+
+                    def post(e=e):
+                        self.stubs[e].clear()
+                        self.chip.engines[e].txf.clear()
+                        self.chip.engines[e].rxf.clear()
             elif kind == "push":
                 d.host_push.value, d.host_wdata.value = 1, op[2]
+                await Timer(1, unit="ns")
                 if e < NENG:
-                    post = lambda: chip.host_push(e, op[2])  # noqa: E731
+                    ok = chip.host_push(e, op[2])
+                    assert sig(d.txf_full) == (not ok), f"clock {self.cycle}: txf_full vs model acceptance"
+                else:
+                    assert sig(d.txf_full) == 1
             elif kind == "pop":
                 d.host_pop.value = 1
                 await Timer(1, unit="ns")
@@ -241,6 +259,7 @@ async def sync_latency_is_two_clocks(dut):
         "pin_prev is pin_in one clock later"
     assert t[m + 3]["pin_prev"] & 0xFF == 0x3C
     # a one-clock pulse is seen for exactly one clock, and as an edge
+    await b.run(3, ui=0x00)
     b.trace.clear()
     await b.step(ui=0x01)
     await b.step(ui=0x00)
@@ -301,6 +320,7 @@ async def sticky_and_virtual_pin_timing(dut):
         "v pin write is visible to engines the next clock (no synchronizer)"
     assert (t[2]["pin_prev"] >> 26) & 1 == 0 and (t[3]["pin_prev"] >> 26) & 1 == 1
     assert (t[2]["pin_in"] >> 14) & 1 == 1, "uo pins read back the driven value"
+    assert (t[2]["pin_prev"] >> 14) & 1 == 1, "model: pin_prev of a uo pin is the current driven value"
     assert all((x["pin_in"] >> 26) & 1 for x in t[2:]), "sticky after the writer stops"
     assert all((x["uo"] >> 6) & 1 and x["uio_out"] & 1 and x["uio_oe"] & 1 for x in t[2:])
 
@@ -386,6 +406,7 @@ async def timestamp_counts_clocks(dut):
 
 @cocotb.test()
 async def peer_fifo_and_host_ops(dut):
+    """FIFO counts and contents are compared with the model every clock inside step()."""
     b = await make(dut)
     tgt = 1 % NENG
     # engine 0 pushes 0xC0DE into its peer every clock it has room: fills it to 4, then stalls
@@ -396,37 +417,36 @@ async def peer_fifo_and_host_ops(dut):
     assert len(b.chip.engines[tgt].txf) == 4
     b.wr(0, A_PEER_REQ, 0)
     await b.flush()
-    # host push into a full FIFO is dropped (model returns False)
-    b.ops.append(("push", tgt, 0x1111))
-    # drain two words into rxf and pop them through the host port
+    b.ops.append(("push", tgt, 0x1111))           # refused: txf_full
     b.wr(tgt, A_MOVE, 0)
     b.wr(tgt, A_MOVE, 0)
     b.ops.append(("pop", tgt))
     b.ops.append(("pop", tgt))
     b.ops.append(("pop", tgt))                     # empty pop
     await b.flush()
-    # same-clock race: FIFO has 2 words; peer push + host push in the same clock both land, peer first
+    assert len(b.chip.engines[tgt].txf) == 2
+    # peer request held; host pushes race it. count 2 + host -> peer still fits; count 3 + host -> peer waits
     b.wr(0, A_PEER_DATA, 0xBEEF)
-    b.wr(0, A_PEER_REQ, 1)
-    b.ops.append(("push", tgt, 0x2222))
-    b.wr(0, A_PEER_REQ, 0)
+    b.ops.append(("push", tgt, 0x2222))            # count 2 -> 3 (peer not yet requesting)
+    b.wr(0, A_PEER_REQ, 1)                         # peer request active from the next clock
+    b.ops.append(("push", tgt, 0x3333))            # same clock as the first peer request, count 3: host wins
     await b.flush()
-    await b.run(2)
+    await b.run(3)
+    assert b.chip.engines[tgt].txf[-1] == 0x3333 and len(b.chip.engines[tgt].txf) == 4
+    b.wr(0, A_PEER_REQ, 0)
     for _ in range(4):
         b.wr(tgt, A_MOVE, 0)
-    pops = []
     await b.flush()
-    for _ in range(5):
-        pops.append((await b.step(op=("pop", tgt))).get("popped"))
-    assert pops[-1] is None
-    assert pops[:4] == list(b.trace and pops[:4])  # compared against the model inside step()
-    # pop + push + move in one clock (rxf full -> engine move sees the pop)
+    pops = [(await b.step(op=("pop", tgt))).get("popped") for _ in range(5)]
+    assert pops == [0xC0DE, 0xC0DE, 0x2222, 0x3333, None]
+    # pop + move in the same clock on a full rxf: the move sees the start-of-clock count (no room)
     for _ in range(4):
         b.ops.append(("push", tgt, b.rng.randrange(1 << 32)))
     await b.flush()
     for _ in range(4):
         b.wr(tgt, A_MOVE, 0)
     await b.flush()
+    b.ops.append(("pop", tgt))
     await b.run(3)
 
 

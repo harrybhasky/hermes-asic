@@ -8,7 +8,7 @@
  *    WAIT rise/fall/edge (model Chip._sync / Chip._prev_in).
  *  - pin_in / pin_prev buses in the isa.yaml pin index space:
  *        [7:0]   uio  synchronized pad value          (prev: synchronized value one clock earlier)
- *        [15:8]  uo   value currently driven (sticky)  (prev: SAME as pin_in -- follows the model)
+ *        [15:8]  uo   value currently driven (sticky)  (prev: driven value one clock earlier)
  *        [23:16] ui   synchronized pad value          (prev: one clock earlier)
  *        [31:24] v    virtual pins (sticky registers)  (prev: one clock earlier)
  *  - NENG engines; per-pin arbitration: the highest-numbered engine that writes a pin in a clock wins,
@@ -105,9 +105,7 @@ module kairos_core #(
   reg  [7:0]  out_dir;
 
   wire [31:0] pin_in   = {out_val[31:24], ui_s2, out_val[15:8], uio_s2};
-  // NOTE: the model (Chip._pin_from) returns the CURRENT driven value for uo pins in pin_prev as well, so
-  // edges on uo pins are never seen; the core follows the model (reported). Use prev_val[15:8] if fixed.
-  wire [31:0] pin_prev = {prev_val[31:24], ui_s3, out_val[15:8], uio_s3};
+  wire [31:0] pin_prev = {prev_val[31:24], ui_s3, prev_val[15:8], uio_s3};
 
   // ------------------------------------------------------------------ shared state
   reg  [31:0] now;
@@ -245,6 +243,6 @@ module kairos_core #(
 
   // Direction writes above uio and the prev copies of uio/ui bits are not observable on any port
   // (pin_prev takes uio/ui from the synchronizer); synthesis removes them.
-  wire _unused = &{1'b0, dir_nx[31:8], prev_val[23:0]};
+  wire _unused = &{1'b0, dir_nx[31:8], prev_val[23:16], prev_val[7:0]};
 
 endmodule

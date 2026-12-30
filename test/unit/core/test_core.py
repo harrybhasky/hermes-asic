@@ -320,7 +320,8 @@ async def sticky_and_virtual_pin_timing(dut):
         "v pin write is visible to engines the next clock (no synchronizer)"
     assert (t[2]["pin_prev"] >> 26) & 1 == 0 and (t[3]["pin_prev"] >> 26) & 1 == 1
     assert (t[2]["pin_in"] >> 14) & 1 == 1, "uo pins read back the driven value"
-    assert (t[2]["pin_prev"] >> 14) & 1 == 1, "model: pin_prev of a uo pin is the current driven value"
+    assert (t[2]["pin_prev"] >> 14) & 1 == 0 and (t[3]["pin_prev"] >> 14) & 1 == 1, \
+        "pin_prev of a uo pin is the driven value one clock earlier"
     assert all((x["pin_in"] >> 26) & 1 for x in t[2:]), "sticky after the writer stops"
     assert all((x["uo"] >> 6) & 1 and x["uio_out"] & 1 and x["uio_oe"] & 1 for x in t[2:])
 
@@ -343,8 +344,11 @@ async def loader_and_ui_pins_protected(dut):
 @cocotb.test()
 async def open_drain_mapping(dut):
     b = await make(dut)
-    b.wr(0, A_CFG2, 0x04 << 16)                       # od on uio2 from engine 0
-    b.wr(LAST, A_CFG2, 0x20 << 16)                    # od on uio5 from the last engine (OR of masks)
+    if NENG > 1:
+        b.wr(0, A_CFG2, 0x04 << 16)                   # od on uio2 from engine 0
+        b.wr(LAST, A_CFG2, 0x20 << 16)                # od on uio5 from the last engine (OR of masks)
+    else:
+        b.wr(0, A_CFG2, 0x24 << 16)
     b.wr(0, A_PIN_WE, 0xFF)
     b.wr(0, A_PIN_WV, 0b00100100)                     # uio2 = 1 (release), uio5 = 1 (release)
     b.wr(0, A_DIR_WE, 0xFF)

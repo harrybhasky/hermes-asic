@@ -35,7 +35,8 @@
 `default_nettype none
 
 module kairos_core #(
-    parameter integer NENG = 2
+    parameter integer NENG = 2,
+    parameter integer IMEM_LATCH = 0   // 1 = latch-array program memory (see kairos_imem.v)
 ) (
     input  wire            clk,
     input  wire            rst_n,
@@ -135,7 +136,8 @@ module kairos_core #(
       /* verilator lint_on UNUSEDSIGNAL */
 
       kairos_engine #(
-          .IDX(gi)
+          .IDX(gi),
+          .IMEM_LATCH(IMEM_LATCH)
       ) u_eng (
           .clk         (clk),
           .rst_n       (rst_n),

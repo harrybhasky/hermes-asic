@@ -26,6 +26,8 @@ module tt_um_harrybhasky_kairos (
 );
 
   localparam integer NENG = 2;
+  // Latch-array program memory: about half the area of flops (architecture-proposal.md, program memory)
+  localparam integer IMEM_LATCH = 1;
 
   wire [1:0]  eng;
   wire        wr_en;
@@ -50,7 +52,7 @@ module tt_um_harrybhasky_kairos (
       .halted({{(4 - NENG){1'b0}}, halted})
   );
 
-  kairos_core #(.NENG(NENG)) core (
+  kairos_core #(.NENG(NENG), .IMEM_LATCH(IMEM_LATCH)) core (
       .clk(clk), .rst_n(rst_n),
       .ui_in(ui_in), .uio_in(uio_in),
       .uo_out(core_uo), .uio_out(uio_out), .uio_oe(uio_oe),

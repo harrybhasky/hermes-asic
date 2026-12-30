@@ -21,6 +21,9 @@ Timing contract: an instruction takes 1 tick plus `delay` ticks. Only instructio
 - Deadline waits are exact once armed: an instruction after a WAITT that was on time runs exactly 1 clock after the deadline. After a stall of unknown length (a blocking PULL, a WAIT), re-arm with `mov t, now` followed by two WAITTs: the first is late by design, the second is exact.
 - Immediates are 15 bits for SET X/Y and 13 bits for ALU instructions (the proposal's 16 bits did not fit next to separate side-set and delay fields). Build wider constants with SET then SHL/OR, or load them from the TX FIFO.
 - The CRC is a serial MSB-first LFSR over bits in wire order. Reflected CRCs (USB, Ethernet) come out bit-reversed: read them with `mov osr, ::crc` (and invert with `mov x, ~crc` where the standard says so).
+- Pin conflicts: when several writers drive the same pin in one clock, the highest-numbered engine wins; inside one engine line TX beats side-set, which beats OUT/SET/MOV. Pin values and directions are sticky until written again. Writes to ui pins and to the loader TX pin are ignored.
+- Pin reads: ui and uio return the synchronized external pad value (a uio pin you are driving reads back what is on the pad). uo pins and v pins return the value currently driven by the chip, with no synchronizer.
+- The line unit runs on every clock, independent of its engine's clkdiv, enable and halt state, so line bit timing is always in clock cycles. Its TX queue and RX buffer each hold 32 bits; IN LINE, n stalls until n decoded bits are buffered.
 - Inputs pass a 2-flop synchronizer: a pin change at the chip boundary is visible to WAIT/JMP/IN two clocks later. Internal virtual pins (v0-v7) have no synchronizer: a write is visible the next clock.
 
 ## Instructions

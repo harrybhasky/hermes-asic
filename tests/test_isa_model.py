@@ -146,11 +146,7 @@ def test_side_set_and_wrap():
 
 # --------------------------------------------------------------------------- UART programs
 def test_uart_tx_pio_style():
-    c = Chip()
-    c.load(0, prog("uart_tx.kasm"))
     data = [0x48, 0x00, 0xFF, 0xA5, 0x5A]
-    for b in data:
-        assert c.host_push(0, b) or True
     sent = []
 
     def feed(chip, cyc):
@@ -411,8 +407,9 @@ def test_irq_handshake_between_engines():
     c.load(0, assemble(a))
     c.load(1, assemble(b))
     trace = pin_trace(c, 60, 9)
-    rise = trace.index(1)
-    assert 12 <= rise <= 20
+    # Hand-derived: engine 1 reaches `wait irq 3` on clock 12 (1 set + 11 jmp x--), clears the flag;
+    # engine 0 sees it cleared on clock 13 and runs `set pins, 1` on clock 14.
+    assert trace.index(1) == 14
 
 
 def test_higher_engine_wins_pin_conflicts():
@@ -447,3 +444,28 @@ def test_loader_pins_are_protected():
     c = Chip()
     c.load(0, assemble(".set_base uo4 1\nl: set pins, 0\n jmp l\n"))
     assert set(pin_trace(c, 10, 12)) == {1}
+
+
+def manchester_decode(trace, period):
+    """Independent IEEE 802.3 Manchester decoder: the second half of each bit cell carries the value.
+    Assumes the first transition in the trace is a mid-bit transition (true for a 0x55 preamble)."""
+    e = edges(trace)
+    bits = []
+    cell_mid = e[0]
+    while cell_mid + period // 4 < len(trace):
+        bits.append(trace[cell_mid + period // 4])
+        cell_mid += period
+    return bits
+
+
+def test_manchester_on_the_wire():
+    data = [0x55, 0x55, 0xD5, 0x00, 0xFF, 0x3C]    # preamble, SFD, payload
+    c = line_chip("manchester", period=6, pin="uo0")
+    got, trace = run_line(c, data, 20000, trace_pin=8)
+    assert got == data
+    sent_bits = [(b >> i) & 1 for b in data for i in range(8)]
+    wire = manchester_decode(trace, 6)
+    assert wire[:len(sent_bits)] == sent_bits
+    # 10BASE-T timing at 60 MHz: every edge lands on a 3-clock half-bit grid
+    e = edges(trace)
+    assert all((x - e[0]) % 3 == 0 for x in e)

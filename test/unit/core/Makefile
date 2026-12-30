@@ -6,7 +6,7 @@ TOPLEVEL_LANG ?= verilog
 NENG ?= 2
 REPO := $(abspath $(CURDIR)/../../..)
 
-VERILOG_SOURCES = $(REPO)/src/kairos_core.v $(CURDIR)/kairos_engine_stub.v
+VERILOG_SOURCES = $(CURDIR)/kairos_engine_stub.v $(REPO)/src/kairos_core.v
 COMPILE_ARGS += -I$(REPO)/src -g2012 -Pkairos_core.NENG=$(NENG)
 SIM_BUILD = sim_build/neng$(NENG)
 export KAIROS_NENG := $(NENG)

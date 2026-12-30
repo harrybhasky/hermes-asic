@@ -14,7 +14,7 @@ The chip itself is going on IHP's 130nm process through Tiny Tapeout, and I get 
 
 - Read through the rules, the Tiny Tapeout docs, and a bunch of other people's entries. My notes are in `research/`
 - Got the Tiny Tapeout flow working end to end with a dummy design (a UART that just keeps sending the same byte), so at least the build/test pipeline isn't going to surprise me later
-- Currently figuring out the actual architecture (`research/architecture-proposal.md`). No real engine RTL yet
+- Picked the architecture (`research/architecture-proposal.md`, §0.1): two small PIO-style engines with deadline timing and a hardware line coder. The project is now called **Kairos** (the name HERMES was already taken by another entrant). No real engine RTL yet
 
 Deadline is Jan 18, 2027, so this is going to be a busy few weeks.
 

@@ -1,12 +1,9 @@
 # Architecture proposal for the protocol engine
 
-Written 2026-12-30. **Status: proposal, awaiting approval. No RTL will be written until one option is chosen.**
-Deadline 2027-01-18 23:59 AoE (19 days). Target: TT IHP SG13CMOS5L, 8x4 tile, LibreLane 3.1.0, `tt_um_harrybhasky_protoemu`.
+Written 2026-12-30. **Status: decided 2026-12-30 — Option A (see §0.1).**
+Deadline 2027-01-18 23:59 AoE (19 days). Target: TT IHP SG13CMOS5L, 8x4 tile, LibreLane 3.1.0, `tt_um_harrybhasky_kairos`.
 
 Source citations such as `prior-art §5.1` refer to files in this folder: `competition.md`, `toolflow-precheck-pdk.md` (cited as *toolflow*), `hardcaml-and-entrants.md`, `prior-art.md`, `protocols.md`, `demo-board-fpga.md`.
-
-Inputs: `00_competition_post_and_links.md`, `10_toolflow_precheck_pdk.md`, `20_hardcaml_jane_street_tools.md`,
-`30_prior_art_architectures.md`, `40_protocol_specs.md`, `50_demo_board_fpga_host.md`.
 
 Every area and timing number below is an **estimate** built from the reference figures in prior-art §5.1 and toolflow §3–4
 (Mimic, fipe, PRISM, tinyrv32e). None of them come from our own synthesis yet. The first harden of the chosen
@@ -35,6 +32,16 @@ skeleton (day 6 in §8) is what turns them into real numbers.
   weight most (competition "Submission and judging", hardcaml-and-entrants §2).
 
 ---
+
+## 0.1 Decisions (2026-12-30)
+
+| Question | Decision | Reason |
+|---|---|---|
+| Architecture | **Option A**: 2 deadline-timed PIO-style engines with line units, engine count/memory depth/SRAM buffer as parameters | fits the schedule, core does not depend on unproven SRAM, easiest to verify |
+| HDL | **Verilog RTL + Python golden model**, all generated from one `isa.yaml` | fastest path; Hardcaml may be used later for one small block |
+| Clock | **`clock_hz` 50 MHz**, signed off at the slow corner; switch to 60 MHz only if the day-6 harden closes 16.67 ns | safe sign-off; 10BASE-T stays a stretch goal |
+| Name | **Kairos** (Greek: "the right moment"), top module `tt_um_harrybhasky_kairos` | fits the deadline-timed ISA; no clash found on GitHub or in the entrant list |
+| SRAM capture buffer | **deferred** to the day-6 harden (parameter, default off) | only add it if area and precheck allow |
 
 ## 1. Constraints that shape every option
 

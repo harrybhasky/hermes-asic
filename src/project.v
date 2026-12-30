@@ -12,7 +12,7 @@
 
 `default_nettype none
 
-module tt_um_harrybhasky_protoemu #(
+module tt_um_harrybhasky_kairos #(
     parameter integer CLKS_PER_BIT = 434,
     parameter [7:0]   BYTE         = 8'h48,  // 'H'
     parameter integer IDLE_BITS    = 2

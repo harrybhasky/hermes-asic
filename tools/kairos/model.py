@@ -20,6 +20,9 @@ directly with Chip.load(). Rules that the RTL has to follow are marked [RULE].
        highest-numbered engine wins a same-clock conflict.
 [RULE] soft reset (Chip.load / Engine.reset) clears all engine registers, both FIFOs and the line
        unit (back to power-on values); it keeps imem and cfg words. IRQ flags and pins are kept.
+[RULE] Operand enum values that isa.yaml does not assign are harmless no-ops: JMP not taken, WAIT never
+       met (a timeout still counts down Y), IN/MOV sources read 0, MOV op = plain copy, MOV destination
+       = no write, IRQ mode = nothing, CFG field = ignored. Unassigned opcodes halt (see Engine._exec).
 [RULE] For each pin, the highest-numbered engine that writes it in a clock wins. Inside one engine,
        line TX beats side-set, which beats OUT/SET/MOV. Pins hold their last value (sticky).
 """
@@ -87,7 +90,7 @@ class LineUnit:
 
     # ---- configuration
     def cfg(self, field, value):
-        f = INV["line_field"][field]
+        f = INV["line_field"].get(field)     # unassigned fields are ignored
         if f == "crc_poly_lo":
             self.poly = (self.poly & ~0xFFF) | value
         elif f == "crc_poly_mid":
@@ -285,7 +288,7 @@ class Engine:
         return sum(int(b) << i for i, b in enumerate(bits))
 
     def mov_src(self, src):
-        s = INV["mov_src"][src]
+        s = INV["mov_src"].get(src, "null")          # unassigned source reads 0
         return {"pins": lambda: self.read_pins(self.c("in_base"), 32), "x": lambda: self.x,
                 "y": lambda: self.y, "null": lambda: 0, "isr": lambda: self.isr, "osr": lambda: self.osr,
                 "now": lambda: self.chip.now, "t": lambda: self.t, "crc": lambda: self.line.crc,
@@ -320,7 +323,7 @@ class Engine:
         word = self.imem[self.pc]
         try:
             name, f, side, delay = decode(word)
-        except ValueError:             # [RULE] unused opcodes (16-31) halt the engine like BRK
+        except ValueError:             # [RULE] opcodes not assigned in isa.yaml halt the engine like BRK
             self.halted = True
             return
         if side is not None and self.c("side_count"):
@@ -336,7 +339,9 @@ class Engine:
 
     # ---- instructions: return None (next pc), an int (jump target) or False (stall)
     def op_jmp(self, f):
-        cond = INV["jmp_cond"][f["cond"]]
+        cond = INV["jmp_cond"].get(f["cond"])
+        if cond is None:
+            return None                      # unassigned condition: not taken
         if cond == "x_dec":
             take = self.x != 0
             self.x = (self.x - 1) & M32
@@ -362,9 +367,11 @@ class Engine:
         return self.ret
 
     def op_wait(self, f):
-        src = INV["wait_src"][f["src"]]
+        src = INV["wait_src"].get(f["src"])
         idx = f["idx"]
-        if src == "irq":
+        if src is None:
+            met = False                      # unassigned source: never met
+        elif src == "irq":
             flag = self.chip.irq[idx & 7]
             met = flag == f["pol"] if f["pol"] == 0 else flag == 1
             if met and f["pol"] == 1:
@@ -399,7 +406,7 @@ class Engine:
 
     def op_in(self, f):
         n = f["count"] or 32
-        src = INV["in_src"][f["src"]]
+        src = INV["in_src"].get(f["src"], "null")   # unassigned source reads 0
         if src == "line":
             if len(self.line.rx_bits) < n:
                 return False
@@ -465,7 +472,6 @@ class Engine:
         if len(self.rxf) >= FIFO_DEPTH:
             if f["block"]:
                 return False
-            self.chip.overflow[self.index] = 1
         else:
             self.rxf.append(self.isr)
         self.isr, self.isr_cnt = 0, 0
@@ -485,12 +491,14 @@ class Engine:
 
     def op_mov(self, f):
         v = self.mov_src(f["src"]) & M32
-        op = INV["mov_op"][f["op"]]
+        op = INV["mov_op"].get(f["op"], "none")
         if op == "invert":
             v = ~v & M32
         elif op == "reverse":
             v = _rev32(v)
-        dst = INV["mov_dst"][f["dst"]]
+        dst = INV["mov_dst"].get(f["dst"])
+        if dst is None:
+            return None                      # unassigned destination: no write
         if dst == "peer":
             peer = self.chip.engines[(self.index + 1) % len(self.chip.engines)]
             if not self.chip.peer_room(peer):
@@ -543,8 +551,10 @@ class Engine:
         return None
 
     def op_irq(self, f):
-        mode = INV["irq_mode"][f["mode"]]
+        mode = INV["irq_mode"].get(f["mode"])
         idx = f["idx"]
+        if mode is None:
+            return None                      # unassigned mode: nothing
         if mode == "set":
             self.chip.stage_irq(idx, 1)
         elif mode == "clear":
@@ -572,7 +582,6 @@ class Chip:
         self.sync_stages = sync_stages
         self.now = 0
         self.irq = [0] * 8
-        self.overflow = [0] * n_engines
         # external inputs
         self.ui_in = 0
         self.uio_in = 0

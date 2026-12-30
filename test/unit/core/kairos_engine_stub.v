@@ -57,7 +57,8 @@ module kairos_engine #(
     output wire [7:0]  irq_set,
     output wire [7:0]  irq_clr,
     output wire        halted,
-    output wire [5:0]  pc
+    output wire [5:0]  pc,
+    output wire        retire
 );
 
   reg [31:0] r_pin_we, r_pin_wv, r_dir_we, r_dir_wv, r_irq, r_peer_data, r_cfg2;
@@ -83,6 +84,7 @@ module kairos_engine #(
   assign od_mask    = r_cfg2[23:16];
   assign halted     = r_halted;
   assign pc         = r_pc;
+  assign retire     = 1'b0;
   assign txf_full   = (txf_n == 4);
   assign txf_afull  = (txf_n >= 3);
   assign rxf_empty  = (rxf_n == 0);

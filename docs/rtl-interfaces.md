@@ -92,7 +92,7 @@ module kairos_engine #(parameter integer IDX = 0) (
     input  wire [7:0]  irq_in,
     output wire [7:0]  irq_set, output wire [7:0] irq_clr,
     // debug / status
-    output wire        halted,          // BRK or an unused opcode (16-31) halts the engine
+    output wire        halted,          // BRK or an opcode not assigned in isa.yaml halts the engine
     output wire [5:0]  pc,
     output wire        retire           // 1 in a clock where an instruction completes (model Engine.retired += 1)
 );
@@ -102,6 +102,8 @@ highest IDX that writes each pin. The engine reports raw writes; **the core** dr
 and to the loader TX pin (12).
 
 Engine details the model fixes and that are easy to miss:
+- Operand enum values not assigned in isa.yaml are no-ops: JMP not taken, WAIT never met (timeout still
+  counts Y), IN/MOV source reads 0, MOV op plain, MOV destination no write, IRQ mode nothing, CFG field ignored.
 - OUT with autopull refills the OSR before checking OUT LINE room; if OUT LINE then stalls, the refill stays.
 - `irq_set`/`irq_clr`: one request per engine per clock; the core commits them at the end of the clock in
   engine-index order (highest IDX wins a set/clear conflict). WAIT/IRQ read `irq_in` as of the start of the clock.

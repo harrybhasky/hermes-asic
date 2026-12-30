@@ -130,7 +130,8 @@ module kairos_core #(
       wire sel = (eng == gi);
       assign e_host_push[gi] = host_push & sel;
       /* verilator lint_off UNUSEDSIGNAL */
-      wire [5:0] pc;   // debug only (lockstep tests read it hierarchically)
+      wire [5:0] pc;  // debug only (lockstep tests read it hierarchically)
+      wire        retire;  // debug only (lockstep and formal read it hierarchically)
       /* verilator lint_on UNUSEDSIGNAL */
 
       kairos_engine #(
@@ -166,7 +167,8 @@ module kairos_core #(
           .irq_set     (e_irq_set[gi]),
           .irq_clr     (e_irq_clr[gi]),
           .halted      (e_halted[gi]),
-          .pc          (pc)
+          .pc          (pc),
+          .retire      (retire)        // debug/formal observation point; read hierarchically
       );
     end
   endgenerate

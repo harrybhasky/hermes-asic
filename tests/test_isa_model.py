@@ -537,8 +537,6 @@ def test_disassembler_roundtrip_random_words():
             fields["pol"] = 0           # edge waits have no polarity
         if name == "jmp" and fields["cond"] not in (ENUMS["jmp_cond"]["pin"], ENUMS["jmp_cond"]["npin"]):
             fields["idx"] = 0           # idx is only meaningful for pin conditions
-        if name == "irq":
-            fields["mode"] = rng.choice([0, 1, 2])
         w = encode(name, fields, rng.choice([None, rng.randrange(16)]), rng.randrange(32))
         text = disassemble_word(w)
         assert assemble(text).words == [w], (hex(w), text)
@@ -563,7 +561,9 @@ def test_wait_edge_on_uo_pin_driven_by_other_engine():
 
 def test_unused_opcode_halts():
     c = Chip()
-    c.load(0, assemble("nop\n.word 0x80000000\n nop\n"))     # opcode 16 is unused
+    from kairos.asm import HDR, put
+    unused = min(set(range(32)) - {v["opcode"] for v in INS.values()})
+    c.load(0, assemble("nop\n.word %d\n nop\n" % put(0, HDR["opcode"], unused)))
     c.run(10)
     e = c.engines[0]
     assert e.halted and e.pc == 1 and e.retired == 1
@@ -629,3 +629,25 @@ def test_busy_covers_a_pending_stuff_bit():
         if lu.tx_stuff_next and lu.tx_bit is None and not lu.txq:
             seen_pending_and_busy = lu.busy()
     assert seen_pending_and_busy
+
+
+def test_unassigned_enum_values_are_harmless_noops():
+    """Fill every enum-typed operand with each value isa.yaml leaves unassigned; the model must not crash,
+    and must not halt (an invalid WAIT source may stall forever, like a WAIT that is never met)."""
+    from kairos.asm import HDR, put
+    checked = 0
+    for name, ins in INS.items():
+        for fname, spec in ins["fields"].items():
+            if "enum" not in spec:
+                continue
+            width = spec["msb"] - spec["lsb"] + 1
+            for bad in sorted(set(range(1 << width)) - set(ENUMS[spec["enum"]].values())):
+                w = put(put(0, HDR["opcode"], ins["opcode"]), spec, bad)
+                c = Chip()
+                c.load(0, assemble(".word %d\n nop\n" % w))
+                c.engines[0].y = 3          # so a timeout-enabled WAIT would finish
+                c.run(20)
+                e = c.engines[0]
+                assert not e.halted, (name, fname, bad)
+                checked += 1
+    assert checked > 20

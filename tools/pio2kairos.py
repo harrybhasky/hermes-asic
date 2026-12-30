@@ -441,8 +441,13 @@ def _translate_one(ctx, ins):
                 idx = (idx & 4) | ((idx + s.sm) & 3)
             return "exact", [f"wait irq {idx & 7}, {pol}" + sfx], "irq rel resolved for SM %d" % s.sm if mode else ""
         if src == "jmppin":
-            return "unsupported", [], "wait jmppin (RP2350): no JMP_PIN-relative WAIT; would be exact if the " \
-                                      "offset were folded statically (translator could do it)"
+            if s.jmp_pin is None:
+                return "unsupported", [], "wait jmppin without jmp_pin"
+            rest = " ".join(w[1:]).replace("+", " ").strip()
+            p = (s.jmp_pin + (ctx.ev(rest) if rest else 0)) % 32
+            if p in s.in_inverted:
+                lvl = flip
+            return "exact", [f"wait {lvl} {ctx.pin(p)}" + sfx], "WAIT JMPPIN (RP2350): JMP_PIN + offset folded"
         return "unsupported", [], f"unknown wait source {src}"
     if op in ("in", "out"):
         what, n = args[0].lower(), ctx.ev(args[1])

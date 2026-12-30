@@ -1,0 +1,25 @@
+; Translated by tools/pio2kairos.py from PIO program 'hub75_row'. Do not edit by hand.
+.program hub75_row
+.side_set 2
+.side_base uo5
+.out_base uio0 5
+.shift in right 32
+.shift out right auto 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    mov pindirs, ~null
+.wrap_target
+A0:
+    out pins, 5 side 2 [7]                ; timing: out pins, 5 [7]    side 0x2
+    out x, 27 side 3 [7]                  ; timing: out x, 27   [7]    side 0x3
+pulse_loop:
+    jmp x--, pulse_loop side 0            ; exact: jmp x-- pulse_loop side 0x0
+.wrap
+
+; ---- mapping report
+; program hub75_row: 3 PIO words -> 4 Kairos words; timing differs
+;    0 timing       out pins, 5 [7]    side 0x2              -> out pins, 5 side 2 [7]   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 timing       out x, 27   [7]    side 0x3              -> out x, 27 side 3 [7]   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    2 exact        jmp x-- pulse_loop side 0x0              -> jmp x--, pulse_loop side 0
+;   prologue: mov pindirs, ~null
+;   timing: line 29 `out pins, 5 [7]    side 0x2`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 30 `out x, 27   [7]    side 0x3`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

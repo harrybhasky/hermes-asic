@@ -3,6 +3,7 @@
 
     python tools/pio_corpus.py            # run every case, print the results table
     python tools/pio_corpus.py --report   # also print each translation's per-instruction mapping report
+    python tools/pio_corpus.py --write-kasm   # (re)write examples/pio/kairos/*.kasm
 
 Pin choices (Kairos pin indices, also used as GPIO numbers by the reference): plain outputs on uo pins
 (8-15, avoiding uo4 = loader TX), inputs on ui pins (16-23, avoiding ui3 = loader RX), anything that
@@ -687,6 +688,23 @@ def _la_check(res):
     assert len(vals) >= 3, f"logic analyser captured {len(vals)} words"
 
 
+# Programs translated but not co-simulated (siblings of simulated programs; same C-side setup)
+def translate_only():
+    usb_tx = dict(sideset_base=0, set_base=0, set_count=2, out_shift_right=False, autopull=True, pull_thresh=8,
+                  entry=1, fifo_join="tx")
+    edge = dict(in_base=UI0, jmp_pin=UI1, in_shift_right=False, push_thresh=8, in_inverted=[UI0, UI1])
+    nrzi = dict(in_base=UI0, jmp_pin=UI0, in_shift_right=True, autopush=True, push_thresh=8, fifo_join="rx",
+                in_inverted=[UI0, UI1], init=["mov osr, ~null"])
+    return [
+        ("usb_tx.pio", "usb_tx_pre_dpdm", SmSetup(**usb_tx)),
+        ("usb_tx.pio", "usb_tx_dmdp", SmSetup(**usb_tx)),
+        ("usb_tx.pio", "usb_tx_pre_dmdp", SmSetup(**usb_tx)),
+        ("usb_rx.pio", "usb_edge_detector_debug", SmSetup(**edge, sideset_base=UO0)),
+        ("usb_rx.pio", "usb_nrzi_decoder_debug", SmSetup(**nrzi, sideset_base=UO0)),
+        ("i2c.pio", "set_scl_sda", SmSetup(set_base=0, set_count=1, sideset_base=1, oe_inverted=[0, 1])),
+    ]
+
+
 def get_cases():
     return list(CASES)
 
@@ -723,11 +741,39 @@ def run_all(names=None, report=False, out=sys.stdout):
         if report:
             for t in trs:
                 print(t.report(), file=out)
+    import pio2kairos
+    from pio_cosim import PIO_DIR
+    for f, prog, setup in translate_only():
+        if names and prog not in names:
+            continue
+        tr = pio2kairos.translate(open(os.path.join(PIO_DIR, f)).read(), prog, setup)
+        st = "translated (not run)" if tr.ok else "unsupported"
+        print(f"{prog:28s} pio={tr.pio_words:<6d} kairos={tr.kairos_words:<6d} "
+              f"timing={'yes' if tr.timing_preserved else 'no ':3s} {st:22s} "
+              f"{'; '.join(tr.unsupported)[:110]}", file=out)
+        if report:
+            print(tr.report(), file=out)
     return rows
+
+
+def write_kasm(outdir):
+    """Write every supported translation (with its mapping report as a trailing comment) to outdir."""
+    os.makedirs(outdir, exist_ok=True)
+    for c in CASES:
+        for spec, tr in zip(c.sms, translate_case(c)):
+            if not tr.ok:
+                continue
+            path = os.path.join(outdir, f"{c.name}.kasm" if len(c.sms) == 1 else f"{c.name}.{spec.program}.kasm")
+            rep = "\n".join("; " + ln for ln in tr.report().splitlines())
+            with open(path, "w") as f:
+                f.write(tr.kasm + "\n; ---- mapping report\n" + rep + "\n")
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
     rep = "--report" in args
+    if "--write-kasm" in args:
+        write_kasm(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "pio",
+                                "kairos"))
     names = [a for a in args if not a.startswith("--")]
     run_all(names or None, rep)

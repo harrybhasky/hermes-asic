@@ -1,0 +1,48 @@
+; Translated by tools/pio2kairos.py from PIO program 'apa102_rgb555'. Do not edit by hand.
+.program apa102_rgb555
+.out_base uo1 1
+.set_base uo0 1
+.shift in right 32
+.shift out right 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    set y, 31
+.wrap_target
+pixel_out:
+    pull ifempty                          ; exact: pull ifempty
+    set x, 2                              ; exact: set x, 2
+colour_loop:
+    in osr, 5                             ; exact: in osr, 5
+    out null, 5                           ; exact: out null, 5
+    in null, 3                            ; exact: in null, 3
+    jmp x--, colour_loop                  ; exact: jmp x-- colour_loop
+    in y, 8                               ; exact: in y, 8
+    mov isr, ::isr                        ; exact: mov isr, ::isr
+    out null, 1                           ; exact: out null, 1
+bit_run:
+    set x, 31                             ; exact: set x, 31
+bit_out:
+    set pins, 0                           ; exact: set pins, 0
+    mov pins, isr [6]                     ; exact: mov pins, isr [6]
+    set pins, 1                           ; exact: set pins, 1
+    in isr, 1 [6]                         ; exact: in isr, 1 [6]
+    jmp x--, bit_out                      ; exact: jmp x-- bit_out
+.wrap
+
+; ---- mapping report
+; program apa102_rgb555: 15 PIO words -> 16 Kairos words; timing preserved
+;    0 exact        pull ifempty                             -> pull ifempty
+;    1 exact        set x, 2                                 -> set x, 2
+;    2 exact        in osr, 5                                -> in osr, 5
+;    3 exact        out null, 5                              -> out null, 5
+;    4 exact        in null, 3                               -> in null, 3
+;    5 exact        jmp x-- colour_loop                      -> jmp x--, colour_loop
+;    6 exact        in y, 8                                  -> in y, 8
+;    7 exact        mov isr, ::isr                           -> mov isr, ::isr
+;    8 exact        out null, 1                              -> out null, 1
+;    9 exact        set x, 31                                -> set x, 31
+;   10 exact        set pins, 0                              -> set pins, 0
+;   11 exact        mov pins, isr [6]                        -> mov pins, isr [6]
+;   12 exact        set pins, 1                              -> set pins, 1
+;   13 exact        in isr, 1 [6]                            -> in isr, 1 [6]
+;   14 exact        jmp x-- bit_out                          -> jmp x--, bit_out
+;   prologue: set y, 31

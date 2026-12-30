@@ -1,0 +1,19 @@
+; Translated by tools/pio2kairos.py from PIO program 'squarewave'. Do not edit by hand.
+.program squarewave
+.set_base uio0 1
+.shift in right 32
+.shift out right 32
+.wrap_target
+    set pindirs, 1                        ; exact: set pindirs, 1
+again:
+    set pins, 1 [1]                       ; exact: set pins, 1 [1]
+    set pins, 0                           ; exact: set pins, 0
+    jmp again                             ; exact: jmp again
+.wrap
+
+; ---- mapping report
+; program squarewave: 4 PIO words -> 4 Kairos words; timing preserved
+;    0 exact        set pindirs, 1                           -> set pindirs, 1
+;    1 exact        set pins, 1 [1]                          -> set pins, 1 [1]
+;    2 exact        set pins, 0                              -> set pins, 0
+;    3 exact        jmp again                                -> jmp again

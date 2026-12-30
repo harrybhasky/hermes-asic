@@ -1,0 +1,34 @@
+; Translated by tools/pio2kairos.py from PIO program 'pwm'. Do not edit by hand.
+.program pwm
+.side_set 1
+.side_base uo0
+.shift in right 32
+.shift out right 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    pull
+    out isr, 32
+.wrap_target
+A0:
+    pull noblock side 0                   ; exact: pull noblock    side 0
+    mov x, osr                            ; exact: mov x, osr
+    mov y, isr                            ; exact: mov y, isr
+countloop:
+    jmp x!=y, noset                       ; exact: jmp x!=y noset
+    jmp skip side 1                       ; exact: jmp skip        side 1
+noset:
+    nop                                   ; exact: nop
+skip:
+    jmp y--, countloop                    ; exact: jmp y-- countloop
+.wrap
+
+; ---- mapping report
+; program pwm: 7 PIO words -> 9 Kairos words; timing preserved
+;    0 exact        pull noblock    side 0                   -> pull noblock side 0
+;    1 exact        mov x, osr                               -> mov x, osr
+;    2 exact        mov y, isr                               -> mov y, isr
+;    3 exact        jmp x!=y noset                           -> jmp x!=y, noset
+;    4 exact        jmp skip        side 1                   -> jmp skip side 1
+;    5 exact        nop                                      -> nop
+;    6 exact        jmp y-- countloop                        -> jmp y--, countloop
+;   prologue: pull
+;   prologue: out isr, 32

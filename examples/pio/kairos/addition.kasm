@@ -1,0 +1,29 @@
+; Translated by tools/pio2kairos.py from PIO program 'addition'. Do not edit by hand.
+.program addition
+.shift in right 32
+.shift out right 32
+.wrap_target
+    pull                                  ; exact: pull
+    mov x, ~osr                           ; exact: mov x, ~osr
+    pull                                  ; exact: pull
+    mov y, osr                            ; exact: mov y, osr
+    jmp test                              ; exact: jmp test
+incr:
+    jmp x--, test                         ; exact: jmp x-- test
+test:
+    jmp y--, incr                         ; exact: jmp y-- incr
+    mov isr, ~x                           ; exact: mov isr, ~x
+    push                                  ; exact: push
+.wrap
+
+; ---- mapping report
+; program addition: 9 PIO words -> 9 Kairos words; timing preserved
+;    0 exact        pull                                     -> pull
+;    1 exact        mov x, ~osr                              -> mov x, ~osr
+;    2 exact        pull                                     -> pull
+;    3 exact        mov y, osr                               -> mov y, osr
+;    4 exact        jmp test                                 -> jmp test
+;    5 exact        jmp x-- test                             -> jmp x--, test
+;    6 exact        jmp y-- incr                             -> jmp y--, incr
+;    7 exact        mov isr, ~x                              -> mov isr, ~x
+;    8 exact        push                                     -> push

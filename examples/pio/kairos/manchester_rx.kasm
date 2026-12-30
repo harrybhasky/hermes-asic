@@ -1,0 +1,32 @@
+; Translated by tools/pio2kairos.py from PIO program 'manchester_rx'. Do not edit by hand.
+.program manchester_rx
+.in_base ui0
+.shift in right auto 32
+.shift out right 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    set x, 1
+    set y, 0
+    wait high ui0 [2]
+start_of_0:
+    wait low ui0                          ; exact: wait 0 pin 0
+    in y, 1 [8]                           ; exact: in y, 1 [8]
+    jmp pin ui0, start_of_0               ; exact: jmp pin start_of_0
+.wrap_target
+start_of_1:
+    wait high ui0                         ; exact: wait 1 pin 0
+    in x, 1 [8]                           ; exact: in x, 1 [8]
+    jmp pin ui0, start_of_0               ; exact: jmp pin start_of_0
+.wrap
+
+; ---- mapping report
+; program manchester_rx: 6 PIO words -> 9 Kairos words; timing preserved
+;    0 exact        wait 0 pin 0                             -> wait low ui0   # IN_BASE-relative index resolved statically
+;    1 exact        in y, 1 [8]                              -> in y, 1 [8]
+;    2 exact        jmp pin start_of_0                       -> jmp pin ui0, start_of_0   # JMP_PIN folded into the instruction's pin index
+;    3 exact        wait 1 pin 0                             -> wait high ui0   # IN_BASE-relative index resolved statically
+;    4 exact        in x, 1 [8]                              -> in x, 1 [8]
+;    5 exact        jmp pin start_of_0                       -> jmp pin ui0, start_of_0   # JMP_PIN folded into the instruction's pin index
+;   prologue: set x, 1
+;   prologue: set y, 0
+;   prologue: wait high ui0 [2]
+;   note: FIFO join (rx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)

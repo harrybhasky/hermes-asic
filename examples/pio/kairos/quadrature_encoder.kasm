@@ -1,0 +1,63 @@
+; Translated by tools/pio2kairos.py from PIO program 'quadrature_encoder'. Do not edit by hand.
+.program quadrature_encoder
+.in_base ui0
+.shift in left 32
+.shift out right 32
+    jmp update                            ; exact: JMP update
+    jmp decrement                         ; exact: JMP decrement
+    jmp increment                         ; exact: JMP increment
+    jmp update                            ; exact: JMP update
+    jmp increment                         ; exact: JMP increment
+    jmp update                            ; exact: JMP update
+    jmp update                            ; exact: JMP update
+    jmp decrement                         ; exact: JMP decrement
+    jmp decrement                         ; exact: JMP decrement
+    jmp update                            ; exact: JMP update
+    jmp update                            ; exact: JMP update
+    jmp increment                         ; exact: JMP increment
+    jmp update                            ; exact: JMP update
+    jmp increment                         ; exact: JMP increment
+decrement:
+    jmp y--, update                       ; exact: JMP Y--, update
+.wrap_target
+update:
+    mov isr, y                            ; exact: MOV ISR, Y
+    push noblock                          ; exact: PUSH noblock
+sample_pins:
+    out isr, 2                            ; exact: OUT ISR, 2
+    in pins, 2                            ; exact: IN PINS, 2
+    mov osr, isr                          ; exact: MOV OSR, ISR
+    mov pc, isr                           ; exact: MOV PC, ISR
+increment:
+    mov y, ~y                             ; exact: MOV Y, ~Y
+    jmp y--, increment_cont               ; exact: JMP Y--, increment_cont
+increment_cont:
+    mov y, ~y                             ; exact: MOV Y, ~Y
+.wrap
+
+; ---- mapping report
+; program quadrature_encoder: 24 PIO words -> 24 Kairos words; timing preserved
+;    0 exact        JMP update                               -> jmp update
+;    1 exact        JMP decrement                            -> jmp decrement
+;    2 exact        JMP increment                            -> jmp increment
+;    3 exact        JMP update                               -> jmp update
+;    4 exact        JMP increment                            -> jmp increment
+;    5 exact        JMP update                               -> jmp update
+;    6 exact        JMP update                               -> jmp update
+;    7 exact        JMP decrement                            -> jmp decrement
+;    8 exact        JMP decrement                            -> jmp decrement
+;    9 exact        JMP update                               -> jmp update
+;   10 exact        JMP update                               -> jmp update
+;   11 exact        JMP increment                            -> jmp increment
+;   12 exact        JMP update                               -> jmp update
+;   13 exact        JMP increment                            -> jmp increment
+;   14 exact        JMP Y--, update                          -> jmp y--, update
+;   15 exact        MOV ISR, Y                               -> mov isr, y
+;   16 exact        PUSH noblock                             -> push noblock
+;   17 exact        OUT ISR, 2                               -> out isr, 2
+;   18 exact        IN PINS, 2                               -> in pins, 2
+;   19 exact        MOV OSR, ISR                             -> mov osr, isr
+;   20 exact        MOV PC, ISR                              -> mov pc, isr   # exact if isr < 32 (PIO truncates PC to 5 bits, Kairos to 6)
+;   21 exact        MOV Y, ~Y                                -> mov y, ~y
+;   22 exact        JMP Y--, increment_cont                  -> jmp y--, increment_cont
+;   23 exact        MOV Y, ~Y                                -> mov y, ~y

@@ -1,0 +1,20 @@
+; Translated by tools/pio2kairos.py from PIO program 'ws2812_parallel'. Do not edit by hand.
+.program ws2812_parallel
+.out_base uo0 4
+.shift in right 32
+.shift out right auto 32
+.wrap_target
+    out x, 32                             ; timing: out x, 32
+    mov pins, ~null [2]                   ; exact: mov pins, !null [T1-1]
+    mov pins, x [2]                       ; exact: mov pins, x     [T2-1]
+    mov pins, null [2]                    ; exact: mov pins, null  [T3-2]
+.wrap
+
+; ---- mapping report
+; program ws2812_parallel: 4 PIO words -> 4 Kairos words; timing differs
+;    0 timing       out x, 32                                -> out x, 32   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 exact        mov pins, !null [T1-1]                   -> mov pins, ~null [2]
+;    2 exact        mov pins, x     [T2-1]                   -> mov pins, x [2]
+;    3 exact        mov pins, null  [T3-2]                   -> mov pins, null [2]
+;   note: FIFO join (tx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)
+;   timing: line 67 `out x, 32`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

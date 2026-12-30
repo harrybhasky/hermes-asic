@@ -1,0 +1,22 @@
+; Translated by tools/pio2kairos.py from PIO program 'spi_cpha1'. Do not edit by hand.
+.program spi_cpha1
+.side_set 1
+.side_base uo0
+.in_base ui0
+.out_base uo1 1
+.shift in left auto 8
+.shift out left auto 8
+.wrap_target
+    out x, 1 side 0                       ; timing: out x, 1    side 0
+    mov pins, x side 1 [1]                ; exact: mov pins, x side 1 [1]
+    in pins, 1 side 0                     ; timing: in pins, 1  side 0
+.wrap
+
+; ---- mapping report
+; program spi_cpha1: 3 PIO words -> 3 Kairos words; timing differs
+;    0 timing       out x, 1    side 0                       -> out x, 1 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 exact        mov pins, x side 1 [1]                   -> mov pins, x side 1 [1]
+;    2 timing       in pins, 1  side 0                       -> in pins, 1 side 0   # INPUT_SYNC_BYPASS not available (Kairos samples 2 clocks later)
+;   timing: INPUT_SYNC_BYPASS on pins [16]: Kairos always synchronizes (+2 clocks input latency)
+;   timing: line 45 `out x, 1    side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 47 `in pins, 1  side 0`: INPUT_SYNC_BYPASS not available (Kairos samples 2 clocks later)

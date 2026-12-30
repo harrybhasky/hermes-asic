@@ -1,0 +1,21 @@
+; Translated by tools/pio2kairos.py from PIO program 'ser_10base_t'. Do not edit by hand.
+.program ser_10base_t
+.side_set 2
+.side_base uo0
+.shift in right 32
+.shift out right auto 32
+.wrap_target
+    out pc, 2 side 0                      ; timing: out pc, 2  side 0b00
+    out pc, 2 side 1                      ; timing: out pc, 2  side 0b01
+    out pc, 2 side 2                      ; timing: out pc, 2  side 0b10
+.wrap
+
+; ---- mapping report
+; program ser_10base_t: 3 PIO words -> 3 Kairos words; timing differs
+;    0 timing       out pc, 2  side 0b00                     -> out pc, 2 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 timing       out pc, 2  side 0b01                     -> out pc, 2 side 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    2 timing       out pc, 2  side 0b10                     -> out pc, 2 side 2   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   note: FIFO join (tx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)
+;   timing: line 18 `out pc, 2  side 0b00`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 19 `out pc, 2  side 0b01`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 20 `out pc, 2  side 0b10`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

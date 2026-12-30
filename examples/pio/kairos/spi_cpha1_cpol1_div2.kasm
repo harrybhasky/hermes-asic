@@ -1,0 +1,28 @@
+; Translated by tools/pio2kairos.py from PIO program 'spi_cpha1'. Do not edit by hand.
+.program spi_cpha1
+.side_set 1
+.side_base uo0
+.in_base ui0
+.out_base uo1 1
+.shift in left auto 8
+.shift out left auto 8
+.clkdiv 2
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    nop side 1
+.wrap_target
+A0:
+    out x, 1 side 1                       ; timing: out x, 1    side 0
+    mov pins, x side 0 [1]                ; exact: mov pins, x side 1 [1]
+    in pins, 1 side 1                     ; timing: in pins, 1  side 0
+.wrap
+
+; ---- mapping report
+; program spi_cpha1: 3 PIO words -> 4 Kairos words; timing differs
+;    0 timing       out x, 1    side 0                       -> out x, 1 side 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    1 exact        mov pins, x side 1 [1]                   -> mov pins, x side 0 [1]
+;    2 timing       in pins, 1  side 0                       -> in pins, 1 side 1   # INPUT_SYNC_BYPASS not available (Kairos samples 2 clocks later)
+;   prologue: nop side 1
+;   note: output inversion on pins [8] (GPIO_OVERRIDE_INVERT): SET immediates and side-set values are inverted statically; the idle-high level is driven from the prologue's first clock (Kairos pins power up low)
+;   timing: INPUT_SYNC_BYPASS on pins [16]: Kairos always synchronizes (+2 clocks input latency)
+;   timing: line 45 `out x, 1    side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;   timing: line 47 `in pins, 1  side 0`: INPUT_SYNC_BYPASS not available (Kairos samples 2 clocks later)

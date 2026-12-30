@@ -1,0 +1,43 @@
+; Translated by tools/pio2kairos.py from PIO program 'differential_manchester_rx'. Do not edit by hand.
+.program differential_manchester_rx
+.in_base ui0
+.shift in right auto 32
+.shift out right 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    set x, 1
+    set y, 0
+start:
+initial_high:
+    wait high ui0 [11]                    ; exact: wait 1 pin, 0  [11]
+    jmp pin ui0, high_0                   ; exact: jmp pin high_0
+high_1:
+    in x, 1                               ; exact: in x, 1
+    jmp initial_high                      ; exact: jmp initial_high
+high_0:
+    in y, 1 [1]                           ; exact: in y, 1 [1]
+.wrap_target
+initial_low:
+    wait low ui0 [11]                     ; exact: wait 0 pin, 0 [11]
+    jmp pin ui0, low_1                    ; exact: jmp pin low_1
+low_0:
+    in y, 1                               ; exact: in y, 1
+    jmp initial_high                      ; exact: jmp initial_high
+low_1:
+    in x, 1 [1]                           ; exact: in x, 1 [1]
+.wrap
+
+; ---- mapping report
+; program differential_manchester_rx: 10 PIO words -> 12 Kairos words; timing preserved
+;    0 exact        wait 1 pin, 0  [11]                      -> wait high ui0 [11]   # IN_BASE-relative index resolved statically
+;    1 exact        jmp pin high_0                           -> jmp pin ui0, high_0   # JMP_PIN folded into the instruction's pin index
+;    2 exact        in x, 1                                  -> in x, 1
+;    3 exact        jmp initial_high                         -> jmp initial_high
+;    4 exact        in y, 1 [1]                              -> in y, 1 [1]
+;    5 exact        wait 0 pin, 0 [11]                       -> wait low ui0 [11]   # IN_BASE-relative index resolved statically
+;    6 exact        jmp pin low_1                            -> jmp pin ui0, low_1   # JMP_PIN folded into the instruction's pin index
+;    7 exact        in y, 1                                  -> in y, 1
+;    8 exact        jmp initial_high                         -> jmp initial_high
+;    9 exact        in x, 1 [1]                              -> in x, 1 [1]
+;   prologue: set x, 1
+;   prologue: set y, 0
+;   note: FIFO join (rx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)

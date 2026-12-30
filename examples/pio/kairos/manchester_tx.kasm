@@ -1,0 +1,32 @@
+; Translated by tools/pio2kairos.py from PIO program 'manchester_tx'. Do not edit by hand.
+.program manchester_tx
+.side_set 1
+.side_base uo0
+.shift in right 32
+.shift out right auto 32
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    jmp start
+.wrap_target
+do_1:
+    nop side 0 [5]                        ; exact: nop         side 0 [5]
+    jmp get_bit side 1 [3]                ; exact: jmp get_bit side 1 [3]
+do_0:
+    nop side 1 [5]                        ; exact: nop         side 1 [5]
+    nop side 0 [3]                        ; exact: nop         side 0 [3]
+start:
+get_bit:
+    out x, 1                              ; timing: out x, 1
+    jmp !x, do_0                          ; exact: jmp !x do_0
+.wrap
+
+; ---- mapping report
+; program manchester_tx: 6 PIO words -> 7 Kairos words; timing differs
+;    0 exact        nop         side 0 [5]                   -> nop side 0 [5]
+;    1 exact        jmp get_bit side 1 [3]                   -> jmp get_bit side 1 [3]
+;    2 exact        nop         side 1 [5]                   -> nop side 1 [5]
+;    3 exact        nop         side 0 [3]                   -> nop side 0 [3]
+;    4 timing       out x, 1                                 -> out x, 1   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    5 exact        jmp !x do_0                              -> jmp !x, do_0
+;   prologue: jmp start
+;   note: FIFO join (tx) not available: Kairos FIFOs are 4 deep (no effect on the pin waveform while the host keeps up)
+;   timing: line 33 `out x, 1`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

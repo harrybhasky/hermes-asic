@@ -122,6 +122,11 @@ def test_translate_jmp_pin_and_wait_pin_are_static():
     assert "wait high ui2" in tr.kasm and "jmp pin ui1, out" in tr.kasm and tr.timing_preserved
 
 
+def test_translate_wait_jmppin_folded():
+    tr = _tr("wait 0 jmppin + 1")
+    assert tr.ok and "wait low ui2" in tr.kasm
+
+
 def test_translate_irq_rel_resolved():
     s = P.SmSetup(sm=2)
     tr = P.translate(".program t\n irq wait 3 rel\n wait 1 irq 1 rel\n", "t", s)
@@ -132,7 +137,6 @@ def test_translate_irq_rel_resolved():
     ("out exec, 16", "OUT EXEC"),
     ("mov exec, x", "MOV EXEC"),
     ("mov x, status", "STATUS"),
-    ("wait 1 jmppin", "jmppin"),
     ("irq next 1", "cross-PIO-block"),
     ("mov pc, ~x", "5-bit PC"),
 ])

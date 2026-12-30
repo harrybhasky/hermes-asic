@@ -1,0 +1,59 @@
+; Translated by tools/pio2kairos.py from PIO program 'onewire'. Do not edit by hand.
+.program onewire
+.side_set 1 pindirs
+.side_base uio0
+.in_base uio0
+.shift in right auto 8
+.shift out right auto 8
+; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)
+    jmp fetch_bit
+reset_bus:
+    set x, 28 side 1 [15]                 ; exact: set x, 28       side 1  [15]
+loop_a:
+    jmp x--, loop_a side 1 [15]           ; exact: jmp x-- loop_a  side 1  [15]
+    set x, 8 side 0 [6]                   ; exact: set x, 8        side 0  [6]
+loop_b:
+    jmp x--, loop_b side 0 [6]            ; exact: jmp x-- loop_b  side 0  [6]
+    mov isr, pins side 0                  ; exact: mov isr, pins   side 0
+    push side 0                           ; exact: push            side 0
+    set x, 24 side 0 [7]                  ; exact: set x, 24       side 0  [7]
+loop_c:
+    jmp x--, loop_c side 0 [15]           ; exact: jmp x-- loop_c  side 0  [15]
+.wrap_target
+fetch_bit:
+    out x, 1 side 0                       ; timing: out x, 1        side 0
+    jmp !x, send_0 side 1 [5]             ; exact: jmp !x  send_0  side 1  [5]
+send_1:
+    set x, 2 side 0 [8]                   ; exact: set x, 2        side 0  [8]
+    in pins, 1 side 0 [4]                 ; exact: in pins, 1      side 0  [4]
+loop_e:
+    jmp x--, loop_e side 0 [15]           ; exact: jmp x-- loop_e  side 0  [15]
+    jmp fetch_bit side 0                  ; exact: jmp fetch_bit   side 0
+send_0:
+    set x, 2 side 1 [5]                   ; exact: set x, 2        side 1  [5]
+loop_d:
+    jmp x--, loop_d side 1 [15]           ; exact: jmp x-- loop_d  side 1  [15]
+    in null, 1 side 0 [8]                 ; exact: in null, 1      side 0  [8]
+.wrap
+
+; ---- mapping report
+; program onewire: 17 PIO words -> 18 Kairos words; timing differs
+;    0 exact        set x, 28       side 1  [15]             -> set x, 28 side 1 [15]
+;    1 exact        jmp x-- loop_a  side 1  [15]             -> jmp x--, loop_a side 1 [15]
+;    2 exact        set x, 8        side 0  [6]              -> set x, 8 side 0 [6]
+;    3 exact        jmp x-- loop_b  side 0  [6]              -> jmp x--, loop_b side 0 [6]
+;    4 exact        mov isr, pins   side 0                   -> mov isr, pins side 0   # reads 32 pins from IN_BASE: bits above the mapped pins come from different pins on Kairos
+;    5 exact        push            side 0                   -> push side 0
+;    6 exact        set x, 24       side 0  [7]              -> set x, 24 side 0 [7]
+;    7 exact        jmp x-- loop_c  side 0  [15]             -> jmp x--, loop_c side 0 [15]
+;    8 timing       out x, 1        side 0                   -> out x, 1 side 0   # autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)
+;    9 exact        jmp !x  send_0  side 1  [5]              -> jmp !x, send_0 side 1 [5]
+;   10 exact        set x, 2        side 0  [8]              -> set x, 2 side 0 [8]
+;   11 exact        in pins, 1      side 0  [4]              -> in pins, 1 side 0 [4]
+;   12 exact        jmp x-- loop_e  side 0  [15]             -> jmp x--, loop_e side 0 [15]
+;   13 exact        jmp fetch_bit   side 0                   -> jmp fetch_bit side 0
+;   14 exact        set x, 2        side 1  [5]              -> set x, 2 side 1 [5]
+;   15 exact        jmp x-- loop_d  side 1  [15]             -> jmp x--, loop_d side 1 [15]
+;   16 exact        in null, 1      side 0  [8]              -> in null, 1 side 0 [8]
+;   prologue: jmp fetch_bit
+;   timing: line 43 `out x, 1        side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls one extra cycle when the OSR is already empty at the OUT (start-up and after every TX FIFO underrun)

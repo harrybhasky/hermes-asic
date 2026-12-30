@@ -469,3 +469,52 @@ def test_manchester_on_the_wire():
     # 10BASE-T timing at 60 MHz: every edge lands on a 3-clock half-bit grid
     e = edges(trace)
     assert all((x - e[0]) % 3 == 0 for x in e)
+
+
+def _peer_scenario(src, dst):
+    """Target FIFO full; target PULLs in the same clock the source does MOV PEER (clock 8)."""
+    c = Chip()
+    c.load(dst, assemble("nop [7]\n pull block\nend: jmp end\n"))
+    c.load(src, assemble("set x, 7\n nop [6]\n mov peer, x\nend: jmp end\n"))
+    trace = []
+    for k in range(14):
+        if k < 4:
+            assert c.host_push(dst, 100 + k)
+        c.clock()
+        trace.append((list(c.engines[dst].txf), c.engines[src].pc))
+    return trace
+
+
+def test_peer_push_does_not_depend_on_engine_order():
+    a, b = _peer_scenario(0, 1), _peer_scenario(1, 0)
+    assert a == b
+    # FIFO was full at the start of clock 8, so MOV PEER stalls there and lands at the end of clock 9.
+    assert a[8][0] == [101, 102, 103]
+    assert a[9][0] == [101, 102, 103, 7]
+
+
+def test_host_fifo_timing():
+    c = Chip()
+    c.load(0, assemble(".shift in left auto 32\n pull block\n mov isr, now\n push\nend: jmp end\n"))
+    assert c.host_push(0, 5)
+    assert not c.host_push(0, 6)          # one host push per clock
+    c.clock()                             # clock 0: push lands at its end
+    c.clock()                             # clock 1: PULL sees it
+    c.clock()                             # clock 2: MOV ISR, NOW (now = 2)
+    c.clock()                             # clock 3: PUSH, lands at the end of clock 3
+    assert c.host_pop(0) == 2             # head is visible; removed at the end of the next clock
+    assert c.host_pop(0) is None          # one host pop per clock
+    assert c.engines[0].rxf == [2]
+    c.clock()
+    assert c.engines[0].rxf == []
+
+
+def test_soft_reset_clears_fifos_and_line():
+    c = Chip()
+    p = assemble("cfg bit_period, 10\nend: jmp end\n")
+    c.load(0, p)
+    c.host_push(0, 1)
+    c.run(5)
+    assert c.engines[0].txf and c.engines[0].line.period == 10
+    c.load(0, p)
+    assert c.engines[0].txf == [] and c.engines[0].line.period == 0

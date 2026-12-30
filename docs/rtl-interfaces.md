@@ -29,6 +29,7 @@ tt_um_harrybhasky_kairos          src/project.v       top: wires pins, instantia
 ```verilog
 module kairos_line (
     input  wire        clk, rst_n,
+    input  wire        soft_reset,      // engine soft reset: back to power-on values (see "Reset values")
     // configuration: one CFG instruction; takes effect from the next clock
     input  wire        cfg_we,
     input  wire [4:0]  cfg_field,       // KE_LINE_FIELD_*
@@ -47,13 +48,18 @@ module kairos_line (
     input  wire        line_in,         // synchronized pin value (pin_in[line_in]), start of clock
     output wire        line_drive,      // 1 = drive line_level onto line_out this clock
     output wire        line_level,
-    // CRC access (MOV X, CRC / MOV CRC, X). A same-clock write beats a same-clock CRC update.
+    // CRC access (MOV X, CRC / MOV CRC, X). A same-clock write beats a same-clock CRC update;
+    // crc_wdata is masked to the configured width. CFG writes (incl. crc_init / line_reset) are applied
+    // after that clock's line step, so they also beat a same-clock line update.
     output wire [31:0] crc,
     input  wire        crc_we,
     input  wire [31:0] crc_wdata,
     output wire        stuff_err
 );
 ```
+The line unit has no enable: it runs every clock, independent of the engine's clkdiv, enable and halt.
+The RX buffer cap (32) is checked after the same clock's IN LINE pop.
+
 Note on timing: `line_drive/line_level` are the level for **this** clock as computed by `tx_step`, registered by the
 pin logic, so the pin shows it after the clock edge, like every other pin write.
 
@@ -90,7 +96,16 @@ module kairos_engine #(parameter integer IDX = 0) (
 );
 ```
 `pin_we/pin_wv` already include the in-engine priority (line > side-set > OUT/SET/MOV). The core picks the
-highest IDX that writes each pin.
+highest IDX that writes each pin. The engine reports raw writes; **the core** drops writes to ui pins (16-23)
+and to the loader TX pin (12).
+
+Engine details the model fixes and that are easy to miss:
+- OUT with autopull refills the OSR before checking OUT LINE room; if OUT LINE then stalls, the refill stays.
+- `irq_set`/`irq_clr`: one request per engine per clock; the core commits them at the end of the clock in
+  engine-index order (highest IDX wins a set/clear conflict). WAIT/IRQ read `irq_in` as of the start of the clock.
+- FIFO pushes are judged against the count at the start of the clock (host push first, then peer push) and
+  land at the end of the clock; engine PULL/autopull pops inside the clock. So
+  `peer_room = (txf_count_at_start + host_push_this_clock + 0) < 4` — no path from this clock's pops.
 
 ## kairos_core — model `Chip` (without the loader)
 
@@ -108,6 +123,7 @@ module kairos_core #(parameter integer NENG = 2) (
     output wire [NENG-1:0] halted
 );
 ```
+The top zero-extends `halted` to the loader's 4-bit input.
 
 ## kairos_loader — designs its own packet protocol (documented in `docs/loader-protocol.md`)
 
@@ -126,10 +142,22 @@ module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // 50 MHz / 50 = 
 );
 ```
 
+## Reset values (power-on reset and `soft_reset`)
+
+`soft_reset` = model `Engine.reset()`: pc 0, X/Y/ISR/OSR 0, isr_cnt 0, **osr_cnt 32**, T/P 0, LT/EQ/TO 0,
+return register 0, delay counter 0, clkdiv counter 0, not halted, **both FIFOs emptied**, line unit to power-on
+values (poly 0, width 32, init 0, crc 0, crc_enable 0, stuff_len 0, stuff_mode 0, enc NRZ, period 0, all
+queues/DPLL state empty, NRZI level 1). imem and cfg words are kept. IRQ flags, pins and the timestamp are not
+touched by `soft_reset`. Power-on (`rst_n`) additionally clears imem/cfg/IRQ/pins/timestamp to 0, except
+`uo_out[4]` (loader TX) which idles at 1. The engine does not execute in the clock where `soft_reset` is high.
+
 ## Model ↔ RTL timing equivalences used by lockstep tests
 
-- `Chip.host_push(e, v)` called before model clock *k* ≡ RTL `host_push` high during clock *k−1*.
-- `Chip.host_pop(e)` after model clock *k* ≡ RTL `host_pop` high during clock *k+1* reading `host_rdata` combinationally.
-- `Chip.load()` ≡ loader writes of imem/cfg followed by one `soft_reset` clock.
+- `Chip.host_push(e, v)` called before model clock *k* ≡ RTL `host_push` high during clock *k*, accepted iff
+  `txf_full` is low (start-of-clock value). The word is visible to the engine from clock *k+1*.
+- `Chip.host_pop(e)` called before model clock *k* (returns the head) ≡ RTL `host_pop` high during clock *k*,
+  reading `host_rdata` combinationally; the word is removed at the edge ending clock *k*.
+- `Chip.load()` before model clock *k* ≡ loader writes of imem/cfg and a `soft_reset` clock, all ending by clock *k−1*.
+  The harness must then set the model's `now` to the RTL timestamp value of clock *k* (they count independently).
 - Pin outputs: model `out_val` after clock *k* ≡ RTL `uo_out/uio_out/uio_oe` after the clock edge that ends clock *k*.
 - Inputs: model `ui_in`/`uio_in` set before clock *k* ≡ RTL inputs stable during clock *k*.

@@ -1,0 +1,181 @@
+"""pio2kairos: translate third-party PIO programs, run original (tools/pio_ref.py) and translation (Kairos model)
+on the same stimulus, and compare. See docs/pio-compatibility.md."""
+import os
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import pio2kairos as P  # noqa: E402
+import pio_ref as R  # noqa: E402
+from pio_corpus import CASES  # noqa: E402
+from pio_cosim import run_case  # noqa: E402
+
+
+# ----------------------------------------------------------------------------------------- corpus
+@pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
+def test_corpus(case):
+    oc = run_case(case)            # also runs case.check on the reference output (protocol-level sanity)
+    trs = oc.translations
+    if case.expect_unsupported:
+        assert not all(t.ok for t in trs), "expected an unsupported feature"
+        return
+    assert all(t.ok for t in trs), oc.detail
+    if case.known_gap:
+        # the gap must only affect what the case says it affects
+        assert not oc.match
+        if case.mode == "decoded":
+            a, b = case.decode(oc.ref), case.decode(oc.kai)
+            assert a["mosi"] == b["mosi"] and a.get("cs_frames") == b.get("cs_frames"), (a, b)
+        return
+    assert oc.match, oc.detail
+    # a translation flagged "timing differs" may still match exactly when the stimulus never triggers the
+    # flagged situation; the converse must hold: "timing preserved" means no shift at all
+    preserved = all(t.timing_preserved for t in trs)
+    if preserved and case.mode != "decoded":
+        assert oc.shift == 0, "translator claims timing is preserved but the waveforms are shifted"
+
+
+def test_corpus_coverage():
+    names = {c.name for c in CASES}
+    for want in ("uart_tx", "uart_rx", "uart_rx_mini", "spi_cpha0", "spi_cpha1", "i2c", "ws2812",
+                 "manchester_tx", "manchester_rx", "differential_manchester_tx", "differential_manchester_rx",
+                 "onewire", "quadrature_encoder", "pwm", "squarewave", "logic_analyser", "clocked_input",
+                 "hub75_row", "hub75_data_rgb888"):
+        assert want in names
+
+
+# ----------------------------------------------------------------------------------------- reference assembler
+def test_ref_encoding_known_vectors():
+    # machine code as produced by pioasm for these pico-examples programs
+    src = open(os.path.join(ROOT, "examples/pio/uart_tx.pio")).read()
+    assert R.assemble(src, "uart_tx").words == [0x9FA0, 0xF727, 0x6001, 0x0642]
+    src = open(os.path.join(ROOT, "examples/pio/squarewave.pio")).read()
+    assert R.assemble(src, "squarewave").words == [0xE081, 0xE101, 0xE000, 0x0001]
+
+
+def _ref_run(src, cfg, cycles, tx=(), pre=()):
+    blk = R.PioBlock()
+    prog = R.assemble(src)
+    sm = blk.add(prog, cfg)
+    sm.txf.extend(pre)
+    feed = list(tx)
+    for _ in range(cycles):
+        if feed and blk.host_push(0, feed[0]):
+            feed.pop(0)
+        blk.clock()
+    return blk, sm
+
+
+def test_ref_background_autopull_sets_osre():
+    # with autopull the OSR is refilled in the background, so !OSRE sees the refilled word
+    src = ".program t\n out x, 32\n jmp !osre yes\n set y, 1\n.wrap_target\nyes:\n jmp yes\n.wrap\n"
+    blk, sm = _ref_run(src, R.SmConfig(autopull=True, pull_thresh=32), 12, pre=[5, 6])
+    assert sm.x == 5 and sm.y == 0 and sm.osr == 6
+
+
+def test_ref_out_on_empty_osr_costs_a_cycle():
+    src = ".program t\n out pins, 1\n set x, 1\n.wrap_target\nh:\n jmp h\n.wrap\n"
+    blk, sm = _ref_run(src, R.SmConfig(autopull=True, pull_thresh=1, out_base=8, out_count=1), 1, pre=[1])
+    assert sm.retired == 0           # first cycle: refill only
+    blk.clock()
+    assert sm.retired == 1 and blk.out_val[8] == 1
+
+
+def test_ref_pull_is_noop_on_full_osr_with_autopull():
+    src = ".program t\n pull\n out x, 8\n.wrap_target\nh:\n jmp h\n.wrap\n"
+    blk, sm = _ref_run(src, R.SmConfig(autopull=True, pull_thresh=32, out_shift_right=True), 6, pre=[0xAB, 0xCD])
+    assert sm.x == 0xAB              # PULL loaded 0xAB; nothing skipped
+
+
+def test_ref_irq_rel():
+    src = ".program t\n irq 1 rel\n.wrap_target\nh:\n jmp h\n.wrap\n"
+    blk, sm = _ref_run(src, R.SmConfig(sm=3), 2)
+    assert blk.irq == [1, 0, 0, 0, 0, 0, 0, 0]          # (1 + 3) mod 4 = 0
+
+
+# ----------------------------------------------------------------------------------------- translator
+def _tr(body, setup=None, header=""):
+    return P.translate(f".program t\n{header}\n{body}\n", "t", setup or P.SmSetup(sideset_base=8, out_base=8,
+                                                                                    out_count=1, in_base=16,
+                                                                                    set_base=8, set_count=1,
+                                                                                    jmp_pin=17))
+
+
+def test_translate_side_opt_delay_define_wrap():
+    tr = _tr(".define D 3\n.wrap_target\nl: nop side 1 [D]\n jmp l [D - 1]\n.wrap", header=".side_set 1 opt")
+    assert tr.ok and tr.timing_preserved
+    assert "nop side 1 [3]" in tr.kasm and "jmp l [2]" in tr.kasm
+    assert ".wrap_target" in tr.kasm and ".wrap" in tr.kasm
+    assert tr.kairos_words == 2
+
+
+def test_translate_non_opt_side_set_defaults_to_zero():
+    tr = _tr("nop side 1\n nop", header=".side_set 1")
+    assert "nop side 0" in tr.kasm
+
+
+def test_translate_jmp_pin_and_wait_pin_are_static():
+    tr = _tr("wait 1 pin 2\n jmp pin out\nout: nop")
+    assert "wait high ui2" in tr.kasm and "jmp pin ui1, out" in tr.kasm and tr.timing_preserved
+
+
+def test_translate_irq_rel_resolved():
+    s = P.SmSetup(sm=2)
+    tr = P.translate(".program t\n irq wait 3 rel\n wait 1 irq 1 rel\n", "t", s)
+    assert "irq wait 1" in tr.kasm and "wait irq 3, 1" in tr.kasm
+
+
+@pytest.mark.parametrize("body,why", [
+    ("out exec, 16", "OUT EXEC"),
+    ("mov exec, x", "MOV EXEC"),
+    ("mov x, status", "STATUS"),
+    ("wait 1 jmppin", "jmppin"),
+    ("irq next 1", "cross-PIO-block"),
+    ("mov pc, ~x", "5-bit PC"),
+])
+def test_translate_unsupported(body, why):
+    tr = _tr(body)
+    assert not tr.ok and why in " ".join(tr.unsupported)
+
+
+def test_translate_side_set_width_limit():
+    tr = _tr("nop side 0", header=".side_set 5")
+    assert not tr.ok and "at most 4" in tr.unsupported[0]
+
+
+def test_translate_osre_with_autopull_expands():
+    s = P.SmSetup(autopull=True, pull_thresh=8)
+    tr = P.translate(".program t\nl: out x, 1\n jmp !osre l\n", "t", s)
+    m = tr.mappings[1]
+    assert m.kind == "expanded" and len(m.kasm) == 2 and "fifo_avail" in m.kasm[1]
+    assert tr.ok and not tr.timing_preserved
+
+
+def test_translate_computed_jump_needs_pc0_start():
+    s = P.SmSetup(entry=1, out_shift_right=True)
+    tr = P.translate(".program t\n.origin 0\n nop\n out pc, 2\n", "t", s)
+    assert not tr.ok and "start" in " ".join(tr.unsupported)
+
+
+def test_translate_oe_inverted_maps_pindirs_to_open_drain():
+    s = P.SmSetup(out_base=0, out_count=1, set_base=0, set_count=1, sideset_base=1, oe_inverted=[0, 1])
+    tr = P.translate(".program t\n.side_set 1 opt pindirs\n out pindirs, 1 side 1\n set pindirs, 0\n", "t", s)
+    assert tr.ok
+    assert "out pins, 1 side 1" in tr.kasm and "set pins, 0" in tr.kasm and ".od uio0, uio1" in tr.kasm
+    assert ".side_set 1\n" in tr.kasm            # side-set drives levels, not directions
+
+
+def test_translate_input_inversion():
+    s = P.SmSetup(in_base=16, jmp_pin=16, in_inverted=[16])
+    tr = P.translate(".program t\n wait 1 pin 0\n jmp pin t2\nt2: in pins, 1\n", "t", s)
+    assert "wait low ui0" in tr.kasm and "jmp !pin ui0" in tr.kasm
+    assert not tr.ok and "input-inverted" in tr.unsupported[0]
+
+
+def test_cli_report(capsys):
+    rc = P.main([os.path.join(ROOT, "examples/pio/uart_tx.pio"), "--report"])
+    assert rc == 0
+    assert "uart_tx" in capsys.readouterr().out

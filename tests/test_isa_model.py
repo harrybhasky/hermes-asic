@@ -549,3 +549,13 @@ def test_disassembler_roundtrip_examples():
     for path in EX.glob("*.kasm"):
         p = prog(path.name)
         assert [assemble(disassemble_word(w)).words[0] for w in p.words] == p.words, path.name
+
+
+def test_wait_edge_on_uo_pin_driven_by_other_engine():
+    # Engine 1 toggles uo2; engine 0 waits for its rising edge and records the time.
+    c = Chip()
+    c.load(1, assemble(".set_base uo2 1\n set pins, 0 [9]\n set pins, 1\nend: jmp end\n"))
+    c.load(0, assemble(".shift in left auto 32\n wait rise uo2\n mov isr, now\n push\nend: jmp end\n"))
+    c.run(30)
+    # uo2 goes high at the end of clock 10, so the edge is seen on clock 11 and NOW is read on clock 12.
+    assert c.host_pop(0) == 12

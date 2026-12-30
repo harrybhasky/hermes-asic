@@ -593,7 +593,7 @@ class Chip:
         if idx < 8:
             return (uio >> idx) & 1
         if idx < 16:
-            return self.out_val[idx]
+            return vpins[idx]          # uo pins: the driven value (current for pin_in, previous for pin_prev)
         if idx < 24:
             return (ui >> (idx - 16)) & 1
         return vpins[idx]

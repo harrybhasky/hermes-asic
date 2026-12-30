@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v
+PROJECT_SOURCES = project.v kairos_loader.v kairos_core.v kairos_engine.v kairos_imem.v kairos_line.v
 
 ifneq ($(GATES),yes)
 

@@ -1,0 +1,41 @@
+name: rtl
+on: [push, workflow_dispatch]
+jobs:
+  rtl:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Install Icarus Verilog 13.0 (same build as the Tiny Tapeout gl_test action)
+        run: |
+          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update && sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt pyyaml==6.0.2
+
+      - name: Unit tests against the golden model
+        run: |
+          set -e
+          for d in engine line loader core; do
+            echo "::group::$d"
+            make -C test/unit/$d -B
+            python -m cocotb_tools.check_results test/unit/$d/results.xml
+            echo "::endgroup::"
+          done
+
+      - name: Integrated chip vs model, random programs
+        run: |
+          make -C test/lockstep -B LOCKSTEP_SEEDS=0-199
+          python -m cocotb_tools.check_results test/lockstep/results.xml
+
+      - name: Chip-level test (load over the UART loader, both engines transmit)
+        run: |
+          make -C test -B
+          python -m cocotb_tools.check_results test/results.xml

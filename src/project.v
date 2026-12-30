@@ -2,21 +2,19 @@
  * Copyright (c) 2026 Hari Bhaskaran
  * SPDX-License-Identifier: Apache-2.0
  *
- * PLACEHOLDER DESIGN — proves the Tiny Tapeout flow end to end.
- * It will be replaced by the protocol engine once the architecture is approved.
+ * Kairos: a reprogrammable protocol engine for the Jane Street protocol-emulator competition.
  *
- * Behaviour: after reset, repeatedly transmits the fixed byte BYTE as 8N1 UART
- * on uo_out[4] (the TT "UART to RP2350" TX pin), with IDLE_BITS idle bit-times
- * between frames. Baud = clk / CLKS_PER_BIT (50 MHz / 434 = 115207 baud).
+ *   kairos_loader  UART on ui_in[3] (RX) / uo_out[4] (TX): loads programs, accesses the engines' FIFOs
+ *   kairos_core    2 deadline-timed PIO-style engines with line units, pin arbitration, IRQs, timestamp
+ *
+ * Behaviour is specified by tools/kairos/model.py; see docs/rtl-interfaces.md and docs/isa.md.
  */
 
 `default_nettype none
 
-module tt_um_harrybhasky_kairos #(
-    parameter integer CLKS_PER_BIT = 434,
-    parameter [7:0]   BYTE         = 8'h48,  // 'H'
-    parameter integer IDLE_BITS    = 2
-) (
+/* verilator lint_off DECLFILENAME */  // Tiny Tapeout requires the top in src/project.v
+module tt_um_harrybhasky_kairos (
+/* verilator lint_on DECLFILENAME */
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
     input  wire [7:0] uio_in,   // IOs: Input path
@@ -27,35 +25,46 @@ module tt_um_harrybhasky_kairos #(
     input  wire       rst_n     // reset_n - low to reset
 );
 
-  // Frame = start(0) + 8 data bits LSB first + stop(1) + IDLE_BITS idle(1)
-  localparam integer FRAME_BITS = 10 + IDLE_BITS;
-  localparam [FRAME_BITS-1:0] FRAME = {{(IDLE_BITS + 1){1'b1}}, BYTE, 1'b0};
+  localparam integer NENG = 2;
 
-  reg [$clog2(CLKS_PER_BIT)-1:0] baud_cnt;
-  reg [$clog2(FRAME_BITS)-1:0]   bit_idx;
-  reg                            tx;
+  wire [1:0]  eng;
+  wire        wr_en;
+  wire [6:0]  wr_addr;
+  wire [31:0] wr_data;
+  wire        soft_reset;
+  wire        host_push, host_pop;
+  wire [31:0] host_wdata, host_rdata;
+  wire        txf_full, rxf_empty;
+  wire [NENG-1:0] halted;
+  wire [7:0]  core_uo;
+  wire        loader_tx;
 
-  always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
-      baud_cnt <= 0;
-      bit_idx  <= 0;
-      tx       <= 1'b1;
-    end else begin
-      tx <= FRAME[bit_idx];
-      if (baud_cnt == CLKS_PER_BIT - 1) begin
-        baud_cnt <= 0;
-        bit_idx  <= (bit_idx == FRAME_BITS - 1) ? 0 : bit_idx + 1'b1;
-      end else begin
-        baud_cnt <= baud_cnt + 1'b1;
-      end
-    end
-  end
+  kairos_loader #(.CLKS_PER_BIT(50)) loader (
+      .clk(clk), .rst_n(rst_n),
+      .rx(ui_in[3]), .tx(loader_tx),
+      .eng(eng),
+      .wr_en(wr_en), .wr_addr(wr_addr), .wr_data(wr_data),
+      .soft_reset(soft_reset),
+      .host_push(host_push), .host_wdata(host_wdata), .txf_full(txf_full),
+      .host_pop(host_pop), .host_rdata(host_rdata), .rxf_empty(rxf_empty),
+      .halted({{(4 - NENG){1'b0}}, halted})
+  );
 
-  assign uo_out  = {3'b000, tx, 4'b0000};
-  assign uio_out = 8'h00;
-  assign uio_oe  = 8'h00;
+  kairos_core #(.NENG(NENG)) core (
+      .clk(clk), .rst_n(rst_n),
+      .ui_in(ui_in), .uio_in(uio_in),
+      .uo_out(core_uo), .uio_out(uio_out), .uio_oe(uio_oe),
+      .eng(eng),
+      .wr_en(wr_en), .wr_addr(wr_addr), .wr_data(wr_data),
+      .soft_reset(soft_reset),
+      .host_push(host_push), .host_wdata(host_wdata), .txf_full(txf_full),
+      .host_pop(host_pop), .host_rdata(host_rdata), .rxf_empty(rxf_empty),
+      .halted(halted)
+  );
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, ui_in, uio_in, 1'b0};
+  // uo_out[4] belongs to the loader (the core never drives it: writes to pin 12 are dropped).
+  assign uo_out = {core_uo[7:5], loader_tx, core_uo[3:0]};
+
+  wire _unused = &{ena, core_uo[4], 1'b0};
 
 endmodule

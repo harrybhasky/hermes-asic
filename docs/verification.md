@@ -4,7 +4,7 @@ Rule for this file: a claim is ✅ only if a named test or proof checks it and t
 Everything else stays ⬜ (open) or 🟡 (partly checked, with what is missing). Updated with every change that
 adds or removes a check.
 
-Last updated: 2026-12-30.
+Last updated: 2026-12-30 (evening).
 
 ## Chip flow (Tiny Tapeout)
 
@@ -14,8 +14,8 @@ Last updated: 2026-12-30.
 | The GDS passes Tiny Tapeout precheck | ✅ (placeholder RTL only) | CI `precheck` in the same run |
 | Gate-level netlist passes the cocotb test | 🟡 placeholder only | CI `gl_test`: checks the UART TX placeholder, not the engine |
 | Timing closes at 50 MHz at the slow corner | 🟡 placeholder only | setup WS +14.8 ns (111 cells; says nothing about the engine) |
-| The real engine hardens, passes precheck, closes 50 MHz | ⬜ | engine RTL in progress |
-| Gate-level test runs a real protocol program through the loader | ⬜ | planned: load over UART, run UART TX, compare with the model |
+| The real engine hardens, passes precheck, closes 50 MHz | ⬜ | first full-chip harden started in CI |
+| Gate-level test runs a real protocol program through the loader | 🟡 RTL only | `test/test.py`: loads both engines over the UART loader, both transmit UART on uo0/uo1, independent decoder; gate-level run pending the harden |
 
 ## ISA, assembler, model
 
@@ -42,10 +42,11 @@ Last updated: 2026-12-30.
 
 | Claim | Status | Evidence |
 |---|---|---|
-| Engine RTL matches the model cycle for cycle | ⬜ | lockstep harness in progress |
-| Line unit RTL matches the model | ⬜ | in progress |
-| Loader protocol works and rejects bad packets | ⬜ | in progress |
-| Random programs: model ≡ RTL ≡ gate-level netlist | ⬜ | planned |
+| The ISA is really single-source (nothing hard-codes an encoding) | ✅ | `tests/test_isa_shuffle.py`: opcodes, enums and field positions randomly renumbered, everything regenerated, full suite passes; found and fixed 2 hidden hard-codings and 1 model crash |
+| Engine RTL matches the model cycle for cycle | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/engine`: every register, FIFO and pin compared each clock; 200 random programs x 300 clocks + 2100 more seeds, 0 mismatches; flop and latch imem |
+| Line unit RTL matches the model | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/line`: 2,008,000 random clocks, 0 mismatches; CRC vs zlib/USB values |
+| Loader protocol works and rejects bad packets | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/loader`: 13 tests incl. bad CRC, resync, ±4% baud, duplicate suppression |
+| Random programs: model ≡ RTL ≡ gate-level netlist | 🟡 model ≡ RTL | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
 | Per-opcode formal checks and timing contract (SymbiYosys) | ⬜ | planned |
 | Mutation score of the RTL test suite | ⬜ | planned |
 

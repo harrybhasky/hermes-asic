@@ -518,3 +518,34 @@ def test_soft_reset_clears_fifos_and_line():
     assert c.engines[0].txf and c.engines[0].line.period == 10
     c.load(0, p)
     assert c.engines[0].txf == [] and c.engines[0].line.period == 0
+
+
+def test_disassembler_roundtrip_random_words():
+    from kairos.disasm import disassemble_word
+    rng = random.Random(7)
+    for _ in range(3000):
+        name = rng.choice(list(INS))
+        fields = {}
+        for f, spec in INS[name]["fields"].items():
+            width = spec["msb"] - spec["lsb"] + 1
+            fields[f] = (rng.choice(list(ENUMS[spec["enum"]].values())) if "enum" in spec
+                         else rng.randrange(1 << width))
+        if name == "wait" and fields["src"] == ENUMS["wait_src"]["irq"]:
+            fields["idx"] &= 7          # only 3 bits are meaningful for IRQ waits
+        if name == "wait" and fields["src"] in (ENUMS["wait_src"]["rise"], ENUMS["wait_src"]["fall"],
+                                                 ENUMS["wait_src"]["edge"]):
+            fields["pol"] = 0           # edge waits have no polarity
+        if name == "jmp" and fields["cond"] not in (ENUMS["jmp_cond"]["pin"], ENUMS["jmp_cond"]["npin"]):
+            fields["idx"] = 0           # idx is only meaningful for pin conditions
+        if name == "irq":
+            fields["mode"] = rng.choice([0, 1, 2])
+        w = encode(name, fields, rng.choice([None, rng.randrange(16)]), rng.randrange(32))
+        text = disassemble_word(w)
+        assert assemble(text).words == [w], (hex(w), text)
+
+
+def test_disassembler_roundtrip_examples():
+    from kairos.disasm import disassemble_word
+    for path in EX.glob("*.kasm"):
+        p = prog(path.name)
+        assert [assemble(disassemble_word(w)).words[0] for w in p.words] == p.words, path.name

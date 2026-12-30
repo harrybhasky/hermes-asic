@@ -19,7 +19,6 @@ ifndef RTL_FILES
   RTL_FILES := $(wildcard $(REPO)/src/kairos_engine.v $(REPO)/src/kairos_imem.v $(REPO)/src/kairos_line.v)
 endif
 
-# kairos_core.v last: it re-includes kairos_isa.vh after undefining the guard, whatever came first
 VERILOG_SOURCES = $(RTL_FILES) $(REPO)/src/kairos_core.v
 COMPILE_ARGS += -I$(REPO)/src -g2012 -Pkairos_core.NENG=$(NENG)
 SIM_BUILD = sim_build/neng$(NENG)

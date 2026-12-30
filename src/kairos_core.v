@@ -59,12 +59,6 @@ module kairos_core #(
     output wire [NENG-1:0] halted
 );
 
-  // The generated header has an include guard; every module includes it inside its own body, so the
-  // guard has to be dropped here or the localparams would be missing when another module included it
-  // first in the same compilation unit.
-`ifdef KAIROS_ISA_VH
-`undef KAIROS_ISA_VH
-`endif
 // The shared header defines every ISA constant; the core only uses a few of them.
 /* verilator lint_off UNUSEDPARAM */
 `include "kairos_isa.vh"

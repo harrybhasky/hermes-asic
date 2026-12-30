@@ -237,7 +237,7 @@ def gen_program(rng, engine=0, n_engines=2, mix=None, line=None, max_words=56):
         if r.random() < 0.5:
             g.emit(f"cfg crc_poly, {r.randrange(1 << 16)}", suffix=False, words=3)
             g.emit(f"cfg crc_width, {r.choice([5, 8, 16, 32])}", suffix=False)
-            g.emit("cfg crc_enable, 1", suffix=False)
+            g.emit(f"cfg crc_enable, {r.choice([1, 2, 2, 0])}", suffix=False)
         g.emit(f"set pins, {r.randrange(2)}", suffix=False)
     g.lines.append(".wrap_target")
     budget = r.randrange(4, max_words - 16)

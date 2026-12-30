@@ -141,7 +141,9 @@ def shuffled(request, tmp_path_factory):
 def test_existing_suite_passes_on_shuffled_isa(shuffled):
     seed, mode, root, _ = shuffled
     r = _run([sys.executable, "-m", "pytest", "-q", "-rfE", "-p", "no:cacheprovider",
-              f"--ignore=tests/{THIS}", "tests"], cwd=root)
+              f"--ignore=tests/{THIS}",
+              "--ignore=tests/test_requirements.py",   # repo metadata (info.yaml, docs), not ISA-dependent
+              "tests"], cwd=root)
     failed = sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", r.stdout, flags=re.M)))
     summary = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr
     assert r.returncode in (0, 1), r.stdout + r.stderr          # 0 = all passed, 1 = some failed

@@ -2,6 +2,11 @@ name: gds
 
 on:
   push:
+    # Hardening an 8x4 tile takes over an hour, so only run it when the chip itself changes.
+    paths:
+      - "src/**"
+      - "info.yaml"
+      - "test/**"
   workflow_dispatch:
 
 jobs:

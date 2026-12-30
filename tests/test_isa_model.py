@@ -549,3 +549,83 @@ def test_disassembler_roundtrip_examples():
     for path in EX.glob("*.kasm"):
         p = prog(path.name)
         assert [assemble(disassemble_word(w)).words[0] for w in p.words] == p.words, path.name
+
+
+def test_wait_edge_on_uo_pin_driven_by_other_engine():
+    # Engine 1 toggles uo2; engine 0 waits for its rising edge and records the time.
+    c = Chip()
+    c.load(1, assemble(".set_base uo2 1\n set pins, 0 [9]\n set pins, 1\nend: jmp end\n"))
+    c.load(0, assemble(".shift in left auto 32\n wait rise uo2\n mov isr, now\n push\nend: jmp end\n"))
+    c.run(30)
+    # uo2 goes high at the end of clock 10, so the edge is seen on clock 11 and NOW is read on clock 12.
+    assert c.host_pop(0) == 12
+
+
+def test_unused_opcode_halts():
+    c = Chip()
+    c.load(0, assemble("nop\n.word 0x80000000\n nop\n"))     # opcode 16 is unused
+    c.run(10)
+    e = c.engines[0]
+    assert e.halted and e.pc == 1 and e.retired == 1
+
+
+def test_manchester_short_period_decodes():
+    data = [0x55, 0x55, 0xD5, 0x3C, 0xA7]
+    c = line_chip("manchester", period=4)
+    got, _ = run_line(c, data, 20000)
+    assert got == data
+
+
+def test_manchester_rx_tolerates_one_clock_jitter_at_period_12():
+    """Feed a Manchester waveform with every edge moved by -1/0/+1 clock; all bits must decode."""
+    from kairos.model import LineUnit, E
+    rng = random.Random(3)
+    period = 12
+    bits = [1, 0] * 8 + [rng.randrange(2) for _ in range(400)]
+    wave = []
+    for b in bits:                       # IEEE: first half = ~b, second half = b
+        wave += [1 - b] * (period // 2) + [b] * (period // 2)
+    edges_at = [i for i in range(1, len(wave)) if wave[i] != wave[i - 1]]
+    jittered = list(wave)
+    for i in edges_at:
+        d = rng.choice([-1, 0, 1])
+        if d == -1:
+            jittered[i - 1] = wave[i]
+        elif d == 1 and i + 1 < len(wave) and wave[i + 1] == wave[i]:
+            jittered[i] = wave[i - 1]
+    lu = LineUnit()
+    lu.cfg(E["line_field"]["enc_mode"], E["enc_mode"]["manchester"])
+    lu.cfg(E["line_field"]["bit_period_lo"], period)
+    out = []
+    for level in jittered:
+        lu.rx_step(level)
+        out += lu.rx_bits
+        lu.rx_bits = []
+    assert out == bits[:len(out)] and len(out) >= len(bits) - 1
+
+
+def test_crc_follows_only_the_selected_direction():
+    data = bytes([0x12, 0x34, 0x56, 0x78, 0x9A])
+    for src, expect_tx_crc in ((1, True), (2, False)):
+        c = line_chip("nrz", period=2)
+        c.engines[0].line.crc_enable = 0
+        c.load(0, assemble(LINE_TX.format(pin="v0", poly=0x04C11DB7, width=0, init=1, enc="nrz", stuff=0,
+                                          smode=0, period=2, idle=0).replace("cfg crc_enable, 1",
+                                                                             f"cfg crc_enable, {src}")))
+        run_line(c, data, 5000)
+        rev = int(f"{c.engines[0].line.crc:032b}"[::-1], 2) ^ 0xFFFFFFFF
+        assert (rev == zlib.crc32(data)) == expect_tx_crc
+
+
+def test_busy_covers_a_pending_stuff_bit():
+    from kairos.model import LineUnit, E
+    lu = LineUnit()
+    lu.cfg(E["line_field"]["bit_period_lo"], 2)
+    lu.cfg(E["line_field"]["stuff_len"], 6)
+    lu.txq = [1] * 6
+    seen_pending_and_busy = False
+    for _ in range(40):
+        lu.tx_step()
+        if lu.tx_stuff_next and lu.tx_bit is None and not lu.txq:
+            seen_pending_and_busy = lu.busy()
+    assert seen_pending_and_busy

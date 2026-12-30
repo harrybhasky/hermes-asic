@@ -74,14 +74,14 @@ enums:
       crc_poly_lo: 0     # polynomial bits [11:0]
       crc_poly_mid: 1    # polynomial bits [23:12]
       crc_poly_hi: 2     # polynomial bits [31:24]
-      crc_width: 3       # 1-32 (0 means 32)
+      crc_width: 3       # 1-32 (0 or >32 means 32)
       crc_init: 4        # 0 = all zeros, 1 = all ones; writing it also resets the CRC register
-      stuff_len: 5       # 0 = no stuffing, n = insert a stuff bit after n equal bits
+      stuff_len: 5       # 0 = no stuffing, n (1-15, low 4 bits) = insert a stuff bit after n equal bits
       stuff_mode: 6      # 0 = after n ones insert 0 (USB, HDLC); 1 = after n identical insert complement (CAN)
       enc_mode: 7        # see enc_mode enum
       bit_period_lo: 8   # bit period in clock cycles, bits [11:0]
-      bit_period_hi: 9   # bits [23:12]
-      crc_enable: 10     # 1 = CRC follows line TX/RX bits, 0 = CRC frozen
+      bit_period_hi: 9   # bits [15:12] (low 4 bits of the value; the period is 16 bits)
+      crc_enable: 10     # 0 = CRC frozen, 1 = CRC follows TX data bits, 2 = CRC follows RX data bits
       line_reset: 11     # reset stuffer, encoder and DPLL state (value ignored)
   enc_mode:
     values: {nrz: 0, nrzi: 1, manchester: 2, manchester_inv: 3}

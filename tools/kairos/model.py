@@ -95,12 +95,12 @@ class LineUnit:
         elif f == "crc_poly_hi":
             self.poly = (self.poly & 0xFFFFFF) | ((value & 0xFF) << 24)
         elif f == "crc_width":
-            self.width = value or 32
+            self.width = value if 1 <= value <= 32 else 32
         elif f == "crc_init":
             self.init_ones = value & 1
             self.crc = _mask(self.width) if self.init_ones else 0
         elif f == "stuff_len":
-            self.stuff_len = value
+            self.stuff_len = value & 0xF
         elif f == "stuff_mode":
             self.stuff_mode = value & 1
         elif f == "enc_mode":
@@ -108,15 +108,16 @@ class LineUnit:
         elif f == "bit_period_lo":
             self.period = (self.period & ~0xFFF) | value
         elif f == "bit_period_hi":
-            self.period = (self.period & 0xFFF) | (value << 12)
+            self.period = (self.period & 0xFFF) | ((value & 0xF) << 12)   # 16-bit period
         elif f == "crc_enable":
-            self.crc_enable = value & 1
+            self.crc_enable = value & 3          # 0 off, 1 follow TX bits, 2 follow RX bits, 3 = off
         elif f == "line_reset":
             self.reset_state()
 
-    def crc_bit(self, b):
-        """Serial MSB-first Galois LFSR (the usual hardware CRC; reflection is a firmware concern)."""
-        if not self.crc_enable or self.crc_written:
+    def crc_bit(self, b, src):
+        """Serial MSB-first Galois LFSR (the usual hardware CRC; reflection is a firmware concern).
+        `src` is 1 for TX bits, 2 for RX bits; only the selected source updates the CRC."""
+        if self.crc_enable != src or self.crc_written:
             return
         top = (self.crc >> (self.width - 1)) & 1
         self.crc = (self.crc << 1) & _mask(self.width)
@@ -134,7 +135,7 @@ class LineUnit:
 
     # ---- TX
     def busy(self):
-        return bool(self.txq) or self.tx_bit is not None
+        return bool(self.txq) or self.tx_bit is not None or self.tx_stuff_next
 
     def tx_room(self):
         return LINE_TX_CAP - len(self.txq)
@@ -147,17 +148,18 @@ class LineUnit:
         if avail is None:
             avail = len(self.txq)
         if self.tx_bit is None:
-            if self.tx_stuff_next:
+            stuffing = self.tx_stuff_next
+            if stuffing:
                 b = 0 if self.stuff_mode == 0 else 1 - self.tx_last
                 self.tx_stuff_next = False
             elif avail:
                 b = self.txq.pop(0)
-                self.crc_bit(b)
+                self.crc_bit(b, 1)
             else:
                 return None
             self.tx_run, self.tx_last = self._run_update(self.tx_run, self.tx_last, b)
-            if self._stuff_due(self.tx_run):
-                self.tx_stuff_next = True     # the stuff bit itself restarts the run count
+            if not stuffing and self._stuff_due(self.tx_run):
+                self.tx_stuff_next = True     # the stuff bit restarts the run and is never itself checked
             self.tx_bit = b
             self.tx_cnt = 0
             if self.enc == E["enc_mode"]["nrzi"] and b == 0:
@@ -192,7 +194,7 @@ class LineUnit:
             self.rx_run = 0
         if len(self.rx_bits) < LINE_RX_CAP:
             self.rx_bits.append(b)
-        self.crc_bit(b)
+        self.crc_bit(b, 2)
 
     def rx_step(self, level):
         if self.period == 0:
@@ -210,10 +212,14 @@ class LineUnit:
                     b = 1 if level == self.rx_nrzi_prev else 0
                     self.rx_nrzi_prev = level
                 self._rx_accept(b)
-            self.rx_cnt = (self.rx_cnt + 1) % self.period if self.rx_synced else 0
+            if self.rx_synced:
+                self.rx_cnt = 0 if self.rx_cnt + 1 >= self.period else self.rx_cnt + 1
+            else:
+                self.rx_cnt = 0
         else:
             # Manchester: resync on mid-bit edges; boundary edges arrive about half a bit after one.
-            if edge and (not self.rx_synced or self.rx_cnt > (3 * self.period) // 4):
+            # rx_cnt is (clocks since the last mid-bit edge) - 1, hence the +1
+            if edge and (not self.rx_synced or self.rx_cnt + 1 > (3 * self.period) // 4):
                 self.rx_synced = True
                 self.rx_cnt = 0
                 b = level if self.enc == E["enc_mode"]["manchester"] else 1 - level
@@ -312,7 +318,11 @@ class Engine:
             self.delay -= 1
             return
         word = self.imem[self.pc]
-        name, f, side, delay = decode(word)
+        try:
+            name, f, side, delay = decode(word)
+        except ValueError:             # [RULE] unused opcodes (16-31) halt the engine like BRK
+            self.halted = True
+            return
         if side is not None and self.c("side_count"):
             self.write_pins(self.c("side_base"), self.c("side_count"), side, bool(self.c("side_pindir")), 2)
         result = getattr(self, "op_" + name)(f)
@@ -593,7 +603,7 @@ class Chip:
         if idx < 8:
             return (uio >> idx) & 1
         if idx < 16:
-            return self.out_val[idx]
+            return vpins[idx]          # uo pins: the driven value (current for pin_in, previous for pin_prev)
         if idx < 24:
             return (ui >> (idx - 16)) & 1
         return vpins[idx]

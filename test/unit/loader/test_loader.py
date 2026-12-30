@@ -162,6 +162,8 @@ async def test_cfg_write_ctrl_status(dut):
     assert r.code == kh.RC_BADARG
     r = await u.transact(kh.pkt_write(1, 0x80, [1]))
     assert r.code == kh.RC_BADARG
+    r = await u.transact(kh.pkt_write(1, 0xFF, [1, 2]))      # 8-bit address wrap must not pass the check
+    assert r.code == kh.RC_BADARG
     assert int(dut.dbg_writes.value) == w0
     # soft reset pulse (one clock), and CTRL with reserved bits -> BAD_ARG
     r = await u.transact(kh.pkt_ctrl(1))

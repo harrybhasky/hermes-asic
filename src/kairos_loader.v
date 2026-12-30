@@ -208,23 +208,18 @@ module kairos_loader #(
     endcase
   end
 
-  // one CRC network, shared by the receive path (rxb) and the response path (rsp_byte)
-  wire [7:0]  crc_in      = (p_st == P_RESP) ? rsp_byte : rxb;
-  wire [15:0] crc_next    = crc16_byte(crc, crc_in);
-  wire [15:0] crc_rx_next = crc_next;
   wire        body_last   = (pidx == len + 5'd1);
   wire        in_payload  = (pidx < len);
   wire        has_arg     = (op != OP_PUSH);
-  wire [3:0]  dbyte       = pidx[3:0] - {3'd0, has_arg};        // data byte index into buf_q (< 16)
   wire [2:0]  nwords      = (op == OP_POP) ? arg[2:0] : len[4:2];
   wire        is_dup      = (cmd[3:2] != 2'b00) && (cmd == last_cmd);
 
   // argument check, evaluated when the last CRC byte arrives (arg is complete by then)
-  wire [7:0]  wr_last     = arg + {5'd0, nwords} - 8'd1;
+  wire [8:0]  wr_last     = {1'b0, arg} + {6'd0, nwords} - 9'd1;   // 9 bits: no wrap for addr >= 253
   reg  [3:0]  pre_code;
   always @(*) begin
     case (op)
-      OP_WRITE: pre_code = (wr_last > 8'd67) ? RC_BADARG : RC_OK;
+      OP_WRITE: pre_code = (wr_last > 9'd67) ? RC_BADARG : RC_OK;
       OP_POP:   pre_code = (arg == 8'd0 || arg > {4'd0, BURST}) ? RC_BADARG : RC_OK;
       OP_CTRL:  pre_code = (arg[7:1] != 7'd0) ? RC_BADARG : RC_OK;
       OP_READ:  pre_code = RC_UNSUP;   // no read port on the core bus (see protocol doc §9)
@@ -244,7 +239,11 @@ module kairos_loader #(
       assign buf_w[gi] = buf_q[32*gi +: 32];
     end
   endgenerate
-  wire [31:0] cur_word = buf_w[k[1:0]];
+  // payload bytes shift in from the top, so word k of an N-word burst sits at index (4 - N + k) mod 4
+  wire [1:0]  cur_idx  = k[1:0] - nwords[1:0];
+  // explicit binary mux trees (a plain array index synthesizes to a much larger shifter)
+  wire [31:0] cur_word = cur_idx[1] ? (cur_idx[0] ? buf_w[3] : buf_w[2])
+                                    : (cur_idx[0] ? buf_w[1] : buf_w[0]);
   wire        exec_wr   = (p_st == P_EXEC) && (op == OP_WRITE);
   wire        exec_push = (p_st == P_EXEC) && (op == OP_PUSH) && !txf_full;
   wire        exec_pop  = (p_st == P_EXEC) && (op == OP_POP) && !rxf_empty;
@@ -255,7 +254,24 @@ module kairos_loader #(
   wire [3:0]  t_code    = nak_crc ? RC_BADCRC : rcode;
   wire [4:0]  t_len     = nak_crc ? 5'd0 : rlen;
   wire [4:0]  pay_idx   = tidx - 5'd3;
-  wire [3:0]  buf_idx   = pay_idx[3:0] - {3'd0, cnt_first};  // < 16
+  // response words also shift in from the top: W words occupy bytes 16-4W .. 15 (W = 1 for STATUS)
+  wire [1:0]  rsp_words = (op == OP_STATUS) ? 2'd1 : rcnt[1:0];
+  wire [3:0]  buf_idx   = pay_idx[3:0] - {3'd0, cnt_first} - {rsp_words, 2'b00};
+  wire [7:0]  m8a [0:7];
+  wire [7:0]  m4a [0:3];
+  wire [7:0]  m2a [0:1];
+  generate
+    for (gi = 0; gi < 8; gi = gi + 1) begin : g_m8
+      assign m8a[gi] = buf_idx[0] ? buf_b[2*gi+1] : buf_b[2*gi];
+    end
+    for (gi = 0; gi < 4; gi = gi + 1) begin : g_m4
+      assign m4a[gi] = buf_idx[1] ? m8a[2*gi+1] : m8a[2*gi];
+    end
+    for (gi = 0; gi < 2; gi = gi + 1) begin : g_m2
+      assign m2a[gi] = buf_idx[2] ? m4a[2*gi+1] : m4a[2*gi];
+    end
+  endgenerate
+  wire [7:0]  buf_rd = buf_idx[3] ? m2a[1] : m2a[0];
   reg  [7:0]  rsp_byte;
   always @(*) begin
     if (tidx == 5'd0)                   rsp_byte = SYNC_RSP;
@@ -264,8 +280,12 @@ module kairos_loader #(
     else if (tidx == t_len + 5'd3)      rsp_byte = crc[15:8];
     else if (tidx == t_len + 5'd4)      rsp_byte = crc[7:0];
     else if (cnt_first && pay_idx == 5'd0) rsp_byte = {5'd0, rcnt};
-    else                                rsp_byte = buf_b[buf_idx];
+    else                                rsp_byte = buf_rd;
   end
+  // one CRC network, shared by the receive path (rxb) and the response path (rsp_byte)
+  wire [7:0]  crc_in      = (p_st == P_RESP) ? rsp_byte : rxb;
+  wire [15:0] crc_next    = crc16_byte(crc, crc_in);
+  wire [15:0] crc_rx_next = crc_next;
   wire rsp_go   = (p_st == P_RESP) && !t_busy;
   wire rsp_last = (tidx == t_len + 5'd4);
   assign t_go   = rsp_go;
@@ -378,7 +398,7 @@ module kairos_loader #(
   end
 
   // ------------------------------------------------------------------ payload / response buffer
-  // Written with decoded per-byte enables (cheaper than a variable part-select write).
+  // A shift register: received payload bytes shift in 8 bits at a time, popped/status words 32 at a time.
   wire        buf_rx_we  = (p_st == P_BODY) && rx_stb && in_payload && !(has_arg && pidx == 5'd0);
   wire        buf_pop_we = exec_pop;
   wire        buf_st_we  = (p_st == P_EXEC) && (op == OP_STATUS);
@@ -386,17 +406,11 @@ module kairos_loader #(
                             BURST, 1'b0 /* no readback */, 1'b0, txf_full, rxf_empty,
                             4'd0, halted,
                             PROTO_VER};
-  integer bj;
   always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
-      buf_q <= 128'd0;
-    end else begin
-      for (bj = 0; bj < 16; bj = bj + 1) begin
-        if (buf_rx_we && dbyte == bj[3:0])          buf_q[8*bj +: 8] <= rxb;
-        if (buf_pop_we && k[1:0] == bj[3:2])        buf_q[8*bj +: 8] <= host_rdata[8*(bj%4) +: 8];
-        if (buf_st_we && bj < 4)                    buf_q[8*bj +: 8] <= status_w[8*(bj%4) +: 8];
-      end
-    end
+    if (!rst_n)          buf_q <= 128'd0;
+    else if (buf_rx_we)  buf_q <= {rxb, buf_q[127:8]};
+    else if (buf_pop_we) buf_q <= {host_rdata, buf_q[127:32]};
+    else if (buf_st_we)  buf_q <= {status_w, buf_q[127:32]};
   end
 
   // ------------------------------------------------------------------ core bus

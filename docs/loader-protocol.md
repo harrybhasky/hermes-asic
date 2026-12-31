@@ -124,6 +124,10 @@ selection (about 1 s) dominates the total.
 The engine stays disabled from step 2 to step 6, and soft_reset happens while it is disabled, so it never runs
 a half-written program. Engines start one at a time, a packet time apart. See §9.2 for a simultaneous start.
 
+After a chip reset (`rst_n`) the host must reload every program. The latch-array program memory is not cleared
+by `rst_n`, so its contents are undefined after power-up, and a reset that lands in the half clock right after a
+write can corrupt one word. The engines' `soft_reset` does not touch program memory.
+
 ### Verification
 
 Every WRITE is CRC-checked and ACKed, so a successful load proves the loader got exactly the intended words.

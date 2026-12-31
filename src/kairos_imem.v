@@ -5,19 +5,26 @@
 //
 // LATCH = 1: latch array (about half the area of the flop array). No clock-gating cells are used.
 //   A write in clock k (we=1 during clock k):
-//     - the falling edge in the middle of clock k captures we/waddr into negedge flops (sel_n);
+//     - the falling edge in the middle of clock k captures we/waddr into negedge flops (we_n, waddr_n);
 //     - the rising edge that ends clock k captures wdata into wdata_q (posedge flops, as before);
-//     - row r's latch enable is   row_sel_n[r] & clk   (a plain AND gate, not an ICG cell), so the row
-//       is transparent during the high phase of clock k+1 and closes at its falling edge.
+//     - row r's latch enable is   we_n & (waddr_n == r) & clk   (plain logic, not an ICG cell; synthesis
+//       folds clk into the row decoder, with one non-inverting path from clk per row), so the row is
+//       transparent during the high phase of clock k+1 and closes at its falling edge.
 //   Why this phasing (the earlier ~clk phasing had ~0.5 ns hold violations on every latch D pin):
 //     - write-data hold: wdata_q changes only just after a rising edge, half a cycle after the latch closed;
 //     - write-data setup: wdata_q has the whole high phase (half a cycle) to reach the latch D pins;
-//     - enable glitches: sel_n changes only just after a falling edge, while clk is low, so the AND gate
-//       masks the decoder (checked by STA as a clock-gating check on the AND gate, active-high clock);
-//     - back-to-back writes work: write k+1 moves sel_n at the falling edge that closes row k.
+//     - enable glitches: we_n/waddr_n change only just after a falling edge, while clk is low, so clk masks
+//       the decoder (STA infers clock-gating checks where clk meets the select);
+//     - back-to-back writes work: write k+1 moves we_n/waddr_n at the falling edge that closes row k.
 //   Read side: the latches open at the rising edge, so STA times the fetch from the rising edge with a full
 //   cycle, exactly like the flop array. No timing exception is needed.
 //   A write in clock k is readable from clock k+1, the same as the flop array.
+//   Differences from the flop array: the latches are not cleared by rst_n (contents are undefined after
+//   power-up), and an rst_n assertion in the half cycle right after a write can corrupt one row. The host
+//   always reloads programs after a reset (docs/loader-protocol.md).
+//   STA note: flop -> latch D paths borrow time (latch opens on the launching edge), so every latch D pin
+//   reports 0.00 setup slack. That is time borrowing, not a violation; the borrowed path continues as the
+//   ordinary full-cycle fetch path.
 module kairos_imem #(
     parameter integer LATCH = 0
 ) (

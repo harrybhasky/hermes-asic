@@ -117,12 +117,16 @@ async def load(dut, words, cfg):
     words = list(words) + [0] * (SPEC["imem_depth"] - len(words))
     writes = [(a, w) for a, w in enumerate(words)]
     writes += [(64 + i, cfg.get(f"cfg{i}", 0)) for i in (0, 2, 3, 1)]
+    # Drive the write bus just after rising edges, like the real loader (its outputs are posedge flops). The
+    # latch imem samples we/waddr on the falling edge, so driving at falling edges would race it.
+    await RisingEdge(dut.clk)
     for a, w in writes:
         dut.wr_en.value = 1
         dut.wr_addr.value = a
         dut.wr_data.value = w
-        await FallingEdge(dut.clk)
+        await RisingEdge(dut.clk)
     dut.wr_en.value = 0
+    await FallingEdge(dut.clk)
     await FallingEdge(dut.clk)      # one more soft-reset clock
 
 

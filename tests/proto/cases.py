@@ -25,6 +25,17 @@ def example(name, **defines):
     return assemble(src, name)
 
 
+def with_clkdiv(name, clkdiv, **defines):
+    """example() with the .clkdiv directive replaced too."""
+    src = (EX / f"{name}.kasm").read_text()
+    for k, v in defines.items():
+        src, n = re.subn(rf"^\.define {k}\b.*$", f".define {k} {v}", src, count=1, flags=re.M)
+        assert n == 1, f"{name}.kasm has no .define {k}"
+    src, n = re.subn(r"^\.clkdiv .*$", f".clkdiv {clkdiv}", src, count=1, flags=re.M)
+    assert n == 1, f"{name}.kasm has no .clkdiv"
+    return assemble(src, name)
+
+
 def case(name, world=None, tags=()):
     def deco(fn):
         build, check = fn()
@@ -154,3 +165,142 @@ for _cpol in (0, 1):
     for _cpha in (0, 1):
         _b, _c, _w = _spi_e2e_case(_cpol, _cpha)
         CASES[f"spi_e2e_mode{_cpol * 2 + _cpha}"] = Case(f"spi_e2e_mode{_cpol * 2 + _cpha}", _b, _c, _w)
+
+
+# ============================================================================ I2C
+def i2c_w(byte, start=False, stop=False):
+    return (start << 10) | (stop << 9) | (byte << 1) | 1
+
+
+def i2c_r(nack, stop=False):
+    return (stop << 9) | 0x1FE | nack
+
+
+class I2cBusWorld(World):
+    """Open-drain SCL/SDA with pull-ups. Chip pins scl/sda (uio), optional reference target and/or
+    controller peers, and optionally a second chip pin pair tied to the same bus (engine-to-engine)."""
+
+    def __init__(self, target=None, controller=None, pins=((0, 1),)):
+        self.target, self.controller, self.pins = target, controller, pins
+        self.t_out = (False, False)
+        self.c_out = (1, 1)
+        self.idle = (0, sum(1 << p for pair in pins for p in pair))
+
+    def pads(self, k, uo, uio_out, uio_oe):
+        scl_lows = [self.t_out[0], self.c_out[0] == 0]
+        sda_lows = [self.t_out[1], self.c_out[1] == 0]
+        for scl_p, sda_p in self.pins:
+            scl_lows.append(od_level(uio_out, uio_oe, scl_p) == 0)
+            sda_lows.append(od_level(uio_out, uio_oe, sda_p) == 0)
+        scl, sda = int(not any(scl_lows)), int(not any(sda_lows))
+        if self.target:
+            self.t_out = self.target.step(scl, sda)
+        if self.controller:
+            self.c_out = self.controller.step(scl, sda)
+        uio = 0
+        for scl_p, sda_p in self.pins:
+            uio |= scl << scl_p | sda << sda_p
+        return 0, uio
+
+
+I2C_MEM = [0x00] * 16 + [0xC0, 0xFF, 0xEE, 0x42]
+
+
+def _i2c_ctrl_case(clkdiv, timing, stretch):
+    words = [i2c_w(0xA0, start=True), i2c_w(0x10), i2c_w(0x11), i2c_w(0x22), i2c_w(0x33, stop=True),
+             i2c_w(0xA0, start=True), i2c_w(0x11), i2c_w(0xA1, start=True), i2c_r(0), i2c_r(0),
+             i2c_r(1, stop=True), i2c_w(0xA2, start=True, stop=True)]
+    expect_rx = [(0xA0 << 1), (0x10 << 1), (0x11 << 1), (0x22 << 1), (0x33 << 1), (0xA0 << 1), (0x11 << 1),
+                 (0xA1 << 1), (0x22 << 1), (0x33 << 1), (0x42 << 1) | 1, (0xA2 << 1) | 1]
+
+    def world():
+        return I2cBusWorld(target=P.I2cTarget(0x50, stretch=stretch, mem=I2C_MEM))
+
+    def build():
+        b = Bench([with_clkdiv("i2c_ctrl", clkdiv)], world())
+        b.host.push(0, *words)
+        return b.run(400 * clkdiv * 40, until=lambda b: len(b.host.rx[0]) == len(words)
+                     and b.pads[-1][1] & 3 == 3 and b.chip.engines[0].pc == 1 and not b.chip.engines[0].txf)
+
+    def check(r):
+        assert r.words(0) == expect_rx, [hex(w) for w in r.words(0)]
+        t = r.world.target
+        assert t.writes == [[0x10, 0x11, 0x22, 0x33], [0x11]], t.writes
+        assert [t.mem[i] for i in (0x10, 0x11, 0x12)] == [0x11, 0x22, 0x33]
+        ev, meas = P.i2c_decode(r.trace(0), r.trace(1), timing, start=r.start + 2)
+        names = [e[0] for e in ev]
+        assert names == ["S", "B", "B", "B", "B", "B", "P", "S", "B", "B", "Sr", "B", "B", "B", "B", "P",
+                         "S", "B", "P"], names
+        assert [e[1] for e in ev if e[0] == "B"] == [w >> 1 for w in expect_rx]
+    return build, check, world
+
+
+for _n, _cd, _tm, _st in (("i2c_ctrl_100k", 16, P.I2C_STD, 0), ("i2c_ctrl_100k_stretch", 16, P.I2C_STD, 300),
+                          ("i2c_ctrl_300k", 5, P.I2C_FAST, 0), ("i2c_ctrl_300k_stretch", 5, P.I2C_FAST, 100)):
+    _b, _c, _w = _i2c_ctrl_case(_cd, _tm, _st)
+    CASES[_n] = Case(_n, _b, _c, _w)
+
+
+I2C_TGT_OPS = [("start",), ("write", 0xA0), ("write", 0x01), ("write", 0x02), ("write", 0x03), ("stop",),
+               ("start",), ("write", 0xA1), ("read", 0), ("read", 0), ("read", 1), ("stop",),
+               ("start",), ("write", 0xB0), ("stop",),
+               ("start",), ("write", 0xA0), ("write", 0x55), ("start",), ("write", 0xA1), ("read", 1), ("stop",)]
+I2C_TGT_RX = [0x1A0, 0x01, 0x02, 0x03, 0x1A1, 0x1A0, 0x55, 0x1A1]
+I2C_TGT_TX = [0x9A, 0xBC, 0xDE, 0x77]
+
+
+def _i2c_target_case(tq):
+    def world():
+        return I2cBusWorld(controller=P.I2cController(I2C_TGT_OPS, tq))
+
+    def build():
+        b = Bench([example("i2c_target")], world())
+        b.host.push(0, *I2C_TGT_TX)
+        return b.run(tq * 4 * 9 * 16 + 2000)
+
+    def check(r):
+        c = r.world.controller
+        assert r.words(0) == I2C_TGT_RX, [hex(w) for w in r.words(0)]
+        assert c.acks == [0, 0, 0, 0, 0, 1, 0, 0, 0], c.acks
+        assert c.reads == I2C_TGT_TX, [hex(v) for v in c.reads]
+        ev, _ = P.i2c_decode(r.trace(0), r.trace(1), start=r.start + 2)
+        assert [e[1] for e in ev if e[0] == "B"] == [0xA0, 1, 2, 3, 0xA1, 0x9A, 0xBC, 0xDE, 0xB0, 0xA0, 0x55,
+                                                      0xA1, 0x77]
+    return build, check, world
+
+
+for _n, _tq in (("i2c_target_100k", 62), ("i2c_target_400k", 16), ("i2c_target_1m", 6)):
+    _b, _c, _w = _i2c_target_case(_tq)
+    CASES[_n] = Case(_n, _b, _c, _w)
+
+
+def _i2c_e2e_case():
+    """Engine 0 = i2c_ctrl on uio0/uio1, engine 1 = i2c_target on uio2/uio3; the board ties uio0-uio2 (SCL)
+    and uio1-uio3 (SDA) with pull-ups. (Two engines cannot share one open-drain pin inside the chip: pin
+    values are last-writer-wins registers, not a wired AND.)"""
+    words = [i2c_w(0xA0, start=True), i2c_w(0x5A), i2c_w(0xA5, stop=True),
+             i2c_w(0xA1, start=True), i2c_r(0), i2c_r(1, stop=True),
+             i2c_w(0x22, start=True, stop=True)]
+    expect_ctrl = [0xA0 << 1, 0x5A << 1, 0xA5 << 1, 0xA1 << 1, 0x31 << 1, (0x32 << 1) | 1, (0x22 << 1) | 1]
+
+    def world():
+        return I2cBusWorld(pins=((0, 1), (2, 3)))
+
+    def build():
+        ctrl = with_clkdiv("i2c_ctrl", 5)
+        tgt = example("i2c_target", SCL="uio2", SDA="uio3")
+        b = Bench([ctrl, tgt], world())
+        b.host.push(1, 0x31, 0x32)
+        b.host.push(0, *words)
+        return b.run(20000, until=lambda b: len(b.host.rx[0]) == len(words) and b.pads[-1][1] & 3 == 3
+                     and not b.chip.engines[0].txf and b.chip.engines[0].pc == 1)
+
+    def check(r):
+        assert r.words(0) == expect_ctrl, [hex(w) for w in r.words(0)]
+        assert r.words(1) == [0x1A0, 0x5A, 0xA5, 0x1A1], [hex(w) for w in r.words(1)]
+        ev, _ = P.i2c_decode(r.trace(0), r.trace(1), P.I2C_FAST, start=r.start + 2)
+        assert [e[0] for e in ev] == ["S", "B", "B", "B", "P", "S", "B", "B", "B", "P", "S", "B", "P"]
+    return build, check, world
+
+
+CASES["i2c_e2e"] = Case("i2c_e2e", *_i2c_e2e_case())

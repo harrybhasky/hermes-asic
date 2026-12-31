@@ -1,0 +1,82 @@
+; I2C target with a 7-bit address: address match, ACK, controller writes and reads, repeated START and STOP.
+;
+; Pins    SCL = uio0 (input only, the target never stretches), SDA = uio1 open-drain. External pull-ups.
+; Host    RX word per byte: the address byte of a transaction addressed to us as 0x100 | (addr << 1 | R/W),
+;         then every byte the controller writes (ACKed). Other addresses are ignored (no ACK, nothing pushed).
+;         TX words: the bytes to return when the controller reads, bits [7:0], one per byte (0xFF if the
+;         FIFO is empty). A controller NACK ends the read.
+; Timing  all decisions are taken on synchronized pins (2 clocks). Tested against a reference controller with
+;         SCL low = high = 2*tq clocks: works for tq >= 6 (SCL low 12 clocks = 0.48 us, ~1 MHz), fails at
+;         tq = 5. So it keeps up with Standard, Fast and (at its 0.5 us tLOW minimum) Fast-mode Plus.
+;         START/repeated START/STOP are recognised where the first bit of a byte would be (as the protocol
+;         allows); a STOP inside a byte is not detected.
+; Budget  49 words.
+.program i2c_target
+.define ADDR 0x50
+.define SCL uio0
+.define SDA uio1
+.od SDA
+.set_base SDA 1
+.out_base SDA 1
+.in_base SDA
+.shift in left
+.shift out left
+    set pins, 1                 ; release SDA
+idle:
+    wait fall SDA               ; candidate START: SDA falls ...
+    jmp !pin SCL, idle          ; ... while SCL is high
+start:
+    mov isr, null
+    set x, 1
+    in x, 1                     ; ISR bit 8 marks the address byte
+byte:                           ; first bit of a byte: also watch for STOP / repeated START
+    wait low SCL
+    wait high SCL
+    jmp pin SDA, first1
+first0:
+    jmp !pin SCL, got
+    jmp pin SDA, idle           ; SDA rose while SCL high: STOP
+    jmp first0
+first1:
+    jmp !pin SCL, got
+    jmp !pin SDA, start         ; SDA fell while SCL high: repeated START
+    jmp first1
+got:
+    in pins, 1                  ; SCL just fell; SDA still holds the bit
+    set x, 6
+rest:
+    wait high SCL
+    in pins, 1
+    wait low SCL
+    jmp x--, rest
+    mov x, isr                  ; 8 bits in; SCL is low
+    shr x, 8
+    jmp !x, data                ; no marker: a data byte (Y = 0, write)
+    mov x, isr                  ; address byte: 1 A6..A0 R/W
+    shr x, 1
+    set y, 0x80 | ADDR
+    jmp x!=y, idle              ; not ours: no ACK
+    mov y, isr
+    and y, 1                    ; Y = R/W
+data:
+    push noblock
+    set pins, 0                 ; ACK
+    wait high SCL
+    wait low SCL
+    set pins, 1
+    jmp !y, byte                ; write: receive the next byte
+tx:
+    mov x, ~null
+    pull noblock                ; byte to send (0xFF if none)
+    out null, 24
+    set x, 7
+txbit:
+    out pins, 1                 ; SCL is low
+    wait high SCL
+    wait low SCL
+    jmp x--, txbit
+    set pins, 1                 ; release SDA for the controller's ACK/NACK
+    wait high SCL
+    jmp pin SDA, idle           ; NACK: the read is over
+    wait low SCL
+    jmp tx

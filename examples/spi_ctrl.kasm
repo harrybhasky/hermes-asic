@@ -1,0 +1,48 @@
+; SPI controller, all four modes (CPOL/CPHA set by the two .defines), 8-bit frames, MSB first.
+;
+; Pins    SCK = uo0 and CS_n = uo1 (side-set, 2 pins), MOSI = uo2 (OUT), MISO = ui0 (IN).
+;         For engine-to-engine use, change the four pin .defines to virtual pins (v0..v3).
+; Host    TX word: bits [7:0] = byte to send, bit 8 = 1 keeps CS_n asserted after this byte (more follow).
+;         RX word: the byte read on MISO, in bits [7:0] (one RX word per TX word).
+; Timing  every half SCK period is 1 + D clocks: SCK = 25 MHz / (2 + 2*D).
+;         MISO is sampled on the clock of the sampling edge. Through the 2-flop input synchronizer that is
+;         the pad level 2 clocks earlier, so a target must put its bit on the pad within D - 2 clocks of the
+;         shift edge. D = 3 (3.125 MHz) allows one clock (40 ns) of target clock-to-output delay.
+;         D = 2 (4.17 MHz) works with the Kairos spi_target on the other engine over v pins (no synchronizer).
+; Budget  18 words. Per byte: 8 * (4 + 4*D) clocks plus 7 + 2*D clocks of CS/gap overhead.
+.program spi_ctrl
+.define CPOL 0
+.define CPHA 0
+.define D 3
+.define SCK  uo0               ; CS_n must be SCK + 1 (side-set pins are consecutive)
+.define MOSI uo2
+.define MISO ui0
+; side-set value = SCK | CS_n << 1
+.define IDLE   (2 | CPOL)                     ; deselected, SCK idle
+.define SEL    CPOL                           ; selected, SCK idle
+.define ACT    (1 ^ CPOL)                     ; selected, SCK active
+.define PHA    (SEL * (1 - CPHA) + ACT * CPHA)   ; first half of each bit: MOSI changes here
+.define PHB    (ACT * (1 - CPHA) + SEL * CPHA)   ; second half: MISO is sampled here
+.side_set 2
+.side_base SCK
+.out_base MOSI 1
+.in_base MISO
+.shift out left
+.shift in left auto 8
+.wrap_target
+idle:
+    pull block          side IDLE
+frame:
+    out null, 23        side SEL [D]      ; assert CS_n; CS-to-first-edge setup
+    out y, 1            side SEL          ; y = "keep CS asserted"
+    set x, 7            side SEL
+bit:
+    out pins, 1         side PHA [D]      ; CPHA 0: trailing edge + MOSI change; CPHA 1: leading edge + MOSI
+    in pins, 1          side PHB [D-1]    ; sampling edge: read MISO (autopush after 8 bits)
+    jmp x--, bit        side PHB
+    jmp !y, last        side SEL [D]      ; back to idle level, CS still asserted (hold time)
+    pull block          side SEL          ; next byte of the same transfer
+    jmp frame           side SEL
+last:
+    nop                 side IDLE [D]     ; deassert CS_n; minimum deselect time
+.wrap

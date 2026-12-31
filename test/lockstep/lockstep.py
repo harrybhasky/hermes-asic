@@ -33,12 +33,10 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
 from kairos.asm import get  # noqa: E402
 from kairos.disasm import disassemble_word  # noqa: E402
-from kairos.fuzz import Step, apply_host_ops  # noqa: E402
+from kairos.fuzz import Step, apply_host_ops, apply_load_op, load_ops  # noqa: E402
 from kairos.isa_tables import SPEC  # noqa: E402
 from kairos.model import Chip  # noqa: E402
 
-ENABLE_BIT = SPEC["engine_config"]["cfg1"]["enable"]["lsb"]
-CFG_ADDR = {"cfg0": 64, "cfg1": 65, "cfg2": 66, "cfg3": 67}
 M32 = 0xFFFFFFFF
 
 
@@ -62,6 +60,7 @@ class Lockstep:
         self.period_ns = period_ns
         self.label = ""
         self._pc_handles = None
+        self.record = None            # set to a list to collect the RTL (uo, uio_out, uio_oe) after every clock
 
     # ------------------------------------------------------------------ setup
     async def reset(self, start_clock=True):
@@ -84,26 +83,12 @@ class Lockstep:
                 d._log.warning(f"lockstep: per-engine pc not reachable ({exc}); comparing pins/halted only")
                 self._pc_handles = None
 
-    async def load(self, programs, start=True):
-        """Load programs through the loader-side bus, mirrored into the model clock by clock."""
-        bus = []
-        cfgs = {}
-        for e, p in enumerate(programs):
-            if p is None:
-                continue
-            cfg = p.config_words()
-            cfgs[e] = cfg
-            for a, w in enumerate(p.words):
-                bus.append(("wr", e, a, w))
-            for c in ("cfg0", "cfg2", "cfg3"):
-                bus.append(("wr", e, CFG_ADDR[c], cfg[c]))
-            bus.append(("wr", e, CFG_ADDR["cfg1"], cfg["cfg1"] & ~(1 << ENABLE_BIT)))
-            bus.append(("srst", e))
-        if start:
-            for e, cfg in cfgs.items():
-                bus.append(("wr", e, CFG_ADDR["cfg1"], cfg["cfg1"]))
-        for op in bus:
-            await self.step(Step(0, 0, []), bus=op)
+    async def load(self, programs, start=True, pads=(0, 0)):
+        """Load programs through the loader-side bus, mirrored into the model clock by clock.
+        `pads` = (ui, uio) held on the inputs while loading (e.g. the idle level of a bus with pull-ups).
+        The op sequence is kairos.fuzz.load_ops, so model-only benches can reproduce it exactly."""
+        for op in load_ops(programs, start):
+            await self.step(Step(pads[0], pads[1], []), bus=op)
 
     # ------------------------------------------------------------------ one clock
     def _rtl_state(self):
@@ -162,18 +147,14 @@ class Lockstep:
                 d.wr_en.value, d.wr_addr.value, d.wr_data.value = 1, addr, data & M32
                 desc = f"wr e{e} [{addr}]={data & M32:08x}"
 
-                def post(e=e, addr=addr, data=data):
-                    eng = chip.engines[e]
-                    if addr < 64:
-                        eng.imem[addr] = data & M32
-                    elif addr < 68:
-                        eng.cfgw[f"cfg{addr - 64}"] = data & M32
+                def post(op=bus):
+                    apply_load_op(chip, op)
             else:
                 d.soft_reset.value = 1
                 desc = f"soft_reset e{e}"
 
-                def post(e=e):
-                    chip.engines[e].reset()
+                def post(op=bus):
+                    apply_load_op(chip, op)
         elif st.ops:
             engs = {op[1] for op in st.ops}
             assert len(engs) == 1, "host requests for one engine per clock (loader bus)"
@@ -205,6 +186,8 @@ class Lockstep:
         await RisingEdge(d.clk)
         await FallingEdge(d.clk)
         m, r = self._model_state(), self._rtl_state()
+        if self.record is not None:
+            self.record.append(r["out"])
         self.hist.append({"cycle": self.cycle - 1, "ui": st.ui, "uio": st.uio, "bus": desc, "model": m, "rtl": r})
         if m != r:
             diffs = [k for k in m if m[k] != r[k]]
@@ -221,11 +204,11 @@ class Lockstep:
             await self.step(st)
 
 
-async def run_case(dut, programs, stimulus, label="", n_engines=None, start_clock=True):
+async def run_case(dut, programs, stimulus, label="", n_engines=None, start_clock=True, pads=(0, 0)):
     """Reset, load and run one case; raises LockstepMismatch on the first difference."""
     ls = Lockstep(dut, n_engines)
     ls.label = label
     await ls.reset(start_clock)
-    await ls.load(programs)
+    await ls.load(programs, pads=pads)
     await ls.run(stimulus)
     return ls

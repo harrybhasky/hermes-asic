@@ -62,3 +62,39 @@ async def program(dut):
     programs = [assemble(f.read_text(), f.name) for f in files] + [None] * (NENG - len(files))
     stim = gen_stimulus(random.Random(int(os.environ.get("SEED", "1"))), CYCLES or 3000, NENG)
     await run_case(dut, programs[:NENG], stim, label=",".join(f.name for f in files))
+
+
+@cocotb.test()
+async def protocols(dut):
+    """Native protocol cases (tests/proto/cases.py): the stimulus recorded from the model run with reference
+    peers is replayed on the RTL in lockstep; then the case's protocol checks run on the RTL pin trace, and
+    the peers are re-run on the RTL outputs to confirm they would have produced the same stimulus.
+    PROTO_CASES=name[,name...] or a prefix like spi_ selects cases (default: all)."""
+    import sys
+    sys.path.insert(0, str(REPO / "tests"))
+    from proto.bench import Result, replay_world
+    from proto.cases import CASES
+    from lockstep import Lockstep
+
+    sel = [s for s in os.environ.get("PROTO_CASES", "").split(",") if s]
+    names = [n for n in sorted(CASES) if not sel or any(n == s or n.startswith(s) for s in sel)]
+    first = True
+    for name in names:
+        case = CASES[name]
+        bench = case.build()
+        programs = bench.programs[:NENG]
+        if len(bench.programs) > NENG and any(bench.programs[NENG:]):
+            continue
+        ls = Lockstep(dut, NENG)
+        ls.label = f"protocol {name}"
+        await ls.reset(start_clock=first)
+        first = False
+        ls.record = []
+        await ls.load(programs, pads=bench.world.idle)
+        assert len(ls.record) == bench.start, "load sequence differs from the model bench"
+        await ls.run(bench.steps[bench.start:])
+        res = Result(ls.record, bench.pads, bench.host.rx, bench.world, None, bench.start)
+        if case.make_world:
+            res.world = replay_world(case.make_world(), res.outs, res.pads, res.start)
+        case.check(res)
+        dut._log.info(f"protocol {name}: {len(bench.steps)} clocks, RTL == model, checks pass on the RTL trace")

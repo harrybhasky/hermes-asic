@@ -39,7 +39,7 @@ Word counts: the 35 translatable programs grow from 248 PIO words to 275 Kairos 
 - 25 words of prologue, which replaces C-side init. That is one `jmp` to the start label in 4 programs, plus the
   `pio_sm_exec` instructions, initial pin levels and pin directions.
 - No program grows beyond its PIO size plus its prologue. The largest is quadrature_encoder at 24 words, which
-  fits easily in Kairos's 64.
+  fits easily in Kairos's 128.
 
 pytest: `tests/test_pio2kairos.py` gives `65 passed`: 43 corpus cases (programs plus clkdiv/CPOL variants and expected-unsupported cases) and 22 translator and reference unit tests. The whole `tests/` suite gives `100 passed`.
 

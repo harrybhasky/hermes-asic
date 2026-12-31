@@ -45,7 +45,7 @@ CRC  = CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, no final XOR
 | op | name | LEN | request payload | response (code OK) |
 |---|---|---|---|---|
 | 0 | STATUS | 0 | — | RLEN 4: `proto_version`(=1), `{0000, halted[3:0]}`, `flags`, `isa_version` |
-| 1 | WRITE | 1+4N, N = 1..4 | `addr`, N words | RLEN 0. Writes `addr .. addr+N-1`; 0-63 = imem, 64-67 = cfg0-3 |
+| 1 | WRITE | 1+4N, N = 1..4 | `addr`, N words | RLEN 0. Writes `addr .. addr+N-1`; 0-127 = imem, 128-131 = cfg0-3 |
 | 2 | READ | 1 | `addr` | **UNSUPPORTED in this revision** (no read port on the core bus, see §9.1). Reserved response: RLEN 4, the word |
 | 3 | CTRL | 1 | bit0 = pulse `soft_reset` (bits 7:1 must be 0) | RLEN 0 |
 | 4 | PUSH | 4N, N = 1..4 | N words for the engine's TX FIFO | RLEN 1: words accepted |
@@ -60,7 +60,7 @@ Response codes (`STAT[7:4]`):
 |---|---|---|
 | 0 | OK | executed completely |
 | 1 | BAD_CRC | CRC mismatch: **nothing was executed**. RLEN 0. |
-| 2 | BAD_ARG | header fine but an argument is out of range (WRITE past address 67 or `addr` ≥ 128, POP `n` ∉ 1..4, CTRL reserved bits). Nothing was executed. |
+| 2 | BAD_ARG | header fine but an argument is out of range (WRITE past address 131, including an 8-bit `addr + N - 1` that would wrap past 255, POP `n` ∉ 1..4, CTRL reserved bits). Nothing was executed. |
 | 3 | FULL | PUSH stopped because `txf_full` was high. The payload count says how many words went in, in order. |
 | 4 | EMPTY | POP stopped because `rxf_empty` was high. The payload carries the words that were popped. |
 | 5 | UNSUPPORTED | READ in this revision |
@@ -111,14 +111,16 @@ The host library (`Client.load`) and `load_rp2350.py` both do this:
 |---|---|---|
 | 1 | STATUS (checks the protocol version, clears the duplicate filter) | 5 + 9 |
 | 2 | WRITE cfg1 with `enable` = 0 (stops a running engine) | 10 + 5 |
-| 3 | WRITE imem, 4 words per packet, 16 packets for 64 words | 16 × (22 + 5) |
+| 3 | WRITE imem, 4 words per packet, 32 packets for 128 words | 32 × (22 + 5) |
 | 4 | WRITE cfg0-cfg3 (enable still 0), one packet | 22 + 5 |
 | 5 | CTRL soft_reset (≡ model `Chip.load()`: writes, then one soft_reset clock) | 6 + 5 |
 | 6 | WRITE cfg1 with the program's `enable` | 10 + 5 |
 
-That is 77 + 432 bytes. At 500 kbaud (20 µs per byte) a full 64-word program takes about **10.2 ms of wire time
-per engine**. Step 3 alone takes 8.64 ms with zero host turnaround (the cocotb test measured 4.32 ms when the loader ran at 1 Mbaud; the wire time scales with the bit time). On the RP2350 each
-packet also costs MicroPython overhead (estimated 0.2-1 ms), so expect **roughly 15-30 ms per engine**. Project
+That is 77 + 864 bytes. At 500 kbaud (20 µs per byte) a full 128-word program takes about **18.8 ms of wire time
+per engine**; the hosts only write the program's own words, so a 64-word program still takes about 10.2 ms.
+Step 3 alone takes 17.3 ms for 128 words with zero host turnaround (the wire time scales with the bit time). On
+the RP2350 each packet also costs MicroPython overhead (estimated 0.2-1 ms), so expect **roughly 25-55 ms per
+engine** for a full program. Project
 selection (about 1 s) dominates the total.
 
 The engine stays disabled from step 2 to step 6, and soft_reset happens while it is disabled, so it never runs
@@ -178,17 +180,17 @@ command.
 
 ### 9.1 imem/cfg read-back port (needed for READ)
 The core bus has no read path, so READ is reserved and returns UNSUPPORTED. A full second read port on the
-64×32 latch array would be a 64:1 × 32-bit mux, around 2000 cells, so this proposal reuses the fetch mux:
+128×32 latch array would be a 128:1 × 32-bit mux, around 4000 cells, so this proposal reuses the fetch mux:
 
 ```verilog
 // kairos_core (and kairos_engine): new output, valid combinationally while the loader holds wr_en low
-output wire [31:0] rd_data,   // eng-selected: wr_addr < 64 ? imem[wr_addr] : cfg[wr_addr[1:0]]
+output wire [31:0] rd_data,   // eng-selected: wr_addr < 128 ? imem[wr_addr] : cfg[wr_addr[1:0]]
 // kairos_loader: new input
 input  wire [31:0] rd_data,
 ```
 
-- Inside the engine, the instruction-fetch address is muxed to `wr_addr[5:0]` while the engine is not enabled
-  (cfg1.enable = 0). Reading imem therefore costs a 6-bit address mux plus a 4:1 cfg mux.
+- Inside the engine, the instruction-fetch address is muxed to `wr_addr[6:0]` while the engine is not enabled
+  (cfg1.enable = 0). Reading imem therefore costs a 7-bit address mux plus a 4:1 cfg mux.
 - The engine must not be running during read-back, which the load sequence guarantees anyway.
 - Loader side: READ with `LEN = 1` drives `wr_addr = addr` for one clock, captures `rd_data` into buffer word 0
   and answers with RLEN 4. That is about 10 cells, with no new flops apart from the buffer it already has.

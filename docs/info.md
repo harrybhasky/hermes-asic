@@ -9,7 +9,7 @@ You can also include images in this folder and reference them in the markdown. E
 ## How it works
 
 Kairos is a reprogrammable protocol engine. Instead of hardwiring UART, SPI, I2C and so on, it has two small
-programmable engines, similar to the RP2040's PIO blocks. A protocol is a short program (up to 64 32-bit
+programmable engines, similar to the RP2040's PIO blocks. A protocol is a short program (up to 128 32-bit
 instructions per engine) that you load at run time, so protocols the chip was never designed for only need a new
 program.
 

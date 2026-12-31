@@ -68,9 +68,9 @@ pin logic, so the pin shows it after the clock edge, like every other pin write.
 ```verilog
 module kairos_engine #(parameter integer IDX = 0) (
     input  wire        clk, rst_n,
-    // write bus from the loader: addr 0..63 = imem word, 64..67 = cfg0..cfg3
+    // write bus from the loader: addr 0..127 = imem word, 128..131 = cfg0..cfg3 (wr_addr[7] selects cfg)
     input  wire        wr_en,
-    input  wire [6:0]  wr_addr,
+    input  wire [7:0]  wr_addr,         // `KISA_WADDR_W bits (src/kairos_isa_defs.vh, generated)
     input  wire [31:0] wr_data,
     input  wire        soft_reset,      // model Engine.reset(): clears architectural state, keeps imem/cfg
     // FIFOs (depth 4 each). host_push: visible to the engine from the next clock.
@@ -93,7 +93,7 @@ module kairos_engine #(parameter integer IDX = 0) (
     output wire [7:0]  irq_set, output wire [7:0] irq_clr,
     // debug / status
     output wire        halted,          // BRK or an opcode not assigned in isa.yaml halts the engine
-    output wire [5:0]  pc,
+    output wire [6:0]  pc,              // `KISA_PC_W bits = log2(imem_depth)
     output wire        retire           // 1 in a clock where an instruction completes (model Engine.retired += 1)
 );
 ```
@@ -121,7 +121,7 @@ module kairos_core #(parameter integer NENG = 2) (
     output wire [7:0]  uo_out, uio_out, uio_oe,// uo_out[4] is overridden by the top with the loader TX
     // loader-side bus (one engine selected by `eng`)
     input  wire [1:0]  eng,
-    input  wire        wr_en, input wire [6:0] wr_addr, input wire [31:0] wr_data,
+    input  wire        wr_en, input wire [7:0] wr_addr, input wire [31:0] wr_data,
     input  wire        soft_reset,
     input  wire        host_push, input wire [31:0] host_wdata, output wire txf_full,
     input  wire        host_pop,  output wire [31:0] host_rdata, output wire rxf_empty,
@@ -139,7 +139,7 @@ module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // 25 MHz / 50 = 
     output wire        tx,                     // uo_out[4], idle high
     // drives the kairos_core loader-side bus
     output wire [1:0]  eng,
-    output wire        wr_en, output wire [6:0] wr_addr, output wire [31:0] wr_data,
+    output wire        wr_en, output wire [7:0] wr_addr, output wire [31:0] wr_data,
     output wire        soft_reset,
     output wire        host_push, output wire [31:0] host_wdata, input wire txf_full,
     output wire        host_pop,  input  wire [31:0] host_rdata, input wire rxf_empty,

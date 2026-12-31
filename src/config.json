@@ -21,7 +21,10 @@
   "SYNTH_STRATEGY": "AREA 1",
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "//": "Kairos: 0.1 ns made ~1900 short reg-to-reg paths repair targets and post-CTS hold repair ran 2.5 h",
+  "//": "(runs 52992179354, 52992224567); only 18 paths were really negative (worst -0.09 ns). Real slack",
+  "//": "is fixed either way; post-GRT repair still pads to GRT_RESIZER_HOLD_SLACK_MARGIN.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.03,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "Kairos: the latch imem time-borrows, so all 4064 latch D pins report exactly 0.00 setup slack.",

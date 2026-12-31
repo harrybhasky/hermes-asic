@@ -16,8 +16,8 @@
   "PL_TARGET_DENSITY_PCT": 60,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
-  "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 20,
+  "//": "The value is in nanoseconds, so 20ns == 50MHz. Kairos: 40 ns = 25 MHz (the engine loop is ~31.5 ns at the slow corner).",
+  "CLOCK_PERIOD": 40,
   "SYNTH_STRATEGY": "AREA 1",
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",

@@ -80,7 +80,7 @@ def packet(op, eng, payload, seq=0):
     return pkt
 
 
-def open_uart(baud=1000000):
+def open_uart(baud=500000):
     global _uart
     _uart = UART(1, baudrate=baud, bits=8, parity=None, stop=1, tx=Pin(20), rx=Pin(37),
                  timeout=50, timeout_char=5, rxbuf=256)
@@ -245,7 +245,7 @@ def verify(eng, words, cfg):
     return "readback-ok"
 
 
-def select_project(name="tt_um_harrybhasky_kairos", clock_hz=50000000):
+def select_project(name="tt_um_harrybhasky_kairos", clock_hz=25000000):
     """Select the project and start its clock with the TT SDK (if present). Inputs left to the RP; DIPs off."""
     from ttboard.demoboard import DemoBoard
     from ttboard.mode import RPMode
@@ -260,7 +260,7 @@ def select_project(name="tt_um_harrybhasky_kairos", clock_hz=50000000):
     return tt
 
 
-def run(module="kairos_prog", clock_hz=50000000, select=True, start=True):
+def run(module="kairos_prog", clock_hz=25000000, select=True, start=True):
     """One-call load: select project, start clock, open UART at clock_hz/50, load every program."""
     if select:
         select_project(clock_hz=clock_hz)

@@ -13,8 +13,8 @@ Last updated: 2026-12-30 (evening).
 | The 8x4 tile hardens with LibreLane 3.1.0 / PDK e73adb40 | ✅ (placeholder RTL only) | CI `gds` run 52691091357 on c86172d: 0 DRC, 0 LVS, 0 antenna errors |
 | The GDS passes Tiny Tapeout precheck | ✅ (placeholder RTL only) | CI `precheck` in the same run |
 | Gate-level netlist passes the cocotb test | 🟡 placeholder only | CI `gl_test`: checks the UART TX placeholder, not the engine |
-| Timing closes at 50 MHz at the slow corner | 🟡 placeholder only | setup WS +14.8 ns (111 cells; says nothing about the engine) |
-| The real engine hardens, passes precheck, closes 50 MHz | ⬜ | first full-chip harden started in CI |
+| Timing closes at 25 MHz at the slow corner | 🟡 placeholder only | setup WS +14.8 ns (111 cells; says nothing about the engine) |
+| The real engine hardens, passes precheck, closes 25 MHz | ⬜ | first full-chip harden started in CI |
 | Gate-level test runs a real protocol program through the loader | 🟡 RTL only | `test/test.py`: loads both engines over the UART loader, both transmit UART on uo0/uo1, independent decoder; gate-level run pending the harden |
 
 ## ISA, assembler, model

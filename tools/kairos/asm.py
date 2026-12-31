@@ -235,7 +235,9 @@ def _args(s):
 def assemble(source, name="program"):
     """Assemble source text and return a Program."""
     lines = source.splitlines()
-    symbols = {}
+    # line encodings as named constants (enc_nrz, enc_nrzi, enc_manchester, enc_manchester_inv), so a .define
+    # can pick one without hard-coding its number
+    symbols = {f"enc_{k}": v for k, v in ENUMS["enc_mode"].items()}
     prog = Program(name)
 
     # pass 1: labels and defines, count words

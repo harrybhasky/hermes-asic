@@ -7,7 +7,7 @@
 ; Config  PAR_EN = 1, ODD = 0: 8E1.   PAR_EN = 1, ODD = 1: 8O1.   PAR_EN = 0, ODD = 0: 9N1 (bit 8 from host).
 ; Timing  BIT = 217 clocks: 115207 baud (+0.006 %). 21 instructions per frame, so any BIT >= 2 keeps the
 ;         line busy back to back (tested at BIT = 217, 4 and 3; 3 = 8.3 Mbaud).
-; Budget  23 words.
+; Budget  24 words.
 .program uart9_tx
 .define BIT 217
 .define PAR_EN 1
@@ -17,6 +17,7 @@
 .line_out TX
 .shift out right
     set pins, 1                 ; idle high
+    cfg enc_mode, nrz           ; explicit: the power-on value is raw 0, not "NRZ" by name
     cfg bit_period, BIT
 .wrap_target
     pull block

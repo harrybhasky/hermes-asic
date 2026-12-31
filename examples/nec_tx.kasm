@@ -21,7 +21,7 @@
 .shift out right
 .shift in right
     set pins, 0
-    cfg enc_mode, 2             ; Manchester: a 0 bit = high half, low half = one carrier cycle
+    cfg enc_mode, manchester             ; Manchester: a 0 bit = high half, low half = one carrier cycle
     cfg bit_period, CARRIER
     set x, UNIT
     mov p, x                    ; deadline grid = one NEC unit

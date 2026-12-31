@@ -25,7 +25,7 @@
 .shift out right auto 32
 .shift in right
     set pins, 1 - ROLE          ; J: D- high, D+ low
-    cfg enc_mode, 1             ; NRZI: a 0 toggles the line
+    cfg enc_mode, nrzi             ; NRZI: a 0 toggles the line
     cfg stuff_len, 6            ; a 0 after six 1s
     cfg crc_poly, 0x80050000    ; CRC-16 (x^16 + x^15 + x^2 + 1) in the top half of a 32-bit register
     cfg crc_width, 32

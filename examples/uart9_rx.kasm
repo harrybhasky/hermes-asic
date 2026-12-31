@@ -9,7 +9,7 @@
 ;         5 clocks per idle bit and ~27 clocks per frame, against 11 * BIT clocks of line time: back-to-back
 ;         frames keep up for BIT >= 3 (8.3 Mbaud; tested engine-to-engine at BIT = 3, and with +-3 % baud
 ;         error at BIT = 8 and 217).
-; Budget  30 words.
+; Budget  31 words.
 .program uart9_rx
 .define BIT 217
 .define PAR_EN 1
@@ -17,6 +17,7 @@
 .define RX ui0
 .line_in RX
 .shift in right
+    cfg enc_mode, nrz           ; explicit: the power-on value is raw 0, not "NRZ" by name
     cfg bit_period, BIT
 .wrap_target
 idle:

@@ -1,0 +1,99 @@
+# Native protocol library
+
+Programs in `examples/*.kasm` written directly for Kairos, as opposed to the PIO translations in
+`examples/pio/kairos` (see `docs/pio-compatibility.md`). They use the Kairos features PIO does not have:
+deadline waits (`waitt`), the line unit (NRZ/NRZI/Manchester, bit stuffing, CRC), ALU instructions, open-drain
+pins and the second engine. Each file has a header with pins, host word formats, timing at 25 MHz and its
+word count (checked by `test_example_word_budgets_are_accurate`). All fit in 64 words.
+
+## How they are tested
+
+- **Model** (`tests/test_protocols.py`, cases in `tests/proto/cases.py`): each case runs the program on the golden
+  model against a reference peer or decoder in `tests/proto/peers.py`, written from the protocol
+  specification and not from the program: SPI target/controller, I2C bus analyser with UM10204 timing limits,
+  I2C target (24Cxx-style, optional clock stretching) and controller, DS18B20-like 1-Wire device, WS2812 pulse
+  decoder, UART/DMX decoders, a CAN decoder with its own destuffing and CRC-15, a USB low-speed receiver with
+  CRC-16/USB, an IEEE 1149.1 TAP, an ADIv5 SW-DP, a PS/2 host and an NEC decoder. The checks cover data and
+  timing (bit periods, edge grids, setup times, spec minimums). The reference checksums are tied to published
+  check values (`test_reference_checksums_match_published_values`).
+- **RTL** (`make -C test/lockstep COCOTB_TEST_FILTER=protocols [PROTO_CASES=prefix,...]`): the stimulus recorded
+  from the model run (pads every clock and host FIFO traffic) is replayed on `kairos_core`. The model and RTL
+  are compared every clock (all pins, halted, per-engine PC, host FIFO data). Then the same protocol checks run
+  on the RTL pin trace, and the reference peers are re-run on the RTL outputs to confirm that they would have
+  produced the same stimulus. In engine-to-engine cases over virtual pins, the v pins are not visible at the
+  core ports. There the RTL check covers the data both engines hand to the host (compared word for word) and
+  the external pins.
+- `make -C test/lockstep` also runs every example in the `examples` test with random pads and host traffic.
+
+"Tested" below means a named case in `tests/proto/cases.py` checks it, and it passed on the model and in RTL
+lockstep in the run recorded in the commit that added this file.
+
+## Table
+
+| Protocol | Program | Words | Rate at 25 MHz (tested) | Model cases | RTL lockstep | Status | Limits |
+|---|---|---|---|---|---|---|---|
+| SPI controller, modes 0-3 | `spi_ctrl` | 11 | SCK 3.125 MHz (D=3) against a target with 1 clock (40 ns) clock-to-out; 4.17 MHz (D=2) to the Kairos target over v pins | `spi_ctrl_mode0..3` | yes | tested | MISO is read through the 2-flop synchronizer at the sampling edge, so the target must answer within D-2 clocks; D=2 fails against a 1-clock target. CS_n is only checked at byte boundaries. |
+| SPI target, modes 0-3 | `spi_target` | 13 | half SCK period >= 5 clocks (2.5 MHz) from an external controller; fails at 4 | `spi_target_mode0..3` | yes | tested | Deselecting in the middle of a byte is not detected. A reply is loaded per byte from the FIFO, 0xFF if empty. |
+| SPI engine-to-engine | `spi_ctrl` + `spi_target` on v0-v3 | 11 + 13 | 4.17 MHz | `spi_e2e_mode0..3` | yes (host data) | tested | none extra |
+| I2C controller | `i2c_ctrl` | 19 | 294 kHz meeting Fast-mode minimums (clkdiv 5); 91.9 kHz Standard-mode (clkdiv 16) | `i2c_ctrl_100k`, `_100k_stretch`, `_300k`, `_300k_stretch` | yes | tested: START, repeated START, STOP, ACK/NACK, reads/writes, clock stretching, tLOW/tHIGH/tSU;STA/tHD;STA/tSU;STO/tBUF/tSU;DAT | No arbitration. No timeout on a stuck bus. 400 kHz (clkdiv 4) would give tLOW = 1.28 us, just under the 1.3 us minimum. |
+| I2C target (7-bit address) | `i2c_target` | 49 | SCL low >= 12 clocks (0.48 us, ~1 MHz); fails at 10 | `i2c_target_100k`, `_400k`, `_1m` | yes | tested: address match/ignore, write, read with ACK/NACK, repeated START, STOP | Never stretches SCL. START/STOP are detected at byte boundaries only. |
+| I2C engine-to-engine | `i2c_ctrl` (uio0/1) + `i2c_target` (uio2/3) | 19 + 49 | 294 kHz | `i2c_e2e` | yes | tested | Needs uio0-uio2 and uio1-uio3 tied on the board. Two engines cannot share one open-drain pin inside the chip: pin values are last-writer-wins registers, not a wired AND. |
+| 1-Wire controller | `onewire` | 24 | standard speed: reset 481 us, slot 71 us (~14 kbit/s) | `onewire_read_rom`, `onewire_scratchpad`, `onewire_no_device` | yes | tested: reset/presence, write-0/write-1/read slots, AN126 timing windows, device CRC-8 | No overdrive. Search ROM is left to the host (it needs 2 reads and 1 write per bit). |
+| WS2812 | `ws2812` | 13 | 806 kHz, T0H 0.40 us, T1H 0.80 us, pixels back to back on the same deadline grid | `ws2812` | yes | tested | The loader delivers ~7000 words/s, but the FIFO (4 pixels) lasts 120 us. More than 4 LEDs per refresh needs a local data source. |
+| UART 8E1 / 8O1 / 9N1 TX | `uart9_tx` | 24 | BIT >= 3 clocks (8.3 Mbaud), frames back to back | `uart9_tx_8e1`, `_8o1`, `_9n1`, `_8e1_fast` | yes | tested | none known |
+| UART 8E1 / 8O1 / 9N1 RX | `uart9_rx` | 31 | back-to-back frames at BIT = 3; +-3 % baud error at BIT 8 and 217 | `uart9_rx_*`, `uart9_e2e_9n1_fast`, `uart9_e2e_8o1` | yes | tested, incl. parity and framing error flags | none known |
+| DMX512 TX | `dmx512_tx` | 25 | 250 kbaud, BREAK 92.2 us, MAB 12.2 us | `dmx512_tx` | yes | tested | Slots arrive at the host link's rate (DMX allows marks between slots). |
+| CAN 2.0 frame TX | `can_tx` | 29 | 1 Mbit/s; works down to BIT = 13 (1.92 Mbit/s), 12 fails | `can_tx_1m`, `can_tx_fast` | yes | tested: stuffing, CRC-15, recessive tail, every edge on the bit grid | No arbitration or ACK-slot monitoring, no error frames. A frame must arrive in one loader PUSH (<= 4 words). |
+| USB low-speed packet TX | `usb_ls_tx` on both engines | 51 | 1.5 Mbit/s exact only with a 24 MHz project clock (BIT 16); BIT = 17 at 25 MHz is -1.96 % (outside +-1.5 %); works down to BIT 13 | `usb_ls_tx_24mhz`, `_25mhz`, `_bit13` | yes | tested: SYNC, PID, NRZI, stuffing, CRC-16/USB, SE0 EOP, exact D+/D- complement (no SE1) | TX only, device-side packets (DATA0/1 up to 8 bytes, handshakes). Uses both engines. Not tested against a real USB host. |
+| Manchester TX (IEEE / G.E. Thomas) | `manchester_tx` | 21 | 500 kbit/s tested, edges on the half-bit grid | `manchester_tx_ieee`, `_thomas` | yes | tested | Frame = 0x55 0x55 0xD5, length, payload. |
+| Manchester RX | `manchester_rx` | 19 | 500 kbit/s with +-2 % clock error; 6.25 Mbit/s engine to engine (BIT 4) | `manchester_rx_fast_sender`, `_slow_sender`, `manchester_e2e_*` | yes | tested | The length must be >= 1. |
+| NEC IR TX | `nec_tx` | 32 | 37.99 kHz carrier, 562.52 us unit, bursts on an exact grid | `nec_tx` (full scale, model only), `nec_tx_scaled` | scaled only (carrier 20, unit 440 clocks): 67.5 ms frames are too long to simulate at RTL | tested | Repeat codes are left to the host. |
+| PS/2 device | `ps2_device` | 44 | 12.2 kHz clock | `ps2_device` | yes | tested: device-to-host frames with odd parity, host request-to-send, device ACK, 5 us data setup | Waits rather than aborts when the host inhibits mid-frame. Does not check host parity (the host gets it). |
+| JTAG TAP driver | `jtag` | 7 | TCK 3.57 MHz (D=2); D=1 fails against a 1-clock TDO delay | `jtag` | yes | tested: TLR reset, IR/DR shifts, IDCODE, BYPASS, a USER register write/read | The host builds TMS sequences (14 cycles per word). |
+| SWD host | `swd` | 14 | SWCLK 3.125 MHz (D=3); D=2 fails against a 1-clock target | `swd` | yes | tested: line reset, DP IDCODE read, CTRL/STAT write and read-back, ACK, parity, turnarounds, no bus contention | The host builds packets and checks parity. No WAIT/FAULT retry logic yet. |
+
+Not done from the original list: biphase-mark (BMC/S-PDIF style) coding. The line unit has no BMC mode. It can
+be built as NRZI at half the bit period with two half-bits (0, not b) per data bit, but that is not written yet.
+
+## Findings (ISA, RTL, system)
+
+1. **Open-drain pins pull low from the cfg2 write until the program first writes them.** When the loader
+   writes `cfg2.od_mask`, the pin's output value is still 0 (power-on), so the pin is driven low until the
+   program's first `set pins, 1`. In the lockstep load sequence that is 5 clocks. With the real loader it is
+   the time of the WRITE cfg / CTRL / WRITE cfg1 packets, about 0.3 ms. On an I2C or PS/2 bus this is a bogus
+   low pulse. Reproducer: load `.od uio0` / `.set_base uio0 1` / `set pins, 1` and watch `uio_oe[0]` = 1 from the
+   clock after the cfg2 write until the first instruction. Host workaround: first run a program with
+   `od_mask = 0` that does `set pins, 1` (pins are sticky across reloads), then load the real program.
+   For the same reason, uo pins power up low, so an active-low CS_n on a uo pin is asserted during reset and
+   loading. Put CS_n on a uio pin with a pull-up.
+2. **No "TX queue empty" condition for the line unit.** `jmp line_busy` includes the bit on the wire, and
+   `status` has no queue level. Appending a CRC or changing the stuffing exactly at a field boundary (CAN CRC,
+   end of the CAN stuffed region, USB CRC-16 reset after the PID) needs the moment the last bit leaves the
+   queue. The programs get it by reading their own pin back through the line receiver and counting decoded
+   bits (`in line, 1` in lockstep with `out line, 1`). That works but costs the RX half of the line unit and
+   limits the rate (the CRC must be pushed within the second half of the last bit). A `tx_empty` jump
+   condition, or a CRC-append command in the line unit, would remove this.
+3. **Single-pin line output.** Differential outputs (USB D+/D-) need both engines running identical line
+   units: an IRQ barrier aligns them, and a dummy first bit flips the D+ NRZI level because `line_reset` always
+   sets it to 1. A line-unit option for a complementary second pin, or a settable NRZI idle level, would free
+   one engine.
+4. **Integer bit periods at 25 MHz.** USB low speed needs 16.67 clocks per bit. 17 gives -1.96 %, outside the
+   +-1.5 % tolerance, so USB needs the TT clock at 24 MHz. Others are close enough: 115200 baud = 217 (+0.006 %),
+   38 kHz NEC = 658, WS2812 = 31 (806 kHz).
+5. **MISO/TDO/SWDIO read-back latency.** Inputs pass a 2-flop synchronizer, so a controller that samples on
+   the clock edge sees the pad level 2 clocks earlier. That caps SPI at 3.1 MHz, JTAG at 3.6 MHz and SWD at
+   3.1 MHz against targets with 40 ns clock-to-out. Sampling half a cycle later would need an extra
+   instruction per bit.
+6. **Host-link throughput.** About 7000 FIFO words/s through the 500 kbaud loader with 4-word FIFOs. That
+   rules out host-streamed WS2812 strips (>4 LEDs) and continuous DMX/UART streams at full rate. Gaps are legal
+   in DMX and UART, not in WS2812.
+7. **Hidden encoding dependence: the line unit's power-on `enc_mode` is raw 0, not NRZ by name.** Both
+   `model.py` (`LineUnit.enc = 0`) and `src/kairos_line.v` (`enc <= 2'd0`) reset the field to 0, and docs say
+   "enc NRZ". That only holds while `nrz` is value 0 in `isa/isa.yaml`. `tests/test_isa_shuffle.py` caught it
+   through the first versions of can_tx, dmx512_tx and uart9_*, which relied on the default. Those programs now
+   set `cfg enc_mode, nrz` explicitly. The model and RTL should reset to `KE_ENC_MODE_NRZ` (not changed here:
+   RTL is out of scope for this branch). The same applies to any other enum-valued reset default.
+8. **Small ISA gaps:** the immediate expression syntax has no `%` (use `a - a/b*b`). Polarity in `wait high/low`
+   was fixed by the mnemonic. The assembler now has `wait level <pin>, <pol>` for a .define-chosen polarity,
+   and accepts .define symbols in `jmp pin` and `.od`, plus `enc_<name>` constants so a .define can pick a
+   line encoding without hard-coding its number.

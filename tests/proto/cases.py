@@ -564,7 +564,7 @@ MAN_P2 = [0xA5]
 
 
 def _man_tx_case(bit, enc):
-    thomas = enc == 3
+    thomas = enc == "enc_manchester_inv"
 
     def build():
         b = Bench([example("manchester_tx", BIT=bit, ENC=enc, IDLE=int(thomas))])
@@ -587,8 +587,8 @@ def _man_tx_case(bit, enc):
     return build, check, None
 
 
-CASES["manchester_tx_ieee"] = Case("manchester_tx_ieee", *_man_tx_case(50, 2))
-CASES["manchester_tx_thomas"] = Case("manchester_tx_thomas", *_man_tx_case(50, 3))
+CASES["manchester_tx_ieee"] = Case("manchester_tx_ieee", *_man_tx_case(50, "enc_manchester"))
+CASES["manchester_tx_thomas"] = Case("manchester_tx_thomas", *_man_tx_case(50, "enc_manchester_inv"))
 
 
 def _man_rx_case(bit, skew):
@@ -612,7 +612,7 @@ CASES["manchester_rx_slow_sender"] = Case("manchester_rx_slow_sender", *_man_rx_
 
 def _man_e2e_case(bit, enc):
     def build():
-        tx = example("manchester_tx", BIT=bit, ENC=enc, IDLE=int(enc == 3), TX="v0")
+        tx = example("manchester_tx", BIT=bit, ENC=enc, IDLE=int(enc == "enc_manchester_inv"), TX="v0")
         rx = example("manchester_rx", BIT=bit, ENC=enc, RX="v0")
         b = Bench([tx, rx])
         b.host.push(0, *man_words(MAN_P1), at=b.start + 5)
@@ -623,8 +623,8 @@ def _man_e2e_case(bit, enc):
     return build, check, None
 
 
-CASES["manchester_e2e_ieee_fast"] = Case("manchester_e2e_ieee_fast", *_man_e2e_case(8, 2))
-CASES["manchester_e2e_thomas"] = Case("manchester_e2e_thomas", *_man_e2e_case(50, 3))
+CASES["manchester_e2e_ieee_fast"] = Case("manchester_e2e_ieee_fast", *_man_e2e_case(4, "enc_manchester"))
+CASES["manchester_e2e_thomas"] = Case("manchester_e2e_thomas", *_man_e2e_case(50, "enc_manchester_inv"))
 
 
 # ============================================================================ NEC IR

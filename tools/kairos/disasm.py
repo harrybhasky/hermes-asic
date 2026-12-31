@@ -70,7 +70,11 @@ def disassemble_word(word, labels=None):
     elif name == "irq":
         text = "irq %s %d" % (INV["irq_mode"][f["mode"]], f["idx"])
     elif name == "cfg":
-        text = "cfg %s, %d" % (INV["line_field"][f["field"]], f["value"])
+        field = INV["line_field"][f["field"]]
+        if field == "enc_mode" and f["value"] in INV["enc_mode"]:
+            text = "cfg enc_mode, %s" % INV["enc_mode"][f["value"]]     # by name: the number is an encoding
+        else:
+            text = "cfg %s, %d" % (field, f["value"])
     else:  # pragma: no cover - decode() already rejects unknown opcodes
         raise ValueError(name)
     if side is not None:

@@ -7,7 +7,7 @@
 ;         TX word 0x00-0xFF: the next slot.
 ; Timing  BIT = 100 clocks (4.00 us, 250 kbaud exact). BREAK = 2304 clocks (92.2 us, spec >= 92 us at the
 ;         transmitter), MAB = 306 clocks (12.2 us, spec >= 12 us). Slot = 44 us.
-; Budget  24 words.
+; Budget  25 words.
 .program dmx512_tx
 .define TX uo0
 .define BIT 100
@@ -17,6 +17,7 @@
 .line_out TX
 .shift out right
     set pins, 1                 ; mark (idle)
+    cfg enc_mode, nrz           ; explicit: the power-on value is raw 0, not "NRZ" by name
     cfg bit_period, BIT
 .wrap_target
     pull block

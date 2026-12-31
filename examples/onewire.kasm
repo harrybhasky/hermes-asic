@@ -9,7 +9,7 @@
 ; Timing  .clkdiv 25: 1 tick = 1 us. Reset low 481 us, presence sampled 70 us after release, reset high
 ;         490 us total. Slot: 6 us low (tW1L, tRL), sample at 13 us (tMSR <= 15), write-0 low 60 us (tW0L),
 ;         slot 71 us with 11 us recovery. 1 byte = 568 us; ~14 kbit/s.
-; Budget  22 words.
+; Budget  24 words.
 .program onewire
 .define DQ uio0
 .od DQ

@@ -8,7 +8,7 @@
 ; Timing  writes: SWDIO changes while SWCLK is low, the target samples on the rising edge. Reads: the target
 ;         drives after the rising edge; we sample on the falling-edge clock, i.e. the pad 2 clocks earlier,
 ;         which leaves the target D - 2 clocks. D = 3: SWCLK = 25 MHz / (2*D + 2) = 3.125 MHz.
-; Budget  15 words.
+; Budget  14 words.
 .program swd
 .define D 3
 .define SWCLK uo0

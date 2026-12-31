@@ -838,3 +838,4 @@ def _usb_case(bit):
 
 CASES["usb_ls_tx_24mhz"] = Case("usb_ls_tx_24mhz", *_usb_case(16))
 CASES["usb_ls_tx_25mhz"] = Case("usb_ls_tx_25mhz", *_usb_case(17))
+CASES["usb_ls_tx_bit13"] = Case("usb_ls_tx_bit13", *_usb_case(13))       # the fastest BIT that works

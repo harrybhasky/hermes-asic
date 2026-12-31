@@ -10,7 +10,7 @@
 ;         Host-to-device data is sampled 20 us into each CLK high phase.
 ; Limits  a transmission waits (rather than aborts) while the host inhibits by holding CLK low; a request to
 ;         send from the host is only noticed between frames.
-; Budget  41 words.
+; Budget  44 words.
 .program ps2_device
 .define CLK uio0
 .define DATA uio1

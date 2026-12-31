@@ -9,7 +9,7 @@
 ;         the pad level 2 clocks earlier, so a target must put its bit on the pad within D - 2 clocks of the
 ;         shift edge. D = 3 (3.125 MHz) allows one clock (40 ns) of target clock-to-output delay.
 ;         D = 2 (4.17 MHz) works with the Kairos spi_target on the other engine over v pins (no synchronizer).
-; Budget  18 words. Per byte: 8 * (4 + 4*D) clocks plus 7 + 2*D clocks of CS/gap overhead.
+; Budget  11 words. Per byte: 16 * (1 + D) clocks of SCK plus about 6 + 2*D clocks of gap.
 .program spi_ctrl
 .define CPOL 0
 .define CPHA 0

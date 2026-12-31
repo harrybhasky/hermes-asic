@@ -34,3 +34,18 @@ def test_reference_checksums_match_published_values():
                 for j, g in enumerate(gen):
                     rem[i + j] ^= g
         assert P.can_crc15(bits) == sum(b << (14 - i) for i, b in enumerate(rem[-15:]))
+
+
+def test_example_word_budgets_are_accurate():
+    """Every '; Budget  N words' header in examples/ matches the assembled size."""
+    import pathlib
+    import re
+    from kairos.asm import assemble
+    checked = 0
+    for path in sorted((pathlib.Path(__file__).resolve().parent.parent / "examples").glob("*.kasm")):
+        src = path.read_text()
+        m = re.search(r"^; Budget\s+(\d+) words", src, re.M)
+        if m:
+            assert len(assemble(src).words) == int(m.group(1)), path.name
+            checked += 1
+    assert checked >= 15

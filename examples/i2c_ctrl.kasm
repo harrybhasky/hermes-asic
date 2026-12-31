@@ -14,7 +14,7 @@
 ;         .clkdiv 4 would give 368 kHz but tLOW = 1.28 us, just under Fast-mode's 1.3 us.
 ;         START/STOP setup and hold times and the bus-free time are >= 2*Q ticks.
 ; Limits  no multi-controller arbitration; a stuck-low SCL hangs the engine (no timeout).
-; Budget  22 words.
+; Budget  19 words.
 .program i2c_ctrl
 .define SCL uio0
 .define SDA uio1

@@ -9,7 +9,7 @@
 ;         a half SCK period of >= 5 clocks: SCK <= 2.5 MHz (tested at exactly 5 clocks in all four modes).
 ;         Over v pins (no synchronizer) the response takes 2 clocks, which meets spi_ctrl at D = 2 (4.17 MHz).
 ;         CS_n is checked between bytes only: deselecting in the middle of a byte is not detected.
-; Budget  15 words.
+; Budget  13 words.
 .program spi_target
 .define CPOL 0
 .define CPHA 0

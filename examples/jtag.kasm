@@ -1,0 +1,32 @@
+; JTAG (IEEE 1149.1) TAP driver: clocks TCK and drives TDI/TMS from pairs of bits, capturing TDO on every
+; cycle. The host builds TAP state sequences (reset, Shift-IR, Shift-DR, ...) from these cycles.
+;
+; Pins    TCK = uo0 (side-set), TDI = uo1 and TMS = uo2 (OUT, 2 pins), TDO = ui0.
+; Host    TX word: bits [31:28] = n - 1 (1-14 TCK cycles), bits [2i] = TDI and [2i+1] = TMS for cycle i.
+;         RX word per TX word: the n TDO bits, first one at bit 32 - n (host: word >> (32 - n)).
+; Timing  TDI/TMS change while TCK is low, D + 2 clocks before the rising edge, where the target samples
+;         them. TDO is read on the rising-edge clock; through the synchronizer that is the pad level 2 clocks
+;         earlier, so the target has D - 1 clocks after the falling edge to update TDO.
+;         D = 2: TCK = 25 MHz / (2*D + 3) = 3.57 MHz.
+; Budget  7 words.
+.program jtag
+.define D 2
+.define TCK uo0
+.define TDI uo1                 ; TMS = TDI + 1
+.define TDO ui0
+.side_set 1
+.side_base TCK
+.out_base TDI 2
+.in_base TDO
+.shift out right
+.shift in right
+.wrap_target
+    pull block          side 0
+    mov x, osr          side 0
+    shr x, 28           side 0      ; cycles - 1
+bit:
+    out pins, 2         side 0 [D]  ; TDI, TMS
+    in pins, 1          side 1 [D]  ; rising edge: target samples TDI/TMS, we capture TDO
+    jmp x--, bit        side 0      ; falling edge: target updates TDO
+    push                side 0
+.wrap

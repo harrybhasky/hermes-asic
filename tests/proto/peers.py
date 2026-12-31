@@ -819,3 +819,237 @@ class Ps2Host:
                 self.rx.append(byte)
                 self.bits, self.falls = [], []
         return self.drive
+
+
+# ============================================================================ JTAG (IEEE 1149.1)
+TAP_NEXT = {   # state: (next if TMS=0, next if TMS=1)
+    "TLR": ("RTI", "TLR"), "RTI": ("RTI", "SELDR"), "SELDR": ("CAPDR", "SELIR"), "CAPDR": ("SHDR", "EX1DR"),
+    "SHDR": ("SHDR", "EX1DR"), "EX1DR": ("PAUSEDR", "UPDR"), "PAUSEDR": ("PAUSEDR", "EX2DR"),
+    "EX2DR": ("SHDR", "UPDR"), "UPDR": ("RTI", "SELDR"), "SELIR": ("CAPIR", "TLR"), "CAPIR": ("SHIR", "EX1IR"),
+    "SHIR": ("SHIR", "EX1IR"), "EX1IR": ("PAUSEIR", "UPIR"), "PAUSEIR": ("PAUSEIR", "EX2IR"),
+    "EX2IR": ("SHIR", "UPIR"), "UPIR": ("RTI", "SELDR"),
+}
+
+
+class JtagTap:
+    """One TAP with a 4-bit IR: IDCODE (0001, the instruction after reset), BYPASS (1111), USER (1000, an
+    8-bit read/write data register). TMS/TDI are sampled on TCK rising edges; TDO changes on falling edges
+    (after `latency` clocks)."""
+    IR_IDCODE, IR_BYPASS, IR_USER = 0b0001, 0b1111, 0b1000
+
+    def __init__(self, idcode, latency=1):
+        self.idcode = idcode
+        self.state = "TLR"
+        self.ir = self.IR_IDCODE
+        self.user = 0x3C
+        self.sr = 0
+        self.srlen = 0
+        self.tdo = 1
+        self.prev_tck = 0
+        self.pipe = [1] * latency
+        self.setup_viol = 0
+        self.prev_in = (0, 0)
+        self.trace = []
+
+    def _dr(self):
+        return {self.IR_IDCODE: (self.idcode, 32), self.IR_USER: (self.user, 8)}.get(self.ir, (0, 1))
+
+    def step(self, tck, tdi, tms):
+        if tck == 1 and self.prev_tck == 0:                  # rising: sample, act on the current state
+            if (tdi, tms) != self.prev_in:
+                self.setup_viol += 1                          # TDI/TMS changed on the rising edge itself
+            s = self.state
+            if s == "CAPIR":
+                self.sr, self.srlen = 0b0001, 4
+            elif s == "CAPDR":
+                self.sr, self.srlen = self._dr()
+            elif s in ("SHIR", "SHDR"):
+                self.sr = (self.sr >> 1) | (tdi << (self.srlen - 1))
+            elif s == "UPIR":
+                pass
+            self.state = TAP_NEXT[s][tms]
+            if self.state == "TLR":
+                self.ir = self.IR_IDCODE
+            if self.state == "UPIR":
+                self.ir = self.sr & 0xF
+            if self.state == "UPDR" and self.ir == self.IR_USER:
+                self.user = self.sr & 0xFF
+            self.trace.append(self.state)
+        elif tck == 0 and self.prev_tck == 1:                # falling: drive TDO in shift states
+            self.tdo = self.sr & 1 if self.state in ("SHIR", "SHDR") else 1
+        self.prev_tck = tck
+        self.prev_in = (tdi, tms)
+        self.pipe.append(self.tdo)
+        return self.pipe.pop(0)
+
+
+class JtagHost:
+    """Host-side helper (would live in the host library): TAP sequences as (tdi, tms) cycles."""
+
+    def __init__(self):
+        self.cycles = []
+        self.marks = []           # (start index, n) of data shifts whose TDO we want
+
+    def reset(self):
+        self.cycles += [(0, 1)] * 5 + [(0, 0)]               # Test-Logic-Reset, then Run-Test/Idle
+
+    def shift(self, ir, value, n):
+        self.cycles += [(0, 1), (0, 1), (0, 0), (0, 0)] if ir else [(0, 1), (0, 0), (0, 0)]
+        self.marks.append((len(self.cycles), n))
+        self.cycles += [((value >> i) & 1, int(i == n - 1)) for i in range(n)]
+        self.cycles += [(0, 1), (0, 0)]                       # Update, Run-Test/Idle
+
+    def words(self):
+        out = []
+        for i in range(0, len(self.cycles), 14):
+            chunk = self.cycles[i:i + 14]
+            w = (len(chunk) - 1) << 28
+            for j, (tdi, tms) in enumerate(chunk):
+                w |= tdi << (2 * j) | tms << (2 * j + 1)
+            out.append(w)
+        return out
+
+    def results(self, rx_words):
+        tdo = []
+        for i, w in enumerate(rx_words):
+            n = min(14, len(self.cycles) - 14 * i)
+            v = w >> (32 - n)
+            tdo += [(v >> j) & 1 for j in range(n)]
+        return [sum(tdo[s + i] << i for i in range(n)) for s, n in self.marks]
+
+
+# ============================================================================ SWD (ARM ADIv5.2 SW-DP)
+def swd_request(apndp, rnw, addr):
+    a2, a3 = (addr >> 2) & 1, (addr >> 3) & 1
+    par = apndp ^ rnw ^ a2 ^ a3
+    bits = [1, apndp, rnw, a2, a3, par, 0, 1]
+    return sum(b << i for i, b in enumerate(bits))
+
+
+class SwdTarget:
+    """SW-DP: line reset (>= 50 cycles with SWDIO high), 8-bit requests checked for start/parity/stop/park,
+    one turnaround cycle, ACK OK (001), 32 data bits + even parity, turnaround. DP registers: IDCODE (read
+    0x0), CTRL/STAT (0x4, power-up requests acknowledged in bits 31/29), SELECT (write 0x8), RDBUFF (0xC).
+    Bits are sampled on SWCLK rising edges; the target drives SWDIO after rising edges (`latency` clocks).
+    step(swclk, swdio) -> level driven, or None when not driving."""
+
+    def __init__(self, idcode, latency=1):
+        self.idcode = idcode
+        self.ctrl = 0
+        self.prev = 0
+        self.ones = 0
+        self.reset_seen = False
+        self.state = "idle"
+        self.bits = []
+        self.out = []           # levels to drive, one per rising edge
+        self.drive = None
+        self.pipe = [None] * latency
+        self.log = []
+        self.errors = 0
+
+    def _reg_read(self, addr):
+        return {0x0: self.idcode, 0x4: self.ctrl, 0xC: self.ctrl}.get(addr, 0)
+
+    def step(self, swclk, swdio):
+        if swclk == 1 and self.prev == 0:
+            self._rise(swdio)
+        self.prev = swclk
+        self.pipe.append(self.drive)
+        return self.pipe.pop(0)
+
+    def _rise(self, b):
+        if self.state == "drive":                       # we own the line: next bit
+            if self.out:
+                self.drive = self.out.pop(0)
+                return
+            self.drive, self.state = None, self.after_drive
+            if self.state == "idle":
+                return
+        if self.drive is None and self.state != "drive":
+            self.ones = self.ones + 1 if b else 0
+            if self.ones >= 50:
+                self.reset_seen, self.state, self.bits = True, "idle", []
+                return
+        if self.state == "idle":
+            if b == 1 and self.reset_seen:
+                self.state, self.bits = "req", [1]
+        elif self.state == "req":
+            self.bits.append(b)
+            if len(self.bits) == 8:
+                s, ap, rnw, a2, a3, par, stop, park = self.bits
+                if par != ap ^ rnw ^ a2 ^ a3 or stop != 0 or park != 1:
+                    self.errors += 1
+                    self.state = "idle"
+                    return
+                self.req = (ap, rnw, a2 << 2 | a3 << 3)
+                self.state, self.trn = "trn1", 1
+        elif self.state == "trn1":                       # turnaround: nobody drives; then ACK
+            ap, rnw, addr = self.req
+            ack = [1, 0, 0]
+            if rnw:
+                v = self._reg_read(addr)
+                data = [(v >> i) & 1 for i in range(32)]
+                self.out = ack[1:] + data + [sum(data) & 1]
+                self.after_drive = "idle"
+                self.log.append(("R", addr, v))
+            else:
+                self.out = ack[1:]
+                self.after_drive = "wtrn"
+            self.drive, self.state = ack[0], "drive"
+        elif self.state == "wtrn":                       # turnaround back to the host
+            self.state, self.bits = "wdata", []
+        elif self.state == "wdata":
+            self.bits.append(b)
+            if len(self.bits) == 33:
+                v = sum(x << i for i, x in enumerate(self.bits[:32]))
+                assert self.bits[32] == sum(self.bits[:32]) & 1, "write parity"
+                addr = self.req[2]
+                if addr == 0x4:
+                    self.ctrl = v | ((v << 1) & 0xA0000000)   # CSYSPWRUPACK/CDBGPWRUPACK follow the requests
+                self.log.append(("W", addr, v))
+                self.state = "idle"
+
+
+class SwdHost:
+    """Host library side: turns transactions into swd.kasm commands and decodes the replies."""
+
+    def __init__(self):
+        self.words, self.reads = [], []
+
+    def write_bits(self, value, n):
+        self.words += [(n - 1), value]
+
+    def read_bits(self, n, tag=None):
+        self.words.append((n - 1) | 1 << 5)
+        self.reads.append((n, tag))
+
+    def line_reset(self):
+        self.write_bits(0xFFFFFFFF, 32)
+        self.write_bits(0xFFFFFF, 24)                  # 56 ones
+        self.write_bits(0, 8)                          # idle cycles
+
+    def read(self, apndp, addr):
+        self.write_bits(swd_request(apndp, 1, addr), 8)
+        self.read_bits(3, "ack")                       # the target drives ACK right after the turnaround edge
+        self.read_bits(32, "data")
+        self.read_bits(2, "par_trn")
+
+    def write(self, apndp, addr, value):
+        self.write_bits(swd_request(apndp, 0, addr), 8)
+        self.read_bits(4, "ack_trn")                   # ACK, then the turnaround back to the host
+        self.write_bits(value, 32)
+        self.write_bits(sum((value >> i) & 1 for i in range(32)) & 1, 1)
+
+    def decode(self, rx):
+        out = []
+        cur = None
+        for (n, tag), w in zip(self.reads, rx):
+            v = w >> (32 - n)
+            if tag in ("ack", "ack_trn"):
+                ack = v & 7
+                out.append(("ACK", ack))
+            elif tag == "data":
+                cur = v
+            elif tag == "par_trn":
+                out.append(("DATA", cur, (v & 1) == bin(cur).count("1") & 1))
+        return out

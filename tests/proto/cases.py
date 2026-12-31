@@ -697,3 +697,104 @@ def _ps2_case():
 
 
 CASES["ps2_device"] = Case("ps2_device", *_ps2_case())
+
+
+# ============================================================================ JTAG
+IDCODE = 0x4BA00477
+
+
+class JtagWorld(World):
+    def __init__(self):
+        self.tap = P.JtagTap(IDCODE)
+        self.idle = (0, 0)
+
+    def pads(self, k, uo, uio_out, uio_oe):
+        return self.tap.step(P.bit(uo, 0), P.bit(uo, 1), P.bit(uo, 2)), 0
+
+
+def _jtag_case():
+    h = P.JtagHost()
+    h.reset()
+    h.shift(False, 0, 32)                     # IDCODE is selected after reset
+    h.shift(True, 0b1111, 4)                  # BYPASS (TDO = captured 0001)
+    h.shift(False, 0b10110011, 9)             # through the 1-bit bypass register: delayed by one bit
+    h.shift(True, 0b1000, 4)                  # USER
+    h.shift(False, 0xA5, 8)                   # read the old value (0x3C), write 0xA5
+    h.shift(False, 0x00, 8)                   # read back 0xA5
+    words = h.words()
+
+    def world():
+        return JtagWorld()
+
+    def build():
+        b = Bench([example("jtag")], world())
+        b.host.push(0, *words)
+        return b.run(len(h.cycles) * 7 + len(words) * 10 + 200, until=lambda b: len(b.host.rx[0]) == len(words))
+
+    def check(r):
+        res = h.results(r.words(0))
+        assert res == [IDCODE, 0b0001, 0b10110011 << 1, 0b0001, 0x3C, 0xA5], [hex(v) for v in res]
+        tap = r.world.tap
+        assert tap.setup_viol == 0 and tap.user == 0x00 and tap.state == "RTI"     # last shift wrote 0
+        tck = r.trace(8)
+        e = P.edges(tck)
+        assert {b - a for a, b in zip(e, e[1:]) if b - a < 6} == {3, 4}       # low 4, high 3 clocks
+    return build, check, world
+
+
+CASES["jtag"] = Case("jtag", *_jtag_case())
+
+
+# ============================================================================ SWD
+SWD_IDCODE = 0x0BB11477
+
+
+class SwdWorld(World):
+    """SWDIO on uio0 with a pull-up: whoever drives sets the level; both driving is a test failure."""
+
+    def __init__(self):
+        self.t = P.SwdTarget(SWD_IDCODE)
+        self.t_drive = None
+        self.idle = (0, 1)
+        self.conflicts = 0
+
+    def pads(self, k, uo, uio_out, uio_oe):
+        host = P.bit(uio_out, 0) if P.bit(uio_oe, 0) else None
+        if host is not None and self.t_drive is not None:
+            self.conflicts += 1
+        level = host if host is not None else (self.t_drive if self.t_drive is not None else 1)
+        self.t_drive = self.t.step(P.bit(uo, 0), level)        # the target's own pipe adds its latency
+        if host is None:
+            level = self.t_drive if self.t_drive is not None else 1
+        return 0, level
+
+
+def _swd_case():
+    h = P.SwdHost()
+    h.line_reset()
+    h.read(0, 0x0)                         # DP IDCODE
+    h.write(0, 0x4, 0x50000000)            # CTRL/STAT: CSYSPWRUPREQ | CDBGPWRUPREQ
+    h.write_bits(0, 8)
+    h.read(0, 0x4)
+    h.write_bits(0, 8)
+
+    def world():
+        return SwdWorld()
+
+    def build():
+        b = Bench([example("swd")], world())
+        b.host.push(0, *h.words)
+        return b.run(4000, until=lambda b: len(b.host.rx[0]) == len(h.reads) and not b.host.txq[0]
+                     and b.chip.engines[0].pc == 0 and not b.chip.engines[0].txf)
+
+    def check(r):
+        res = h.decode(r.words(0))
+        assert res == [("ACK", 1), ("DATA", SWD_IDCODE, True), ("ACK", 1), ("ACK", 1),
+                       ("DATA", 0xF0000000, True)], res
+        t = r.world.t
+        assert t.errors == 0 and r.world.conflicts == 0
+        assert t.log == [("R", 0, SWD_IDCODE), ("W", 4, 0x50000000), ("R", 4, 0xF0000000)], t.log
+    return build, check, world
+
+
+CASES["swd"] = Case("swd", *_swd_case())

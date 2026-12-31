@@ -24,6 +24,15 @@
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
+  "//": "Kairos: the latch imem time-borrows, so all 4064 latch D pins report exactly 0.00 setup slack.",
+  "//": "With the default 0.05 ns setup margin the resizer treats every one as violating and churns past",
+  "//": "the 6 h CI limit (run 52940870945). Real paths have ~8 ns of slack at 40 ns, so use a zero margin",
+  "//": "and repair only the worst endpoint (TNS 0 %) if anything does go negative.",
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 0,
+  "PL_RESIZER_SETUP_REPAIR_TNS_PCT": 0,
+  "GRT_RESIZER_SETUP_REPAIR_TNS_PCT": 0,
+
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,

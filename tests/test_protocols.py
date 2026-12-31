@@ -22,6 +22,8 @@ def test_reference_checksums_match_published_values():
     from proto import peers as P
     assert P.crc16_usb(b"123456789") == 0xB4C8                      # CRC-16/USB catalogue check value
     assert P.crc8_maxim([0x02, 0x1C, 0xB8, 0x01, 0, 0, 0]) == 0xA2   # Maxim AN27 worked example
+    msb_first = [(c >> (7 - i)) & 1 for c in b"123456789" for i in range(8)]
+    assert P.can_crc15(msb_first) == 0x059E                          # CRC-15/CAN catalogue check value
     # CAN CRC-15 against plain polynomial long division of M(x) * x^15 by x^15+x^14+x^10+x^8+x^7+x^4+x^3+1
     import random
     rng = random.Random(5)

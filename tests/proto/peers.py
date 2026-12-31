@@ -405,10 +405,13 @@ class OneWireDevice:
     """A DS18B20-like slave: READ ROM (0x33), SKIP ROM (0xCC), WRITE SCRATCHPAD (0x4E, 3 bytes) and READ
     SCRATCHPAD (0xBE, 9 bytes with CRC). Timing from the datasheet: reset is recognised after >= 480 us low,
     presence pulse after 30 us (tPDH 15-60) for 120 us (tPDL 60-240), write slots are sampled 30 us after the
-    falling edge (window 15-60), and a 0 is sent by holding the line low for 30 us from the falling edge.
+    falling edge (window 15-60). A 0 is sent by holding the line low from the falling edge for only
+    `hold0_us` = 15 us, the minimum the datasheet guarantees (read data valid for 15 us after the falling
+    edge; the master must sample within that window, tMSR). A master that samples later than 15 us reads 1.
     step(bus) returns True while the device pulls the line low (applied from the next clock)."""
 
-    def __init__(self, rom):
+    def __init__(self, rom, hold0_us=15):
+        self.hold0 = hold0_us * US
         self.rom = list(rom) + [crc8_maxim(rom)]
         self.scratch = [0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
         self.prev = 1
@@ -431,7 +434,7 @@ class OneWireDevice:
                 if self.mode == "tx":
                     b = self.tx_bits.pop(0)
                     if not b:
-                        self.pull_until = t + 30 * US
+                        self.pull_until = t + self.hold0
                     if not self.tx_bits:
                         self.mode = "idle"
                 else:
@@ -631,13 +634,19 @@ def can_frame_bits(ident, data, rtr=0):
 
 def can_decode(trace, bit, start=1):
     """Decode one frame per SOF from an idle-recessive NRZ trace. Returns
-    [(ident, rtr, data, crc_ok, edges_on_grid)] and asserts on stuffing and form errors."""
+    [(ident, rtr, data, crc_ok, edges_on_grid)] and asserts on stuffing and form errors. Stuffing covers
+    SOF through the last CRC bit (spec 2.0A, 5): a stuff bit owed after the 5th equal bit at the end of the
+    CRC sequence is part of the frame and must be the complement. Between frames, the 3-bit intermission
+    after EOF must be recessive before the next SOF."""
     out, k = [], max(start, 1)
+    prev_end = None
     while k < len(trace):
         if not (trace[k - 1] == 1 and trace[k] == 0):
             k += 1
             continue
         sof = k
+        assert prev_end is None or sof - prev_end >= 3 * bit, \
+            f"SOF {sof - prev_end} clocks after the previous EOF: intermission is 3 bits ({3 * bit} clocks)"
         raw = []
         i = 0
         while sof + i * bit + bit // 2 < len(trace) and len(raw) < 200:
@@ -660,6 +669,9 @@ def can_decode(trace, bit, start=1):
                 dlc = sum(bits[15 + i] << (3 - i) for i in range(4))
                 n = min(dlc, 8) if bits[12] == 0 else 0
                 need = 19 + 8 * n + 15
+        if run == 5:                          # stuff bit owed after the last CRC bit
+            assert raw[j] != last, f"stuff error after the CRC sequence at raw bit {j}"
+            j += 1
         tail = raw[j:j + 10]
         assert tail == [1] * 10, f"CRC delimiter/ACK/EOF not recessive: {tail}"
         ident = sum(bits[1 + i] << (10 - i) for i in range(11))
@@ -670,7 +682,7 @@ def can_decode(trace, bit, start=1):
         frame_end = sof + (j + 10) * bit
         e = [x for x in edges(trace[:frame_end]) if x >= sof]
         out.append((ident, bits[12], data, crc_ok, all((x - sof) % bit == 0 for x in e)))
-        k = frame_end
+        k = prev_end = frame_end
     return out
 
 
@@ -931,6 +943,8 @@ class SwdTarget:
     one turnaround cycle, ACK OK (001), 32 data bits + even parity, turnaround. DP registers: IDCODE (read
     0x0), CTRL/STAT (0x4, power-up requests acknowledged in bits 31/29), SELECT (write 0x8), RDBUFF (0xC).
     Bits are sampled on SWCLK rising edges; the target drives SWDIO after rising edges (`latency` clocks).
+    Data setup (ADIv5 Tis): SWDIO from the host must be stable before the rising edge, so a change in the
+    same clock as SWCLK rises (while the target is not driving) counts in `setup_viol`.
     step(swclk, swdio) -> level driven, or None when not driving."""
 
     def __init__(self, idcode, latency=1):
@@ -946,16 +960,23 @@ class SwdTarget:
         self.pipe = [None] * latency
         self.log = []
         self.errors = 0
+        self.setup_viol = 0
+        self.prev_io = 1
+        self.driving = None     # level this target put on the line for the current clock (last return)
 
     def _reg_read(self, addr):
         return {0x0: self.idcode, 0x4: self.ctrl, 0xC: self.ctrl}.get(addr, 0)
 
     def step(self, swclk, swdio):
         if swclk == 1 and self.prev == 0:
+            if self.driving is None and swdio != self.prev_io:
+                self.setup_viol += 1                     # host changed SWDIO on the rising edge itself
             self._rise(swdio)
         self.prev = swclk
+        self.prev_io = swdio
         self.pipe.append(self.drive)
-        return self.pipe.pop(0)
+        self.driving = self.pipe.pop(0)
+        return self.driving
 
     def _rise(self, b):
         if self.state == "drive":                       # we own the line: next bit

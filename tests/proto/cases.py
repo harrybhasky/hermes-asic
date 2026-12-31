@@ -330,9 +330,10 @@ def _onewire_check_timing(r, n_resets):
     assert all(480 * P.US <= s[1] <= 960 * P.US for s in resets), resets
     falls = [s for s in slots if s[0] == "S"]
     # master-started slots: low 1-15 us (write 1 / read), or 60-120 us (write 0); a device 0 stretches the
-    # low phase of a read slot to the device's 30 us, still < 60 us
+    # low phase of a read slot to the device's 15 us hold (the device releases 15 us after the falling edge,
+    # so the master's sample inside 15 us is what the read data checks)
     for kind, low, at in falls:
-        assert 1 * P.US <= low <= 15 * P.US or 25 * P.US <= low <= 35 * P.US or 60 * P.US <= low <= 120 * P.US, low
+        assert 1 * P.US <= low <= 15 * P.US + 2 or 60 * P.US <= low <= 120 * P.US, low
     starts = [at for kind, _, at in slots]
     for a, b in zip(starts, starts[1:]):
         assert b - a >= 61 * P.US, (a, b)
@@ -549,6 +550,11 @@ def _can_case(bit, frames):
 
 CASES["can_tx_1m"] = Case("can_tx_1m", *_can_case(25, CAN_FRAMES))
 CASES["can_tx_fast"] = Case("can_tx_fast", *_can_case(13, CAN_FRAMES))
+# Remote-less data frames with DLC 0 whose CRC-15 ends in a run of 5 equal bits, so a stuff bit is owed after
+# the last CRC bit: id 0x009 ends in 00000 (stuff bit 1), id 0x017 in 11111 (stuff bit 0). Each is followed
+# back to back by another frame, so a missing stuff 1 shows up as a short intermission before the next SOF.
+CAN_CRC_STUFF_FRAMES = [(0x009, []), (0x123, [0x11]), (0x017, []), (0x123, [0x11])]
+CASES["can_tx_crc_stuff"] = Case("can_tx_crc_stuff", *_can_case(25, CAN_CRC_STUFF_FRAMES))
 
 
 # ============================================================================ Manchester
@@ -793,6 +799,7 @@ def _swd_case():
                        ("DATA", 0xF0000000, True)], res
         t = r.world.t
         assert t.errors == 0 and r.world.conflicts == 0
+        assert t.setup_viol == 0, f"{t.setup_viol} SWDIO changes on a SWCLK rising edge"
         assert t.log == [("R", 0, SWD_IDCODE), ("W", 4, 0x50000000), ("R", 4, 0xF0000000)], t.log
     return build, check, world
 
@@ -836,6 +843,9 @@ def _usb_case(bit):
     return build, check, None
 
 
-CASES["usb_ls_tx_24mhz"] = Case("usb_ls_tx_24mhz", *_usb_case(16))
-CASES["usb_ls_tx_25mhz"] = Case("usb_ls_tx_25mhz", *_usb_case(17))
+# BIT = 16 clocks is exactly 1.5 Mbit/s only with a 24 MHz project clock. The simulation does not model the
+# clock frequency (it counts clocks), so this case checks the bit pattern and timing in clocks that a 24 MHz
+# chip would put on the wire; it is not a run at 24 MHz.
+CASES["usb_ls_tx_bit16_24mhz_timing"] = Case("usb_ls_tx_bit16_24mhz_timing", *_usb_case(16))
+CASES["usb_ls_tx_bit17_25mhz"] = Case("usb_ls_tx_bit17_25mhz", *_usb_case(17))    # -1.96 % at 25 MHz
 CASES["usb_ls_tx_bit13"] = Case("usb_ls_tx_bit13", *_usb_case(13))       # the fastest BIT that works

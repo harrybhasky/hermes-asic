@@ -625,3 +625,75 @@ def _man_e2e_case(bit, enc):
 
 CASES["manchester_e2e_ieee_fast"] = Case("manchester_e2e_ieee_fast", *_man_e2e_case(8, 2))
 CASES["manchester_e2e_thomas"] = Case("manchester_e2e_thomas", *_man_e2e_case(50, 3))
+
+
+# ============================================================================ NEC IR
+def nec_word(addr, cmd):
+    return addr | (addr ^ 0xFF) << 8 | cmd << 16 | (cmd ^ 0xFF) << 24
+
+
+def _nec_case(carrier, unit):
+    frames = [nec_word(0x04, 0x08), nec_word(0xFF, 0x00)]
+
+    def build():
+        b = Bench([example("nec_tx", CARRIER=carrier, UNIT=unit)])
+        b.host.push(0, frames[0])
+        b.host.push(0, frames[1], at=b.start + 125 * unit)
+        return b.run(250 * unit)
+
+    def check(r):
+        tr = r.trace(8)
+        w1, per1 = P.nec_decode(tr[:r.start + 125 * unit], r.start, unit, carrier)
+        w2, per2 = P.nec_decode(tr, r.start + 125 * unit, unit, carrier)
+        assert [w1, w2] == frames, (hex(w1), hex(w2))
+        assert per1 == per2 == {carrier}, (per1, per2)
+        # every burst starts exactly on the unit grid of its frame
+        b = P.ir_bursts(tr[:r.start + 125 * unit], r.start, carrier)
+        assert all((x[0] - b[0][0]) % unit == 0 for x in b)
+    return build, check, None
+
+
+CASES["nec_tx"] = Case("nec_tx", *_nec_case(658, 14063), tags=["model-only"])
+CASES["nec_tx_scaled"] = Case("nec_tx_scaled", *_nec_case(20, 440))
+
+
+# ============================================================================ PS/2 device
+class Ps2World(World):
+    def __init__(self, host):
+        self.host = host
+        self.h_out = (1, 1)
+        self.idle = (0, 3)
+
+    def pads(self, k, uo, uio_out, uio_oe):
+        clk = od_level(uio_out, uio_oe, 0, self.h_out[0] == 0)
+        data = od_level(uio_out, uio_oe, 1, self.h_out[1] == 0)
+        self.h_out = self.host.step(clk, data)
+        return 0, clk | data << 1
+
+
+def _ps2_case():
+    codes = [0x1C, 0xF0, 0x1C, 0x00, 0xFF]
+    cmd_at = 1100 * P.US * 6
+
+    def world():
+        return Ps2World(P.Ps2Host(commands=[(cmd_at, 0xED), (cmd_at + 3000 * P.US, 0x02)]))
+
+    def build():
+        b = Bench([example("ps2_device")], world())
+        b.host.push(0, *codes[:3], at=b.start + 100 * P.US)
+        b.host.push(0, 0xFA, at=b.start + cmd_at + 1500 * P.US)        # reply to the host's command
+        b.host.push(0, *codes[3:], at=b.start + cmd_at + 5000 * P.US)
+        return b.run(cmd_at + 9000 * P.US)
+
+    def check(r):
+        h = r.world.host
+        assert h.rx == codes[:3] + [0xFA] + codes[3:], [hex(v) for v in h.rx]
+        assert h.acks == [True, True]
+        par = lambda v: 1 ^ (bin(v).count("1") & 1)
+        assert r.words(0) == [0xED | par(0xED) << 8 | 1 << 9, 0x02 | par(0x02) << 8 | 1 << 9]
+        assert all(60 * P.US <= p <= 100 * P.US for p in h.periods), (min(h.periods), max(h.periods))
+        assert min(h.setups) >= 5 * P.US, min(h.setups)
+    return build, check, world
+
+
+CASES["ps2_device"] = Case("ps2_device", *_ps2_case())

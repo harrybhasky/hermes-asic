@@ -1,0 +1,73 @@
+; PS/2 device (keyboard/mouse side): sends scan-code bytes to the host and receives host commands, both as
+; 11-bit frames (start 0, 8 data bits LSB first, odd parity, stop 1). The device generates the clock.
+;
+; Pins    CLK = uio0, DATA = uio1, both open-drain with the host's pull-ups.
+; Host    TX word: a byte to send to the PS/2 host (parity added here).
+;         RX word: a command from the PS/2 host: bits [7:0] data, bit 8 parity bit, bit 9 stop bit as received
+;         (the firmware does not check them; the device always ACKs).
+; Timing  .clkdiv 50: 1 tick = 2 us. CLK low 40 us, high 42 us: 12.2 kHz (spec 10-16.7 kHz). Device-to-host
+;         data changes 20 us after CLK rises (>= 5 us before the falling edge where the host samples).
+;         Host-to-device data is sampled 20 us into each CLK high phase.
+; Limits  a transmission waits (rather than aborts) while the host inhibits by holding CLK low; a request to
+;         send from the host is only noticed between frames.
+; Budget  41 words.
+.program ps2_device
+.define CLK uio0
+.define DATA uio1
+.od CLK, DATA
+.side_set 1
+.side_base CLK
+.set_base DATA 1
+.out_base DATA 1
+.in_base DATA
+.shift out right
+.shift in right
+.clkdiv 50
+    set pins, 1         side 1          ; release both
+idle:
+    jmp fifo_avail, tx
+    jmp pin DATA, idle                  ; DATA high: no request
+    jmp !pin CLK, idle                  ; CLK held low: host inhibits / is preparing a request
+    set x, 9                            ; request to send: 8 data bits, parity, stop
+rxbit:
+    nop                 side 0  [19]    ; CLK low: the host puts the next bit on DATA
+    nop                 side 1  [9]
+    in pins, 1          side 1  [9]     ; sample in the middle of CLK high
+    jmp x--, rxbit
+    set pins, 0         side 1  [9]     ; ACK: DATA low for one more clock pulse
+    nop                 side 0  [19]
+    nop                 side 1  [19]
+    set pins, 1
+    in null, 22                         ; data | parity << 8 | stop << 9
+    push block
+    jmp idle
+tx:
+    pull block
+    mov y, osr                          ; odd parity of the byte (fold, as in uart9_tx)
+    shr y, 4
+    xor y, osr
+    mov x, y
+    shr x, 2
+    xor y, x
+    mov x, y
+    shr x, 1
+    xor y, x
+    xor y, 1
+    and y, 1
+    shl y, 8
+    mov x, osr
+    and x, 255
+    or x, y
+    or x, 0x200                         ; stop bit
+    mov osr, x
+    wait high CLK                       ; not inhibited
+    set pins, 0         side 1  [19]    ; start bit
+    set x, 9
+txbit:
+    nop                 side 0  [19]    ; CLK low: the host samples DATA on the falling edge
+    wait high CLK       side 1  [9]     ; release CLK (waits if the host holds it low)
+    out pins, 1         side 1  [9]     ; next bit 20 us after the rising edge
+    jmp x--, txbit
+    nop                 side 0  [19]    ; clock for the stop bit
+    wait high CLK       side 1  [19]
+    jmp idle

@@ -81,6 +81,8 @@ async def protocols(dut):
     first = True
     for name in names:
         case = CASES[name]
+        if "model-only" in case.tags:            # full-scale timing too long for RTL simulation
+            continue
         bench = case.build()
         programs = bench.programs[:NENG]
         if len(bench.programs) > NENG and any(bench.programs[NENG:]):

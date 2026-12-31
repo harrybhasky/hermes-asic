@@ -710,3 +710,112 @@ def manchester_decode(trace, period, start, thomas=False):
         mid += period
     on_grid = all((x - e[0]) % (period // 2) == 0 for x in e if x < e[0] + len(bits) * period - period // 2)
     return bits, on_grid
+
+
+# ============================================================================ NEC IR (NEC uPD6121 protocol)
+def ir_bursts(trace, start, carrier):
+    """Group edges into carrier bursts: returns [(start, end)] where a gap > 2 carrier periods ends a burst."""
+    e = [x for x in edges(trace) if x >= start]
+    rises = [x for x in e if trace[x] == 1]
+    bursts = []
+    for r in rises:
+        if bursts and r - bursts[-1][1] <= 2 * carrier:
+            bursts[-1][1] = r + carrier // 2
+            bursts[-1][2].append(r)
+        else:
+            bursts.append([r, r + carrier // 2, [r]])
+    return bursts
+
+
+def nec_decode(trace, start, unit, carrier):
+    """NEC frame decoder: leader 16 units burst + 8 units space; bits: 1 unit burst + 1 (0) or 3 (1) units
+    space; final burst. Tolerance +-10 % (receivers usually accept more). Returns (frame_word, carrier_ok)."""
+    b = ir_bursts(trace, start, carrier)
+    assert len(b) == 34, f"{len(b)} bursts"
+
+    def near(x, units):
+        return abs(x - units * unit) <= 0.1 * units * unit
+
+    assert near(b[0][1] - b[0][0], 16), "leader burst"
+    assert near(b[1][0] - b[0][1], 8), "leader space"
+    word = 0
+    for i in range(32):
+        s, e_ = b[1 + i][0], b[1 + i][1]
+        assert near(e_ - s, 1), f"burst {i}"
+        space = b[2 + i][0] - e_
+        assert near(space, 1) or near(space, 3), f"space {i}: {space}"
+        word |= int(near(space, 3)) << i
+    assert near(b[33][1] - b[33][0], 1)
+    periods = {y - x for bb in b for x, y in zip(bb[2], bb[2][1:])}
+    return word, periods
+
+
+# ============================================================================ PS/2 (IBM PS/2 hardware interface)
+class Ps2Host:
+    """PS/2 host side. Device-to-host: sample DATA on every CLK falling edge, 11-bit frames, check start 0,
+    odd parity, stop 1, clock 10-16.7 kHz, data stable >= 5 us before each falling edge.
+    Host-to-device: commands [(not_before_clock, byte)]: inhibit (CLK low 110 us, DATA low after 100 us),
+    release CLK, then put a bit on DATA after each falling edge (d0-d7, parity, stop), and read the device's
+    ACK (DATA low) at the 11th falling edge. step(clk, data) -> (clk_drive, data_drive), 1 = release."""
+
+    def __init__(self, commands=()):
+        self.cmds = list(commands)
+        self.t = 0
+        self.prev = (1, 1)
+        self.mode = "idle"
+        self.bits, self.falls = [], []
+        self.last_data_change = 0
+        self.rx, self.acks, self.periods, self.setups = [], [], [], []
+        self.drive = (1, 1)
+        self.until = 0
+        self.txbits = []
+        self.armed, self.idle_for = False, 0
+
+    def step(self, clk, data):
+        t = self.t = self.t + 1
+        pclk, pdata = self.prev
+        self.prev = (clk, data)
+        if not self.armed:              # wait for an idle bus (both high for 50 us), e.g. after power-up
+            self.idle_for = self.idle_for + 1 if clk and data else 0
+            self.armed = self.idle_for >= 50 * US
+            return self.drive
+        if data != pdata:
+            self.last_data_change = t
+        fall = pclk == 1 and clk == 0
+        if self.mode == "idle" and self.cmds and t >= self.cmds[0][0] and not self.bits and clk and data:
+            byte = self.cmds.pop(0)[1]
+            par = 1 ^ (bin(byte).count("1") & 1)
+            self.txbits = [(byte >> i) & 1 for i in range(8)] + [par, 1]
+            self.mode, self.until = "inhibit", t + 110 * US
+            self.drive = (0, 1)
+            return self.drive
+        if self.mode == "inhibit":
+            if t >= self.until - 10 * US:
+                self.drive = (0, 0)
+            if t >= self.until:
+                self.drive, self.mode, self.nfall = (1, 0), "tx", 0
+            return self.drive
+        if self.mode == "tx":
+            if fall:
+                self.nfall += 1
+                if self.nfall <= 10:
+                    self.drive = (1, self.txbits[self.nfall - 1])
+                else:
+                    self.acks.append(data == 0)
+                    self.mode, self.drive = "idle", (1, 1)
+            return self.drive
+        if fall:                                          # device-to-host bit
+            self.setups.append(t - self.last_data_change)
+            if self.falls:
+                self.periods.append(t - self.falls[-1])
+            self.falls.append(t)
+            self.bits.append(data)
+            if len(self.bits) == 11:
+                b = self.bits
+                assert b[0] == 0, "start bit"
+                assert b[10] == 1, "stop bit"
+                byte = sum(v << i for i, v in enumerate(b[1:9]))
+                assert (sum(b[1:10]) & 1) == 1, "odd parity"
+                self.rx.append(byte)
+                self.bits, self.falls = [], []
+        return self.drive

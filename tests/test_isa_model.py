@@ -12,6 +12,7 @@ import zlib
 import pytest
 
 from kairos.asm import AsmError, assemble, decode, encode, INS, ENUMS
+from kairos.isa_tables import SPEC
 from kairos.model import Chip
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -96,8 +97,10 @@ def test_assembler_errors_carry_line_numbers():
 
 
 def test_program_too_long():
+    depth = SPEC["imem_depth"]
+    assert len(assemble("nop\n" * depth).words) == depth
     with pytest.raises(AsmError):
-        assemble("nop\n" * 65)
+        assemble("nop\n" * (depth + 1))
 
 
 def test_labels_and_expressions():
@@ -343,6 +346,47 @@ def test_can_style_stuffing_loopback():
 
 
 # --------------------------------------------------------------------------- control flow, ALU, IRQ, pins
+def test_upper_half_addresses():
+    """jmp/call targets, the return register, wrap_top/wrap_bottom and mov pc above DEPTH/2 (top PC bit)."""
+    depth = SPEC["imem_depth"]
+    half = depth // 2
+    pad = "    nop\n" * (half - 1)                 # addresses 1..half-1
+    src = f"""
+    .shift in left auto 32
+        jmp start            ; 0
+{pad}
+    start:                   ; half
+        set x, {depth - 2}
+        mov pc, x            ; -> depth-2 (sub2 below)
+    back:
+        call sub             ; ret_q = an address >= half
+    .wrap_target
+        in x, 32             ; pushes x every wrap iteration
+        add x, 1
+    .wrap
+    """
+    tail_pad = depth - 2 - (half + 5)       # body above is 5 words at half..half+4
+    src += "    nop\n" * tail_pad + """
+    sub2:                    ; depth-2
+        jmp back
+    sub:                     ; depth-1
+        ret
+    """
+    p = assemble(src)
+    assert len(p.words) == depth
+    assert p.wrap_bottom >= half and p.wrap_top >= half
+    c = Chip()
+    c.load(0, p)
+    c.run(40)
+    got = []
+    for _ in range(3):
+        got.append(c.host_pop(0))
+        c.clock()
+    assert got == [depth - 2, depth - 1, depth]
+    assert not c.engines[0].halted
+    assert half <= c.engines[0].ret < depth and half <= c.engines[0].pc < depth
+
+
 def test_alu_cmp_call_ret():
     src = """
     .shift in left auto 32

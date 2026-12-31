@@ -25,11 +25,13 @@ from kairos.isa_tables import SPEC  # noqa: E402
 from kairos.model import Chip  # noqa: E402
 
 M32 = 0xFFFFFFFF
-DBG_FIELDS = [("pc", 6), ("x", 32), ("y", 32), ("isr", 32), ("osr", 32), ("isr_cnt", 6), ("osr_cnt", 6),
-              ("t", 32), ("p", 32), ("lt", 1), ("eq", 1), ("to", 1), ("ret", 6), ("delay", 5), ("div_cnt", 16),
+DEPTH = SPEC["imem_depth"]                 # write bus: imem words 0..DEPTH-1, cfg0..cfg3 at DEPTH..DEPTH+3
+PC_BITS = (DEPTH - 1).bit_length()
+DBG_FIELDS = [("pc", PC_BITS), ("x", 32), ("y", 32), ("isr", 32), ("osr", 32), ("isr_cnt", 6), ("osr_cnt", 6),
+              ("t", 32), ("p", 32), ("lt", 1), ("eq", 1), ("to", 1), ("ret", PC_BITS), ("delay", 5), ("div_cnt", 16),
               ("issued", 1), ("halted", 1), ("txf_cnt", 3), ("rxf_cnt", 3), ("txf_mem", 128), ("rxf_mem", 128),
               ("out_val", 32), ("out_dir", 32), ("irq", 8), ("now", 32), ("retired", 32)]
-assert sum(w for _, w in DBG_FIELDS) == 640
+assert sum(w for _, w in DBG_FIELDS) == 628 + 2 * PC_BITS     # tb_engine.v dbg width
 
 
 class RawProgram:
@@ -116,7 +118,7 @@ async def load(dut, words, cfg):
     dut.rst_n.value = 1
     words = list(words) + [0] * (SPEC["imem_depth"] - len(words))
     writes = [(a, w) for a, w in enumerate(words)]
-    writes += [(64 + i, cfg.get(f"cfg{i}", 0)) for i in (0, 2, 3, 1)]
+    writes += [(DEPTH + i, cfg.get(f"cfg{i}", 0)) for i in (0, 2, 3, 1)]
     # Drive the write bus just after rising edges, like the real loader (its outputs are posedge flops). The
     # latch imem samples we/waddr on the falling edge, so driving at falling edges would race it.
     await RisingEdge(dut.clk)
@@ -492,7 +494,7 @@ def random_word(rng, length):
                     ("mov", "src"): EXCLUDE_MOV_SRC}.get((name, f), set())
             fields[f] = rng.choice([v for v in vals if v not in excl])
         elif f == "addr":
-            fields[f] = rng.randrange(length) if rng.random() < 0.9 else rng.randrange(64)
+            fields[f] = rng.randrange(length) if rng.random() < 0.9 else rng.randrange(DEPTH)
         else:
             fields[f] = rng.randrange(1 << width)
     if name == "wait" and rng.random() < 0.5:
@@ -507,7 +509,7 @@ def random_cfg(rng, length):
         f = SPEC["engine_config"][cname][fname]
         return word | ((v & ((1 << (f["msb"] - f["lsb"] + 1)) - 1)) << f["lsb"])
     cfg0 = rng.getrandbits(32)
-    top = length - 1 if rng.random() < 0.8 else rng.randrange(64)
+    top = length - 1 if rng.random() < 0.8 else rng.randrange(DEPTH)
     cfg1 = rng.getrandbits(14)                    # shift dirs, auto flags, thresholds
     cfg1 = put(cfg1, "cfg1", "wrap_top", top)
     cfg1 = put(cfg1, "cfg1", "wrap_bottom", rng.randrange(top + 1))
@@ -529,7 +531,7 @@ async def test_random(dut):
     halted = 0
     hist = {}
     for i in range(nprog):
-        length = rng.randrange(4, 65)
+        length = rng.randrange(4, DEPTH + 1)      # about half the programs use the upper half of imem
         words = [random_word(rng, length) for _ in range(length)]
         cfg = random_cfg(rng, length)
         feed = random_feed(rng, p_toggle=rng.choice([0.01, 0.05, 0.2]), p_push=rng.random(), p_pop=rng.random(),

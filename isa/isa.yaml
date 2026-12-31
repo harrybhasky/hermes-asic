@@ -10,7 +10,7 @@
 
 version: 0
 word_bits: 32
-imem_depth: 64          # instruction words per engine (latch memory)
+imem_depth: 128         # instruction words per engine (latch memory); a power of two, PC = log2(depth) bits
 engines: 2              # default engine count (RTL parameter)
 
 # ---------------------------------------------------------------------------
@@ -98,13 +98,13 @@ instructions:
     fields:
       cond: {msb: 16, lsb: 12, enum: jmp_cond}
       idx: {msb: 11, lsb: 7, doc: "pin index for pin/npin"}
-      addr: {msb: 5, lsb: 0}
+      addr: {msb: 6, lsb: 0}
     doc: "Jump to addr if cond holds."
   call:
     opcode: 1
     syntax: "call target"
     fields:
-      addr: {msb: 5, lsb: 0}
+      addr: {msb: 6, lsb: 0}
     doc: "Save the return address (next PC) in the single return register and jump."
   ret:
     opcode: 2
@@ -247,9 +247,9 @@ engine_config:
     autopull: {msb: 3, lsb: 3}
     push_thresh: {msb: 8, lsb: 4, doc: "0 encodes 32"}
     pull_thresh: {msb: 13, lsb: 9, doc: "0 encodes 32"}
-    wrap_bottom: {msb: 19, lsb: 14}
-    wrap_top: {msb: 25, lsb: 20}
-    enable: {msb: 26, lsb: 26}
+    wrap_bottom: {msb: 20, lsb: 14}
+    wrap_top: {msb: 27, lsb: 21}
+    enable: {msb: 28, lsb: 28}
   cfg2:
     clkdiv: {msb: 15, lsb: 0, doc: "engine ticks every clkdiv clocks (0 and 1 both mean every clock)"}
     od_mask: {msb: 23, lsb: 16, doc: "uio pins driven open-drain (0 = drive low, 1 = release)"}

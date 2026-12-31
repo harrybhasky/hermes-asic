@@ -1,5 +1,6 @@
 `default_nettype none
-// Kairos program memory: 64 x 32, one synchronous write port (loader bus), one asynchronous read port.
+`include "kairos_isa_defs.vh"
+// Kairos program memory: KISA_IMEM_DEPTH (128) x 32, one synchronous write port (loader bus), one asynchronous read port.
 //
 // LATCH = 0 (default): flop array with asynchronous reset. A write in clock k is readable from clock k+1.
 //
@@ -31,12 +32,12 @@ module kairos_imem #(
     input  wire        clk,
     input  wire        rst_n,
     input  wire        we,
-    input  wire [5:0]  waddr,
+    input  wire [`KISA_PC_W-1:0] waddr,
     input  wire [31:0] wdata,
-    input  wire [5:0]  raddr,
+    input  wire [`KISA_PC_W-1:0] raddr,
     output wire [31:0] rdata
 );
-// Shared ISA constants (only the memory depth is used here).
+// Shared ISA constants (only the memory depth and PC width are used here).
 /* verilator lint_off UNUSEDPARAM */
 `include "kairos_isa.vh"
 /* verilator lint_on UNUSEDPARAM */
@@ -55,13 +56,13 @@ module kairos_imem #(
             end
         end else begin : g_latches
             reg        we_n;
-            reg [5:0]  waddr_n;
+            reg [KISA_PC_BITS-1:0] waddr_n;
             reg [31:0] wdata_q;
             // Row select: captured at the falling edge in the middle of the write clock.
             always @(negedge clk or negedge rst_n) begin
                 if (!rst_n) begin
                     we_n    <= 1'b0;
-                    waddr_n <= 6'd0;
+                    waddr_n <= {KISA_PC_BITS{1'b0}};
                 end else begin
                     we_n    <= we;
                     waddr_n <= waddr;
@@ -75,7 +76,7 @@ module kairos_imem #(
             wire [KISA_IMEM_DEPTH-1:0] row_en;
             genvar r;
             for (r = 0; r < KISA_IMEM_DEPTH; r = r + 1) begin : g_row
-                assign row_en[r] = we_n & (waddr_n == r[5:0]) & clk;
+                assign row_en[r] = we_n & (waddr_n == r[KISA_PC_BITS-1:0]) & clk;
                 /* verilator lint_off LATCH */
                 // Intentional: this is the latch array (the only latches in the design, see header).
                 always @* begin

@@ -18,6 +18,7 @@
  */
 
 `default_nettype none
+`include "kairos_isa_defs.vh"
 
 module kairos_loader #(
     parameter integer CLKS_PER_BIT = 50,  // 25 MHz / 50 = 500 kbaud default
@@ -30,7 +31,7 @@ module kairos_loader #(
     // kairos_core loader-side bus
     output wire [1:0]  eng,
     output wire        wr_en,
-    output wire [6:0]  wr_addr,
+    output wire [`KISA_WADDR_W-1:0] wr_addr,   // 0..depth-1 = imem, depth.. = cfg0..cfg3
     output wire [31:0] wr_data,
     output wire        soft_reset,
     output wire        host_push,
@@ -42,7 +43,7 @@ module kairos_loader #(
     input  wire [3:0]  halted
 );
 
-  // Only KISA_VERSION is used; the rest of the shared header is intentionally unused here.
+  // Only KISA_VERSION and the write-bus map are used; the rest of the shared header is intentionally unused here.
   /* verilator lint_off UNUSEDPARAM */
 `include "kairos_isa.vh"
   /* verilator lint_on UNUSEDPARAM */
@@ -216,10 +217,11 @@ module kairos_loader #(
 
   // argument check, evaluated when the last CRC byte arrives (arg is complete by then)
   wire [8:0]  wr_last     = {1'b0, arg} + {6'd0, nwords} - 9'd1;   // 9 bits: no wrap for addr >= 253
+  localparam integer WR_LAST_MAX = KISA_IMEM_DEPTH + KISA_CFG_WORDS - 1;   // last cfg word (131)
   reg  [3:0]  pre_code;
   always @(*) begin
     case (op)
-      OP_WRITE: pre_code = (wr_last > 9'd67) ? RC_BADARG : RC_OK;
+      OP_WRITE: pre_code = (wr_last > WR_LAST_MAX[8:0]) ? RC_BADARG : RC_OK;
       OP_POP:   pre_code = (arg == 8'd0 || arg > {4'd0, BURST}) ? RC_BADARG : RC_OK;
       OP_CTRL:  pre_code = (arg[7:1] != 7'd0) ? RC_BADARG : RC_OK;
       OP_READ:  pre_code = RC_UNSUP;   // no read port on the core bus (see protocol doc §9)
@@ -416,7 +418,7 @@ module kairos_loader #(
   // ------------------------------------------------------------------ core bus
   assign eng        = cmd[1:0];
   assign wr_en      = exec_wr;
-  assign wr_addr    = arg[6:0];
+  assign wr_addr    = arg[KISA_WADDR_BITS-1:0];   // the write map must fit the 8-bit address byte
   assign wr_data    = cur_word;
   assign host_wdata = cur_word;
   assign host_push  = exec_push;

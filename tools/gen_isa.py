@@ -15,6 +15,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SPEC = ROOT / "isa" / "isa.yaml"
 OUT_VH = ROOT / "src" / "kairos_isa.vh"
+OUT_DEFS = ROOT / "src" / "kairos_isa_defs.vh"
 OUT_PY = ROOT / "tools" / "kairos" / "isa_tables.py"
 OUT_MD = ROOT / "docs" / "isa.md"
 
@@ -27,11 +28,33 @@ def load_spec():
     return spec
 
 
+def pc_bits(spec):
+    """Program counter width: log2 of the (power-of-two) program memory depth."""
+    return (spec["imem_depth"] - 1).bit_length()
+
+
+def waddr_bits(spec):
+    """Loader write-bus address width: imem words 0..depth-1, then cfg0..cfg3 at depth..depth+3."""
+    return pc_bits(spec) + 1
+
+
+# Fields that hold a program address and so must be exactly pc_bits wide.
+PC_FIELDS = [("instructions", "jmp", "addr"), ("instructions", "call", "addr"),
+             ("engine_config", "cfg1", "wrap_bottom"), ("engine_config", "cfg1", "wrap_top")]
+
+
 def _check_field(where, f, top=31):
     assert 0 <= f["lsb"] <= f["msb"] <= top, f"{where}: bad bit range {f}"
 
 
 def validate(spec):
+    depth = spec["imem_depth"]
+    assert depth >= 2 and depth & (depth - 1) == 0, "imem_depth must be a power of two"
+    assert len(spec["engine_config"]) <= depth, "cfg words must fit above the imem in the write-bus map"
+    for sect, owner, fname in PC_FIELDS:
+        holder = spec[sect][owner]
+        f = holder["fields"][fname] if sect == "instructions" else holder[fname]
+        assert f["msb"] - f["lsb"] + 1 == pc_bits(spec), f"{owner}.{fname} must be {pc_bits(spec)} bits (PC width)"
     hdr = spec["header"]
     used = set()
     for name, f in hdr.items():
@@ -94,6 +117,9 @@ def gen_vh(spec):
          "// Include inside each module body (no include guard on purpose).", ""]
     L.append(f"localparam integer KISA_VERSION = {spec['version']};")
     L.append(f"localparam integer KISA_IMEM_DEPTH = {spec['imem_depth']};")
+    L.append(f"localparam integer KISA_PC_BITS = {pc_bits(spec)};      // log2(KISA_IMEM_DEPTH)")
+    L.append(f"localparam integer KISA_WADDR_BITS = {waddr_bits(spec)};   // write bus: top bit 0 = imem, 1 = cfg")
+    L.append(f"localparam integer KISA_CFG_WORDS = {len(spec['engine_config'])};    // cfg words at write-bus address KISA_IMEM_DEPTH..")
     L.append("")
     L.append("// Common header fields: <NAME>_MSB / <NAME>_LSB")
     for name, f in spec["header"].items():
@@ -118,7 +144,9 @@ def gen_vh(spec):
             L.append(f"localparam integer KE_{ename.upper()}_{vname.upper()} = {v};")
     L.append("")
     L.append("// Engine configuration words: KC_<WORD>_<FIELD>_MSB / _LSB")
+    L.append("// KISA_<WORD>_BITS = highest used bit + 1 (register width)")
     for cname, cw in spec["engine_config"].items():
+        L.append(f"localparam integer KISA_{cname.upper()}_BITS = {max(f['msb'] for f in cw.values()) + 1};")
         for fname, f in cw.items():
             p = f"KC_{cname.upper()}_{fname.upper()}"
             L.append(f"localparam integer {p}_MSB = {f['msb']};")
@@ -130,6 +158,18 @@ def gen_vh(spec):
     return "\n".join(L)
 
 
+def gen_defs(spec):
+    # Port widths are needed before a module body (where kairos_isa.vh is included), so they are macros.
+    return "\n".join([
+        f"// {BANNER}.",
+        "// Macros for port widths; include at file scope, before the module header.",
+        "`ifndef KAIROS_ISA_DEFS_VH",
+        "`define KAIROS_ISA_DEFS_VH",
+        f"`define KISA_PC_W {pc_bits(spec)}       // program counter / imem address bits",
+        f"`define KISA_WADDR_W {waddr_bits(spec)}    // loader write-bus address bits (imem + cfg)",
+        "`endif", ""])
+
+
 def _bits(f):
     return f"[{f['msb']}]" if f["msb"] == f["lsb"] else f"[{f['msb']}:{f['lsb']}]"
 
@@ -137,7 +177,9 @@ def _bits(f):
 def gen_md(spec):
     L = [f"<!-- {BANNER}. -->", "", f"# Kairos ISA reference (version {spec['version']})", ""]
     L += ["Every instruction is one 32-bit word. Each engine has "
-          f"{spec['imem_depth']} words of program memory.", ""]
+          f"{spec['imem_depth']} words of program memory, so program addresses (`jmp`/`call` targets, "
+          f"the return register, `wrap_top`/`wrap_bottom`, `out pc`/`mov pc` values) are {pc_bits(spec)} bits; "
+          "`out pc`/`mov pc` use the low bits of the value.", ""]
     L += ["## Instruction header", "", "| Bits | Field | Meaning |", "|---|---|---|"]
     for name, f in spec["header"].items():
         L.append(f"| {_bits(f)} | `{name}` | {f.get('doc', '')} |")
@@ -189,7 +231,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     spec = load_spec()
-    outputs = {OUT_VH: gen_vh(spec), OUT_PY: gen_py(spec), OUT_MD: gen_md(spec)}
+    outputs = {OUT_VH: gen_vh(spec), OUT_DEFS: gen_defs(spec), OUT_PY: gen_py(spec), OUT_MD: gen_md(spec)}
     stale = []
     for path, text in outputs.items():
         if args.check:

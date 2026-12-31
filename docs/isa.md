@@ -2,7 +2,7 @@
 
 # Kairos ISA reference (version 0)
 
-Every instruction is one 32-bit word. Each engine has 64 words of program memory.
+Every instruction is one 32-bit word. Each engine has 128 words of program memory, so program addresses (`jmp`/`call` targets, the return register, `wrap_top`/`wrap_bottom`, `out pc`/`mov pc` values) are 7 bits; `out pc`/`mov pc` use the low bits of the value.
 
 ## Instruction header
 
@@ -53,13 +53,13 @@ Timing contract: an instruction takes 1 tick plus `delay` ticks. Only instructio
 |---|---|---|
 | [16:12] | `cond` | enum `jmp_cond` |
 | [11:7] | `idx` | pin index for pin/npin |
-| [5:0] | `addr` |  |
+| [6:0] | `addr` |  |
 
 ### `call` operand fields
 
 | Bits | Field | Values / meaning |
 |---|---|---|
-| [5:0] | `addr` |  |
+| [6:0] | `addr` |  |
 
 ### `wait` operand fields
 
@@ -336,9 +336,9 @@ CFG LINE fields. Multi-part values are written low part first.
 | [3] | `autopull` |  |
 | [8:4] | `push_thresh` | 0 encodes 32 |
 | [13:9] | `pull_thresh` | 0 encodes 32 |
-| [19:14] | `wrap_bottom` |  |
-| [25:20] | `wrap_top` |  |
-| [26] | `enable` |  |
+| [20:14] | `wrap_bottom` |  |
+| [27:21] | `wrap_top` |  |
+| [28] | `enable` |  |
 
 ### `cfg2`
 

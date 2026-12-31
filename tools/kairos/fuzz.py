@@ -9,7 +9,10 @@ can be read and re-assembled), with these constraints so they do not trivially h
   - WAITT is always armed (`set y, n` / `mov p, y` / `mov t, now` / `waitt` / `waitt`);
   - line ops are only used after the prologue configured a non-zero bit period, with the line RX looped back
     to the line TX pin by default, so OUT LINE drains and IN LINE eventually gets bits;
-  - MOV PC / OUT PC (computed jumps) and BRK are rare and can be switched off through the op mix.
+  - MOV PC / OUT PC (computed jumps) and BRK are rare and can be switched off through the op mix;
+  - about half the programs jump over a block of padding NOPs first (`high` placement), so the loop body,
+    the wrap range and the subroutines sit in the upper half of the program memory and the top PC bit is
+    exercised by jmp/call targets, wrap_top/wrap_bottom and the return register.
 
 A case (`gen_case`) holds one program per engine plus per-clock stimulus: pad inputs and host FIFO operations.
 Host operations follow the RTL bus (one engine per clock, at most one push and one pop for it) and are
@@ -22,6 +25,10 @@ import random
 from dataclasses import dataclass, field
 
 from .asm import assemble
+from .isa_tables import SPEC
+
+DEPTH = SPEC["imem_depth"]
+PC_BITS = (DEPTH - 1).bit_length()
 
 DEFAULT_MIX = {
     "alu": 10, "set": 8, "mov": 10, "in": 6, "out": 6, "push": 5, "pull": 7, "wait": 5, "irq": 4,
@@ -195,16 +202,18 @@ class _Gen:
         elif c == "pc":
             if "x" in avoid or "y" in avoid:
                 return self.emit("nop")
-            self.emit(r.choice(["mov pc, x", "mov pc, y", "out pc, 6"]))
+            self.emit(r.choice(["mov pc, x", "mov pc, y", f"out pc, {PC_BITS}"]))
         elif c == "brk":
             self.emit("brk")
         return None
 
 
-def gen_program(rng, engine=0, n_engines=2, mix=None, line=None, max_words=56):
-    """Return assembler source for one random program (valid by construction; asm.py checks it)."""
+def gen_program(rng, engine=0, n_engines=2, mix=None, line=None, max_words=56, high=None):
+    """Return assembler source for one random program (valid by construction; asm.py checks it).
+    high: jump over padding so the body lives at addresses around and above DEPTH/2 (None = random)."""
     r = rng
     line = (r.random() < 0.5) if line is None else line
+    high = (r.random() < 0.5) if high is None else high
     g = _Gen(r, mix, line, n_engines)
     hdr = [f".program fuzz{engine}"]
     sc = r.choice([0, 0, 1, 2, 3])
@@ -239,8 +248,16 @@ def gen_program(rng, engine=0, n_engines=2, mix=None, line=None, max_words=56):
             g.emit(f"cfg crc_width, {r.choice([5, 8, 16, 32])}", suffix=False)
             g.emit(f"cfg crc_enable, {r.choice([1, 2, 2, 0])}", suffix=False)
         g.emit(f"set pins, {r.randrange(2)}", suffix=False)
+    pad = 0
+    if high:
+        # the body (max_words at most) must still fit above the padding
+        pad = r.randrange(DEPTH // 2 - 16, DEPTH - max_words - 8)
+        g.emit("jmp body", suffix=False)
+        for _ in range(pad):
+            g.emit("nop", suffix=False)
+        g.lines.append("body:")
     g.lines.append(".wrap_target")
-    budget = r.randrange(4, max_words - 16)
+    budget = r.randrange(4, max_words - 16) + (pad + 1 if high else 0)   # padding does not count
     while g.words < budget:
         fwd = g.label("f") if r.random() < 0.25 else None
         n = r.randrange(1, 4)

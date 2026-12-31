@@ -25,9 +25,10 @@ from dataclasses import dataclass, field, asdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kairos.asm import assemble as kasm_assemble, AsmError  # noqa: E402
+from kairos.isa_tables import SPEC as KAIROS_SPEC  # noqa: E402
 
 M32 = 0xFFFFFFFF
-KAIROS_DEPTH = 64
+KAIROS_DEPTH = KAIROS_SPEC["imem_depth"]
 KAIROS_SIDE_MAX = 4
 PIN_NAMES = ["uio%d" % i for i in range(8)] + ["uo%d" % i for i in range(8)] + \
             ["ui%d" % i for i in range(8)] + ["v%d" % i for i in range(8)]
@@ -757,7 +758,7 @@ def translate(src, program=None, setup=None, name=None):
         tr.kairos_words = len(tr.program.words)
         tr.prologue_cycles = _prologue_cycles(pro, ctx)
         if len(tr.program.words) > KAIROS_DEPTH:
-            tr.unsupported.append("translation longer than 64 words")
+            tr.unsupported.append(f"translation longer than {KAIROS_DEPTH} words")
     return tr
 
 

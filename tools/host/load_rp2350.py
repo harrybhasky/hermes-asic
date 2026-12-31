@@ -20,8 +20,10 @@ PROTO_VERSION = 1
 SYNC_REQ = 0xA5
 SYNC_RSP = 0x5A
 BURST = 4
-CFG_BASE = 64
-ENABLE_BIT = 1 << 26
+# Chip address map / cfg1.enable position. These defaults match isa/isa.yaml at the time of writing;
+# run() replaces them with the CFG_BASE / CFG1_ENABLE_BIT that gen-rp2350 writes into the data module.
+CFG_BASE = 128
+ENABLE_BIT = 1 << 28
 OP_STATUS = 0
 OP_WRITE = 1
 OP_READ = 2
@@ -267,7 +269,13 @@ def run(module="kairos_prog", clock_hz=25000000, select=True, start=True):
     open_uart(clock_hz // 50)
     time.sleep_ms(2)
     _drain()
-    progs = __import__(module).PROGRAMS
+    global CFG_BASE, ENABLE_BIT
+    mod = __import__(module)
+    if hasattr(mod, "CFG_BASE"):
+        CFG_BASE = mod.CFG_BASE
+    if hasattr(mod, "CFG1_ENABLE_BIT"):
+        ENABLE_BIT = 1 << mod.CFG1_ENABLE_BIT
+    progs = mod.PROGRAMS
     t0 = time.ticks_ms()
     for p in progs:
         r = load(p["eng"], p["words"], p["cfg"], start)

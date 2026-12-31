@@ -1,4 +1,5 @@
 `default_nettype none
+`include "kairos_isa_defs.vh"
 `timescale 1ns / 1ps
 // Lockstep harness: one kairos_engine (IDX 0) plus the glue a core provides for a single engine
 // (2-flop input synchronizer, sticky pin/direction registers, pin_in/pin_prev buses, IRQ flags, timestamp).
@@ -12,7 +13,7 @@ module tb_engine #(
     input  wire [7:0]  ui_in,
     input  wire [7:0]  uio_in,
     input  wire        wr_en,
-    input  wire [6:0]  wr_addr,
+    input  wire [`KISA_WADDR_W-1:0] wr_addr,
     input  wire [31:0] wr_data,
     input  wire        host_push,
     input  wire [31:0] host_wdata,
@@ -24,9 +25,9 @@ module tb_engine #(
     output wire [31:0] host_rdata,
     output wire        rxf_empty,
     output wire        halted,
-    output wire [5:0]  pc,
+    output wire [`KISA_PC_W-1:0] pc,
     output wire [7:0]  od_mask,
-    output wire [639:0] dbg
+    output wire [627 + 2*`KISA_PC_W:0] dbg   // 628 bits + pc + ret (test_engine.py DBG_FIELDS)
 );
     localparam [31:0] LOADER_TX_BIT = 32'h0000_1000;   // pin 12
     localparam [31:0] UI_BITS       = 32'h00FF_0000;   // pins 16-23

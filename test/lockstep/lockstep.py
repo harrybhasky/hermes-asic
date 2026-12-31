@@ -38,7 +38,8 @@ from kairos.isa_tables import SPEC  # noqa: E402
 from kairos.model import Chip  # noqa: E402
 
 ENABLE_BIT = SPEC["engine_config"]["cfg1"]["enable"]["lsb"]
-CFG_ADDR = {"cfg0": 64, "cfg1": 65, "cfg2": 66, "cfg3": 67}
+DEPTH = SPEC["imem_depth"]          # write bus: imem words 0..DEPTH-1, cfg0..cfg3 at DEPTH..DEPTH+3
+CFG_ADDR = {f"cfg{i}": DEPTH + i for i in range(4)}
 M32 = 0xFFFFFFFF
 
 
@@ -164,10 +165,10 @@ class Lockstep:
 
                 def post(e=e, addr=addr, data=data):
                     eng = chip.engines[e]
-                    if addr < 64:
+                    if addr < DEPTH:
                         eng.imem[addr] = data & M32
-                    elif addr < 68:
-                        eng.cfgw[f"cfg{addr - 64}"] = data & M32
+                    elif addr < DEPTH + 4:
+                        eng.cfgw[f"cfg{addr - DEPTH}"] = data & M32
             else:
                 d.soft_reset.value = 1
                 desc = f"soft_reset e{e}"

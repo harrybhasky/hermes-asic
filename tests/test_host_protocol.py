@@ -119,11 +119,11 @@ def test_stream_parser_resync():
 def test_client_load_and_fifos():
     m = kh.LoaderModel()
     c = kh.Client(kh.SimTransport(m))
-    words = list(range(0x1000, 0x1000 + 64))
-    cfg = [0xA, 0xB | (1 << 26), 0xC, 0xD]
+    words = list(range(0x1000, 0x1000 + kh.IMEM_DEPTH))           # a full program memory
+    cfg = [0xA, 0xB | (1 << kh.CFG1_ENABLE_BIT), 0xC, 0xD]
     r = c.load(1, words, cfg)
     assert r["verified"] == "acked"
-    assert m.mem[1][:64] == words and m.mem[1][64:68] == cfg
+    assert m.mem[1][:kh.IMEM_DEPTH] == words and m.mem[1][kh.CFG_BASE:kh.CFG_BASE + 4] == cfg
     assert m.resets[1] == 1
     assert c.push(0, [1, 2, 3]) == 3
     assert m.txf[0] == [1, 2, 3]
@@ -156,7 +156,7 @@ def test_client_retry_on_bad_crc_and_dedup(monkeypatch):
 def test_client_badarg():
     c = kh.Client(kh.SimTransport())
     with pytest.raises(kh.NakError):
-        c.write(0, 66, [1, 2, 3])                      # 66..68 runs past cfg3
+        c.write(0, kh.CFG_BASE + 2, [1, 2, 3])         # cfg2..cfg3 and one past cfg3
 
 
 # --------------------------------------------------------------------------- MicroPython script under CPython
@@ -188,12 +188,15 @@ def test_rp2350_script_with_fake_uart(monkeypatch):
     monkeypatch.setattr(t, "ticks_diff", lambda a, b: a - b, raising=False)
     monkeypatch.setattr(t, "sleep_ms", lambda ms: None, raising=False)
     prog = types.ModuleType("kairos_prog_test")
-    prog.PROGRAMS = [{"name": "p", "eng": 1, "cfg": [1, 2 | (1 << 26), 3, 4], "words": [10, 11, 12, 13, 14]}]
+    prog.CFG_BASE, prog.CFG1_ENABLE_BIT = kh.CFG_BASE, kh.CFG1_ENABLE_BIT   # as gen-rp2350 writes them
+    prog.PROGRAMS = [{"name": "p", "eng": 1, "cfg": [1, 2 | (1 << kh.CFG1_ENABLE_BIT), 3, 4],
+                      "words": [10, 11, 12, 13, 14]}]
     monkeypatch.setitem(sys.modules, "kairos_prog_test", prog)
     lr = importlib.import_module("load_rp2350")
     st = lr.run("kairos_prog_test", select=False)
     assert st["proto"] == 1
-    assert model.mem[1][:5] == [10, 11, 12, 13, 14] and model.mem[1][64:68] == [1, 2 | (1 << 26), 3, 4]
+    assert model.mem[1][:5] == [10, 11, 12, 13, 14]
+    assert model.mem[1][kh.CFG_BASE:kh.CFG_BASE + 4] == [1, 2 | (1 << kh.CFG1_ENABLE_BIT), 3, 4]
     model.rxf[1] = [0xCAFE]
     assert lr.pop(1, 2) == [0xCAFE]
     with pytest.raises(lr.LoaderError, match="full"):  # 4 words fit; the 5th stalls until max_stalls

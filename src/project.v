@@ -11,6 +11,7 @@
  */
 
 `default_nettype none
+`include "kairos_isa_defs.vh"
 
 /* verilator lint_off DECLFILENAME */  // Tiny Tapeout requires the top in src/project.v
 module tt_um_harrybhasky_kairos (
@@ -31,7 +32,7 @@ module tt_um_harrybhasky_kairos (
 
   wire [1:0]  eng;
   wire        wr_en;
-  wire [6:0]  wr_addr;
+  wire [`KISA_WADDR_W-1:0] wr_addr;
   wire [31:0] wr_data;
   wire        soft_reset;
   wire        host_push, host_pop;

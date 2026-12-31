@@ -3,7 +3,10 @@
 // Include inside each module body (no include guard on purpose).
 
 localparam integer KISA_VERSION = 0;
-localparam integer KISA_IMEM_DEPTH = 64;
+localparam integer KISA_IMEM_DEPTH = 128;
+localparam integer KISA_PC_BITS = 7;      // log2(KISA_IMEM_DEPTH)
+localparam integer KISA_WADDR_BITS = 8;   // write bus: top bit 0 = imem, 1 = cfg
+localparam integer KISA_CFG_WORDS = 4;    // cfg words at write-bus address KISA_IMEM_DEPTH..
 
 // Common header fields: <NAME>_MSB / <NAME>_LSB
 localparam integer KF_OPCODE_MSB = 31;
@@ -38,9 +41,9 @@ localparam integer KF_JMP_COND_MSB = 16;
 localparam integer KF_JMP_COND_LSB = 12;
 localparam integer KF_JMP_IDX_MSB = 11;
 localparam integer KF_JMP_IDX_LSB = 7;
-localparam integer KF_JMP_ADDR_MSB = 5;
+localparam integer KF_JMP_ADDR_MSB = 6;
 localparam integer KF_JMP_ADDR_LSB = 0;
-localparam integer KF_CALL_ADDR_MSB = 5;
+localparam integer KF_CALL_ADDR_MSB = 6;
 localparam integer KF_CALL_ADDR_LSB = 0;
 localparam integer KF_WAIT_SRC_MSB = 16;
 localparam integer KF_WAIT_SRC_LSB = 14;
@@ -195,6 +198,8 @@ localparam integer KE_ENC_MODE_MANCHESTER = 2;
 localparam integer KE_ENC_MODE_MANCHESTER_INV = 3;
 
 // Engine configuration words: KC_<WORD>_<FIELD>_MSB / _LSB
+// KISA_<WORD>_BITS = highest used bit + 1 (register width)
+localparam integer KISA_CFG0_BITS = 32;
 localparam integer KC_CFG0_IN_BASE_MSB = 4;
 localparam integer KC_CFG0_IN_BASE_LSB = 0;
 localparam integer KC_CFG0_OUT_BASE_MSB = 9;
@@ -211,6 +216,7 @@ localparam integer KC_CFG0_SIDE_COUNT_MSB = 30;
 localparam integer KC_CFG0_SIDE_COUNT_LSB = 28;
 localparam integer KC_CFG0_SIDE_PINDIR_MSB = 31;
 localparam integer KC_CFG0_SIDE_PINDIR_LSB = 31;
+localparam integer KISA_CFG1_BITS = 29;
 localparam integer KC_CFG1_IN_SHIFT_RIGHT_MSB = 0;
 localparam integer KC_CFG1_IN_SHIFT_RIGHT_LSB = 0;
 localparam integer KC_CFG1_OUT_SHIFT_RIGHT_MSB = 1;
@@ -223,16 +229,18 @@ localparam integer KC_CFG1_PUSH_THRESH_MSB = 8;
 localparam integer KC_CFG1_PUSH_THRESH_LSB = 4;
 localparam integer KC_CFG1_PULL_THRESH_MSB = 13;
 localparam integer KC_CFG1_PULL_THRESH_LSB = 9;
-localparam integer KC_CFG1_WRAP_BOTTOM_MSB = 19;
+localparam integer KC_CFG1_WRAP_BOTTOM_MSB = 20;
 localparam integer KC_CFG1_WRAP_BOTTOM_LSB = 14;
-localparam integer KC_CFG1_WRAP_TOP_MSB = 25;
-localparam integer KC_CFG1_WRAP_TOP_LSB = 20;
-localparam integer KC_CFG1_ENABLE_MSB = 26;
-localparam integer KC_CFG1_ENABLE_LSB = 26;
+localparam integer KC_CFG1_WRAP_TOP_MSB = 27;
+localparam integer KC_CFG1_WRAP_TOP_LSB = 21;
+localparam integer KC_CFG1_ENABLE_MSB = 28;
+localparam integer KC_CFG1_ENABLE_LSB = 28;
+localparam integer KISA_CFG2_BITS = 24;
 localparam integer KC_CFG2_CLKDIV_MSB = 15;
 localparam integer KC_CFG2_CLKDIV_LSB = 0;
 localparam integer KC_CFG2_OD_MASK_MSB = 23;
 localparam integer KC_CFG2_OD_MASK_LSB = 16;
+localparam integer KISA_CFG3_BITS = 10;
 localparam integer KC_CFG3_LINE_IN_MSB = 4;
 localparam integer KC_CFG3_LINE_IN_LSB = 0;
 localparam integer KC_CFG3_LINE_OUT_MSB = 9;

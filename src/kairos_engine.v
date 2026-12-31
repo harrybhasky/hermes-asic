@@ -1,4 +1,5 @@
 `default_nettype none
+`include "kairos_isa_defs.vh"
 // Kairos engine: one programmable protocol engine (model `Engine` in tools/kairos/model.py).
 //
 // One instruction is fetched from the program memory at `pc` and executed in the same clock (no pipeline).
@@ -20,9 +21,9 @@ module kairos_engine #(
 ) (
     input  wire        clk,
     input  wire        rst_n,
-    // write bus from the loader: addr 0..63 = imem word, 64..67 = cfg0..cfg3
+    // write bus from the loader: addr 0..depth-1 = imem word, depth..depth+3 = cfg0..cfg3 (top bit = cfg)
     input  wire        wr_en,
-    input  wire [6:0]  wr_addr,
+    input  wire [`KISA_WADDR_W-1:0] wr_addr,
     input  wire [31:0] wr_data,
     input  wire        soft_reset,
     // FIFOs (depth 4 each)
@@ -54,7 +55,7 @@ module kairos_engine #(
     output wire [7:0]  irq_clr,
     // debug / status
     output wire        halted,
-    output wire [5:0]  pc,
+    output wire [`KISA_PC_W-1:0] pc,
     output wire        retire
 );
 // The ISA header is a shared table of constants; most of them are not needed by any single module.
@@ -96,10 +97,10 @@ module kairos_engine #(
     endfunction
 
     // ------------------------------------------------------------------ config words
-    reg [31:0] cfg0_q;
-    reg [26:0] cfg1_q;
-    reg [23:0] cfg2_q;
-    reg [9:0]  cfg3_q;
+    reg [KISA_CFG0_BITS-1:0] cfg0_q;
+    reg [KISA_CFG1_BITS-1:0] cfg1_q;
+    reg [KISA_CFG2_BITS-1:0] cfg2_q;
+    reg [KISA_CFG3_BITS-1:0] cfg3_q;
 
     wire [4:0]  c_in_base     = cfg0_q[KC_CFG0_IN_BASE_MSB:KC_CFG0_IN_BASE_LSB];
     wire [4:0]  c_out_base    = cfg0_q[KC_CFG0_OUT_BASE_MSB:KC_CFG0_OUT_BASE_LSB];
@@ -115,8 +116,8 @@ module kairos_engine #(
     wire        c_autopull    = cfg1_q[KC_CFG1_AUTOPULL_MSB];
     wire [4:0]  c_push_thresh = cfg1_q[KC_CFG1_PUSH_THRESH_MSB:KC_CFG1_PUSH_THRESH_LSB];
     wire [4:0]  c_pull_thresh = cfg1_q[KC_CFG1_PULL_THRESH_MSB:KC_CFG1_PULL_THRESH_LSB];
-    wire [5:0]  c_wrap_bottom = cfg1_q[KC_CFG1_WRAP_BOTTOM_MSB:KC_CFG1_WRAP_BOTTOM_LSB];
-    wire [5:0]  c_wrap_top    = cfg1_q[KC_CFG1_WRAP_TOP_MSB:KC_CFG1_WRAP_TOP_LSB];
+    wire [KISA_PC_BITS-1:0] c_wrap_bottom = cfg1_q[KC_CFG1_WRAP_BOTTOM_MSB:KC_CFG1_WRAP_BOTTOM_LSB];
+    wire [KISA_PC_BITS-1:0] c_wrap_top    = cfg1_q[KC_CFG1_WRAP_TOP_MSB:KC_CFG1_WRAP_TOP_LSB];
     wire        c_enable      = cfg1_q[KC_CFG1_ENABLE_MSB];
     wire [15:0] c_clkdiv      = cfg2_q[KC_CFG2_CLKDIV_MSB:KC_CFG2_CLKDIV_LSB];
     wire [4:0]  c_line_in     = cfg3_q[KC_CFG3_LINE_IN_MSB:KC_CFG3_LINE_IN_LSB];
@@ -126,29 +127,35 @@ module kairos_engine #(
     wire [5:0] push_th = {c_push_thresh == 5'd0, c_push_thresh};   // 0 encodes 32
     wire [5:0] pull_th = {c_pull_thresh == 5'd0, c_pull_thresh};
 
+    // write-bus decode: the top address bit selects the cfg block, the low bits the word inside it
+    wire wr_cfg  = wr_en &&  wr_addr[KISA_WADDR_BITS-1];
+    wire wr_imem = wr_en && !wr_addr[KISA_WADDR_BITS-1];
+    wire [KISA_PC_BITS-1:0] wr_word = wr_addr[KISA_PC_BITS-1:0];
+    localparam [KISA_PC_BITS-1:0] W_CFG0 = 0, W_CFG1 = 1, W_CFG2 = 2, W_CFG3 = 3;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            cfg0_q <= 32'd0;
-            cfg1_q <= 27'd0;
-            cfg2_q <= 24'd0;
-            cfg3_q <= 10'd0;
-        end else if (wr_en && wr_addr[6]) begin
-            case (wr_addr[5:0])
-                6'd0: cfg0_q <= wr_data;
-                6'd1: cfg1_q <= wr_data[26:0];
-                6'd2: cfg2_q <= wr_data[23:0];
-                6'd3: cfg3_q <= wr_data[9:0];
+            cfg0_q <= {KISA_CFG0_BITS{1'b0}};
+            cfg1_q <= {KISA_CFG1_BITS{1'b0}};
+            cfg2_q <= {KISA_CFG2_BITS{1'b0}};
+            cfg3_q <= {KISA_CFG3_BITS{1'b0}};
+        end else if (wr_cfg) begin
+            case (wr_word)        // cfg word index inside the cfg block; other indices are ignored
+                W_CFG0:  cfg0_q <= wr_data[KISA_CFG0_BITS-1:0];
+                W_CFG1:  cfg1_q <= wr_data[KISA_CFG1_BITS-1:0];
+                W_CFG2:  cfg2_q <= wr_data[KISA_CFG2_BITS-1:0];
+                W_CFG3:  cfg3_q <= wr_data[KISA_CFG3_BITS-1:0];
                 default: ;
             endcase
         end
     end
 
     // ------------------------------------------------------------------ architectural state
-    reg [5:0]  pc_q;
+    reg [KISA_PC_BITS-1:0] pc_q;
     reg [31:0] x_q, y_q, isr_q, osr_q, t_q, p_q;
     reg [5:0]  isr_cnt_q, osr_cnt_q;
     reg        lt_q, eq_q, to_q;
-    reg [5:0]  ret_q;
+    reg [KISA_PC_BITS-1:0] ret_q;
     reg [4:0]  delay_q;
     reg [15:0] div_cnt_q;
     reg        issued_q, halted_q;
@@ -173,7 +180,7 @@ module kairos_engine #(
     wire [31:0] ins;
     kairos_imem #(.LATCH(IMEM_LATCH)) u_imem (
         .clk(clk), .rst_n(rst_n),
-        .we(wr_en && !wr_addr[6]), .waddr(wr_addr[5:0]), .wdata(wr_data),
+        .we(wr_imem), .waddr(wr_word), .wdata(wr_data),
         .raddr(pc_q), .rdata(ins)
     );
 
@@ -206,8 +213,8 @@ module kairos_engine #(
 
     wire [4:0]  jcond   = ins[KF_JMP_COND_MSB:KF_JMP_COND_LSB];
     wire [4:0]  jidx    = ins[KF_JMP_IDX_MSB:KF_JMP_IDX_LSB];
-    wire [5:0]  jaddr   = ins[KF_JMP_ADDR_MSB:KF_JMP_ADDR_LSB];
-    wire [5:0]  caddr   = ins[KF_CALL_ADDR_MSB:KF_CALL_ADDR_LSB];
+    wire [KISA_PC_BITS-1:0] jaddr   = ins[KF_JMP_ADDR_MSB:KF_JMP_ADDR_LSB];
+    wire [KISA_PC_BITS-1:0] caddr   = ins[KF_CALL_ADDR_MSB:KF_CALL_ADDR_LSB];
     wire [2:0]  wsrc    = ins[KF_WAIT_SRC_MSB:KF_WAIT_SRC_LSB];
     wire        wpol    = ins[KF_WAIT_POL_MSB];
     wire [4:0]  widx    = ins[KF_WAIT_IDX_MSB:KF_WAIT_IDX_LSB];
@@ -244,7 +251,7 @@ module kairos_engine #(
     reg         stall;
     assign      retire  = exec && !stall;
 
-    wire [5:0]  npc = (pc_q == c_wrap_top) ? c_wrap_bottom : pc_q + 6'd1;
+    wire [KISA_PC_BITS-1:0] npc = (pc_q == c_wrap_top) ? c_wrap_bottom : pc_q + 1'b1;
 
     // ------------------------------------------------------------------ line unit
     wire [5:0]  line_tx_room, line_rx_count;
@@ -435,14 +442,14 @@ module kairos_engine #(
     end
 
     // ------------------------------------------------------------------ next PC
-    reg [5:0] pc_tgt;
+    reg [KISA_PC_BITS-1:0] pc_tgt;
     always @* begin
         pc_tgt = npc;
         if (is_jmp && jtake) pc_tgt = jaddr;
         if (is_call) pc_tgt = caddr;
         if (is_ret)  pc_tgt = ret_q;
-        if (is_out && out_dst == KE_OUT_DST_PC[2:0]) pc_tgt = out_data[5:0];
-        if (is_mov && mdst == KE_MOV_DST_PC[3:0])    pc_tgt = mv[5:0];
+        if (is_out && out_dst == KE_OUT_DST_PC[2:0]) pc_tgt = out_data[KISA_PC_BITS-1:0];
+        if (is_mov && mdst == KE_MOV_DST_PC[3:0])    pc_tgt = mv[KISA_PC_BITS-1:0];
     end
 
     // ------------------------------------------------------------------ register write enables
@@ -472,14 +479,14 @@ module kairos_engine #(
     // ------------------------------------------------------------------ state update
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            pc_q <= 6'd0;  x_q <= 32'd0;  y_q <= 32'd0;  isr_q <= 32'd0;  osr_q <= 32'd0;
+            pc_q <= {KISA_PC_BITS{1'b0}};  x_q <= 32'd0;  y_q <= 32'd0;  isr_q <= 32'd0;  osr_q <= 32'd0;
             isr_cnt_q <= 6'd0;  osr_cnt_q <= 6'd32;  t_q <= 32'd0;  p_q <= 32'd0;
-            lt_q <= 1'b0;  eq_q <= 1'b0;  to_q <= 1'b0;  ret_q <= 6'd0;  delay_q <= 5'd0;
+            lt_q <= 1'b0;  eq_q <= 1'b0;  to_q <= 1'b0;  ret_q <= {KISA_PC_BITS{1'b0}};  delay_q <= 5'd0;
             div_cnt_q <= 16'd0;  issued_q <= 1'b0;  halted_q <= 1'b0;
         end else if (soft_reset) begin   // synchronous: same values as power-on
-            pc_q <= 6'd0;  x_q <= 32'd0;  y_q <= 32'd0;  isr_q <= 32'd0;  osr_q <= 32'd0;
+            pc_q <= {KISA_PC_BITS{1'b0}};  x_q <= 32'd0;  y_q <= 32'd0;  isr_q <= 32'd0;  osr_q <= 32'd0;
             isr_cnt_q <= 6'd0;  osr_cnt_q <= 6'd32;  t_q <= 32'd0;  p_q <= 32'd0;
-            lt_q <= 1'b0;  eq_q <= 1'b0;  to_q <= 1'b0;  ret_q <= 6'd0;  delay_q <= 5'd0;
+            lt_q <= 1'b0;  eq_q <= 1'b0;  to_q <= 1'b0;  ret_q <= {KISA_PC_BITS{1'b0}};  delay_q <= 5'd0;
             div_cnt_q <= 16'd0;  issued_q <= 1'b0;  halted_q <= 1'b0;
         end else begin
             if (active) div_cnt_q <= div_hit ? 16'd0 : div_cnt_q + 16'd1;

@@ -33,6 +33,7 @@
  */
 
 `default_nettype none
+`include "kairos_isa_defs.vh"
 
 module kairos_core #(
     parameter integer NENG = 2,
@@ -48,7 +49,7 @@ module kairos_core #(
     // loader-side bus (one engine selected by `eng`)
     input  wire [1:0]      eng,
     input  wire            wr_en,
-    input  wire [6:0]      wr_addr,
+    input  wire [`KISA_WADDR_W-1:0] wr_addr,
     input  wire [31:0]     wr_data,
     input  wire            soft_reset,
     input  wire            host_push,
@@ -131,7 +132,7 @@ module kairos_core #(
       wire sel = (eng == gi);
       assign e_host_push[gi] = host_push & sel;
       /* verilator lint_off UNUSEDSIGNAL */
-      wire [5:0] pc;  // debug only (lockstep tests read it hierarchically)
+      wire [`KISA_PC_W-1:0] pc;  // debug only (lockstep tests read it hierarchically)
       wire        retire;  // debug only (lockstep and formal read it hierarchically)
       /* verilator lint_on UNUSEDSIGNAL */
 

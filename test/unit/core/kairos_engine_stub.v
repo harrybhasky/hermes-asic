@@ -8,8 +8,8 @@
  *   4  {irq_clr[15:8], irq_set[7:0]}                               (held until rewritten)
  *   5  peer data   6  bit0 = peer push request (held; pushes every clock peer_room is 1, like MOV PEER)
  *   7  move one word txf -> rxf (one-shot; engine-side pop of its TX FIFO, models PULL + PUSH)
- *   8  bit0 = halted               9  pc[5:0]
- *   64..67 cfg0..cfg3 (od_mask = cfg2[23:16], as in the real engine)
+ *   8  bit0 = halted               9  pc[KISA_PC_BITS-1:0]
+ *   KISA_IMEM_DEPTH+0..3 (128..131) cfg0..cfg3 (od_mask = cfg2[23:16], as in the real engine)
  * soft_reset clears every stub register except cfg and empties both FIFOs (model Engine.reset()); the stub
  * does not act (no pin/IRQ/peer requests) in the soft_reset clock.
  *
@@ -19,6 +19,7 @@
  */
 
 `default_nettype none
+`include "kairos_isa_defs.vh"
 
 // Test-only model: blocking temporaries in the clocked FIFO block and the file name are deliberate.
 /* verilator lint_off DECLFILENAME */
@@ -31,7 +32,7 @@ module kairos_engine #(
     input  wire        clk,
     input  wire        rst_n,
     input  wire        wr_en,
-    input  wire [6:0]  wr_addr,
+    input  wire [`KISA_WADDR_W-1:0] wr_addr,
     input  wire [31:0] wr_data,
     input  wire        soft_reset,
     input  wire        host_push,
@@ -58,19 +59,23 @@ module kairos_engine #(
     output wire [7:0]  irq_set,
     output wire [7:0]  irq_clr,
     output wire        halted,
-    output wire [5:0]  pc,
+    output wire [`KISA_PC_W-1:0] pc,
     output wire        retire
 );
+  /* verilator lint_off UNUSEDPARAM */
+`include "kairos_isa.vh"
+  /* verilator lint_on UNUSEDPARAM */
+  localparam integer A_CFG2 = KISA_IMEM_DEPTH + 2;
 
   reg [31:0] r_pin_we, r_pin_wv, r_dir_we, r_dir_wv, r_irq, r_peer_data, r_cfg2;
   reg        r_peer_req, r_halted;
-  reg [5:0]  r_pc;
+  reg [`KISA_PC_W-1:0] r_pc;
 
   reg [31:0] txf[0:3];
   reg [31:0] rxf[0:3];
   reg [2:0]  txf_n, rxf_n;
 
-  wire move = wr_en && !soft_reset && wr_addr == 7'd7 && txf_n != 0 && rxf_n != 4;
+  wire move = wr_en && !soft_reset && wr_addr == 7 && txf_n != 0 && rxf_n != 4;
   wire act  = !soft_reset;   // the engine does not execute in the soft_reset clock
   reg  overflow;             // sticky: a peer push arrived with no room (testbench checks it stays 0)
 
@@ -133,16 +138,16 @@ module kairos_engine #(
         r_peer_data <= 0; r_peer_req <= 0; r_halted <= 0; r_pc <= 0;
       end else if (wr_en) begin
         case (wr_addr)
-          7'd0: r_pin_we <= wr_data;
-          7'd1: r_pin_wv <= wr_data;
-          7'd2: r_dir_we <= wr_data;
-          7'd3: r_dir_wv <= wr_data;
-          7'd4: r_irq <= wr_data;
-          7'd5: r_peer_data <= wr_data;
-          7'd6: r_peer_req <= wr_data[0];
-          7'd8: r_halted <= wr_data[0];
-          7'd9: r_pc <= wr_data[5:0];
-          7'd66: r_cfg2 <= wr_data;
+          0: r_pin_we <= wr_data;
+          1: r_pin_wv <= wr_data;
+          2: r_dir_we <= wr_data;
+          3: r_dir_wv <= wr_data;
+          4: r_irq <= wr_data;
+          5: r_peer_data <= wr_data;
+          6: r_peer_req <= wr_data[0];
+          8: r_halted <= wr_data[0];
+          9: r_pc <= wr_data[`KISA_PC_W-1:0];
+          A_CFG2: r_cfg2 <= wr_data;
           default: ;
         endcase
       end

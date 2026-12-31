@@ -23,6 +23,7 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tools"))
+from kairos.isa_tables import SPEC  # noqa: E402
 from kairos.model import Chip, FIFO_DEPTH  # noqa: E402
 
 NENG = int(os.environ.get("KAIROS_NENG", "2"))
@@ -30,7 +31,8 @@ M32 = 0xFFFFFFFF
 
 # stub write-bus map (see kairos_engine_stub.v)
 A_PIN_WE, A_PIN_WV, A_DIR_WE, A_DIR_WV, A_IRQ, A_PEER_DATA, A_PEER_REQ, A_MOVE, A_HALT, A_PC = range(10)
-A_CFG2 = 66
+DEPTH = SPEC["imem_depth"]                # cfg0..cfg3 sit at DEPTH..DEPTH+3 on the write bus
+A_CFG2 = DEPTH + 2
 
 
 class StubState:
@@ -88,9 +90,9 @@ class StubState:
         elif addr == A_HALT:
             self.halted = data & 1
         elif addr == A_PC:
-            self.pc = data & 63
-        elif 64 <= addr <= 67:
-            self.e.cfgw[f"cfg{addr - 64}"] = data
+            self.pc = data % DEPTH
+        elif DEPTH <= addr < DEPTH + 4:
+            self.e.cfgw[f"cfg{addr - DEPTH}"] = data
 
 
 def sig(h):

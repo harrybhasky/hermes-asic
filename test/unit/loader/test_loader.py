@@ -125,22 +125,22 @@ def check_no_errors(dut, u):
 # ----------------------------------------------------------------------------------------------- tests
 @cocotb.test()
 async def test_burst_write_readback(dut):
-    """64-word imem load in 4-word bursts, readback through the stand-in; READ reports UNSUPPORTED."""
+    """Full imem load (kh.IMEM_DEPTH words) in 4-word bursts, readback through the stand-in; READ reports UNSUPPORTED."""
     u = await setup(dut)
     rng = random.Random(1)
     eng = 2
-    words = [rng.getrandbits(32) for _ in range(64)]
+    words = [rng.getrandbits(32) for _ in range(kh.IMEM_DEPTH)]
     t0 = cocotb.utils.get_sim_time("us")
-    for a in range(0, 64, 4):
+    for a in range(0, kh.IMEM_DEPTH, 4):
         r = await u.transact(kh.pkt_write(eng, a, words[a:a + 4]))
         assert r is not None and r.ok and r.op == kh.OP_WRITE and r.payload == b"", r
     t1 = cocotb.utils.get_sim_time("us")
-    dut._log.info("64-word imem burst load (stop-and-wait, zero host turnaround): %.0f us", t1 - t0)
-    for a in range(64):
+    dut._log.info("%d-word imem burst load (stop-and-wait, zero host turnaround): %.0f us", kh.IMEM_DEPTH, t1 - t0)
+    for a in range(kh.IMEM_DEPTH):
         assert await mem(dut, eng, a) == words[a], f"imem[{a}]"
     for e in (0, 1, 3):
         assert await mem(dut, e, 5) == 0, "write leaked into another engine"
-    assert int(dut.dbg_writes.value) == 64
+    assert int(dut.dbg_writes.value) == kh.IMEM_DEPTH
     r = await u.transact(kh.pkt_read(eng, 0))
     assert r.code == kh.RC_UNSUP and r.op == kh.OP_READ
     check_no_errors(dut, u)
@@ -150,17 +150,19 @@ async def test_burst_write_readback(dut):
 async def test_cfg_write_ctrl_status(dut):
     u = await setup(dut)
     cfg = [0x14000500, 0x0430100A, 0x00000036, 0xDEADBEEF]
-    r = await u.transact(kh.pkt_write(1, 64, cfg))
+    r = await u.transact(kh.pkt_write(1, kh.CFG_BASE, cfg))
     assert r.ok
     for i, c in enumerate(cfg):
-        assert await mem(dut, 1, 64 + i) == c
-    r = await u.transact(kh.pkt_write(1, 67, [0x12345678]))
-    assert r.ok and await mem(dut, 1, 67) == 0x12345678
-    # out of range: 66..68 -> BAD_ARG, nothing written
+        assert await mem(dut, 1, kh.CFG_BASE + i) == c
+    r = await u.transact(kh.pkt_write(1, kh.ADDR_MAX, [0x12345678]))
+    assert r.ok and await mem(dut, 1, kh.ADDR_MAX) == 0x12345678
+    r = await u.transact(kh.pkt_write(1, kh.IMEM_DEPTH - 2, [5, 6, 7]))   # a burst may run from imem into cfg0
+    assert r.ok and await mem(dut, 1, kh.IMEM_DEPTH - 1) == 6 and await mem(dut, 1, kh.CFG_BASE) == 7
+    # out of range: cfg2, cfg3, one past cfg3 -> BAD_ARG, nothing written
     w0 = int(dut.dbg_writes.value)
-    r = await u.transact(kh.pkt_write(1, 66, [1, 2, 3]))
+    r = await u.transact(kh.pkt_write(1, kh.CFG_BASE + 2, [1, 2, 3]))
     assert r.code == kh.RC_BADARG
-    r = await u.transact(kh.pkt_write(1, 0x80, [1]))
+    r = await u.transact(kh.pkt_write(1, kh.ADDR_MAX + 1, [1]))
     assert r.code == kh.RC_BADARG
     r = await u.transact(kh.pkt_write(1, 0xFF, [1, 2]))      # 8-bit address wrap must not pass the check
     assert r.code == kh.RC_BADARG
@@ -300,7 +302,7 @@ async def test_back_to_back(dut):
     rng = random.Random(3)
     exp = {}
     for i in range(24):
-        a = rng.randrange(64)
+        a = rng.randrange(kh.IMEM_DEPTH)
         w = rng.getrandbits(32)
         exp[a] = w
         u.rxbuf.clear()
@@ -395,7 +397,9 @@ async def test_random_vs_python_model(dut):
             pkt = kh.pkt_status(eng)
         elif k == 1:
             n = rng.randrange(1, 5)
-            pkt = kh.pkt_write(eng, rng.choice([0, 7, 60, 63, 64, 65, 66, 67]), [rng.getrandbits(32) for _ in range(n)])
+            d = kh.IMEM_DEPTH
+            pkt = kh.pkt_write(eng, rng.choice([0, 7, d // 2 - 4, d // 2 - 1, d // 2, d - 4, d - 1, d, d + 1, d + 2, d + 3]),
+                               [rng.getrandbits(32) for _ in range(n)])
         elif k == 2:
             pkt = kh.pkt_push(eng, [rng.getrandbits(32) for _ in range(rng.randrange(1, 5))], seq)
         elif k == 3:
@@ -403,9 +407,9 @@ async def test_random_vs_python_model(dut):
         elif k == 4:
             pkt = kh.build_packet(kh.OP_CTRL, eng, bytes([rng.choice([0, 1, 1, 2])]))
         elif k == 5:
-            pkt = kh.pkt_read(eng, rng.randrange(68))
+            pkt = kh.pkt_read(eng, rng.randrange(kh.ADDR_MAX + 1))
         else:
-            pkt = bytearray(kh.pkt_write(eng, rng.randrange(64), [rng.getrandbits(32)]))
+            pkt = bytearray(kh.pkt_write(eng, rng.randrange(kh.IMEM_DEPTH), [rng.getrandbits(32)]))
             pkt[rng.randrange(3, len(pkt))] ^= 1 << rng.randrange(8)
         if rng.random() < 0.3:                          # engine side activity, mirrored into the model
             w = rng.getrandbits(32)
@@ -416,6 +420,6 @@ async def test_random_vs_python_model(dut):
         got = await u.transact(pkt)
         assert got == exp, f"packet {i} {bytes(pkt).hex()}: RTL {got} model {exp}"
     for e in range(4):
-        for a in range(68):
+        for a in range(kh.ADDR_MAX + 1):
             assert await mem(dut, e, a) == model.mem[e][a], f"mem[{e}][{a}]"
     check_no_errors(dut, u)

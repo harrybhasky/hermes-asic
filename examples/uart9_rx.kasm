@@ -1,0 +1,52 @@
+; UART receiver for 8E1 / 8O1 / 9N1 frames using the line unit's NRZ receiver (edge-resynchronised sampling
+; in the middle of every bit); the program frames the bit stream, checks parity and the stop bit.
+;
+; Pins    RX = ui0 (line in).
+; Host    RX word: bits [8:0] = data and 9th bit, bit 9 = framing error (stop bit was 0),
+;         bit 10 = parity error (always 0 when PAR_EN = 0).
+; Config  as uart9_tx: PAR_EN / ODD.
+; Timing  BIT = 217 clocks (115200 baud). The line RX samples BIT/2 after every edge; the idle loop takes
+;         5 clocks per idle bit and ~27 clocks per frame, against 11 * BIT clocks of line time: back-to-back
+;         frames keep up for BIT >= 3 (8.3 Mbaud; tested engine-to-engine at BIT = 3, and with +-3 % baud
+;         error at BIT = 8 and 217).
+; Budget  30 words.
+.program uart9_rx
+.define BIT 217
+.define PAR_EN 1
+.define ODD 0
+.define RX ui0
+.line_in RX
+.shift in right
+    cfg bit_period, BIT
+.wrap_target
+idle:
+    mov isr, null
+    in line, 1                  ; next decoded bit (1s while the line idles)
+    mov x, isr
+    jmp !x, frame               ; a 0: start bit
+    jmp idle
+frame:
+    mov isr, null
+    in line, 10                 ; 8 data bits, 9th bit, stop bit (LSB first, arrive at the top)
+    in null, 22                 ; -> bits [9:0]
+    mov y, isr                  ; parity fold as in uart9_tx
+    shr y, 4
+    xor y, isr
+    mov x, y
+    shr x, 2
+    xor y, x
+    mov x, y
+    shr x, 1
+    xor y, x                    ; y_0 = parity of the data bits
+    mov x, isr
+    shr x, 8
+    xor y, x                    ; ^ 9th bit
+    xor y, ODD
+    and y, PAR_EN               ; y_0 = parity error
+    shl y, 10
+    mov x, isr
+    xor x, 0x200                ; bit 9: stop bit inverted = framing error
+    or x, y
+    mov isr, x
+    push block
+.wrap

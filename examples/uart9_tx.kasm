@@ -1,0 +1,42 @@
+; UART transmitter with a 9th bit: even parity, odd parity, or a host-supplied 9th bit (9-bit / multidrop
+; address mode), 1 stop bit. The frame is assembled in X and sent by the line unit (NRZ), so frames go out
+; back to back with no gap and exact BIT spacing.
+;
+; Pins    TX = uo0 (line out; SET drives the idle level).
+; Host    TX word: bits [7:0] data, bit 8 = 9th bit (9-bit mode) or 0 (parity modes).
+; Config  PAR_EN = 1, ODD = 0: 8E1.   PAR_EN = 1, ODD = 1: 8O1.   PAR_EN = 0, ODD = 0: 9N1 (bit 8 from host).
+; Timing  BIT = 217 clocks: 115207 baud (+0.006 %). 21 instructions per frame, so any BIT >= 2 keeps the
+;         line busy back to back (tested at BIT = 217, 4 and 3; 3 = 8.3 Mbaud).
+; Budget  23 words.
+.program uart9_tx
+.define BIT 217
+.define PAR_EN 1
+.define ODD 0
+.define TX uo0
+.set_base TX 1
+.line_out TX
+.shift out right
+    set pins, 1                 ; idle high
+    cfg bit_period, BIT
+.wrap_target
+    pull block
+    mov y, osr                  ; parity of w[7:0] by folding: y_i = w_i ^ w_(i+4) ...
+    shr y, 4
+    xor y, osr
+    mov x, y
+    shr x, 2
+    xor y, x
+    mov x, y
+    shr x, 1
+    xor y, x                    ; ... y_0 = w0 ^ ... ^ w7
+    and y, PAR_EN
+    xor y, ODD                  ; y_0 = what to add to w[8]
+    shl y, 9
+    mov x, osr
+    and x, 0x1FF
+    shl x, 1                    ; bit 0 = start (0), bits 1-9 = data and 9th bit
+    xor x, y
+    or x, 0x400                 ; bit 10 = stop (1)
+    mov osr, x
+    out line, 11                ; LSB first
+.wrap

@@ -304,3 +304,217 @@ def _i2c_e2e_case():
 
 
 CASES["i2c_e2e"] = Case("i2c_e2e", *_i2c_e2e_case())
+
+
+# ============================================================================ 1-Wire
+ROM = [0x28, 0xA2, 0xD9, 0x84, 0x07, 0x00, 0x00]
+
+
+class OneWireWorld(World):
+    def __init__(self, device=True):
+        self.dev = P.OneWireDevice(ROM) if device else None
+        self.dev_low = False
+        self.idle = (0, 1)
+
+    def pads(self, k, uo, uio_out, uio_oe):
+        bus = od_level(uio_out, uio_oe, 0, self.dev_low)
+        if self.dev:
+            self.dev_low = self.dev.step(bus)
+        return 0, bus
+
+
+def _onewire_check_timing(r, n_resets):
+    slots = P.onewire_slots(r.trace(0), r.start + 2)
+    resets = [s for s in slots if s[0] == "R"]
+    assert len(resets) == n_resets
+    assert all(480 * P.US <= s[1] <= 960 * P.US for s in resets), resets
+    falls = [s for s in slots if s[0] == "S"]
+    # master-started slots: low 1-15 us (write 1 / read), or 60-120 us (write 0); a device 0 stretches the
+    # low phase of a read slot to the device's 30 us, still < 60 us
+    for kind, low, at in falls:
+        assert 1 * P.US <= low <= 15 * P.US or 25 * P.US <= low <= 35 * P.US or 60 * P.US <= low <= 120 * P.US, low
+    starts = [at for kind, _, at in slots]
+    for a, b in zip(starts, starts[1:]):
+        assert b - a >= 61 * P.US, (a, b)
+
+
+def _ow_case(script, expect, check_dev, n_resets, device=True):
+    def world():
+        return OneWireWorld(device)
+
+    def build():
+        b = Bench([example("onewire")], world())
+        b.host.push(0, *script)
+        return b.run(len(script) * 600 * P.US + 4000 * P.US,
+                     until=lambda b: len(b.host.rx[0]) == len(expect))
+
+    def check(r):
+        assert r.words(0) == expect, [hex(w) for w in r.words(0)]
+        _onewire_check_timing(r, n_resets)
+        if device:
+            check_dev(r.world.dev)
+    return build, check, world
+
+
+def _expect(got, want):
+    assert got == want, got
+
+
+_rom_crc = P.crc8_maxim(ROM)
+CASES["onewire_read_rom"] = Case("onewire_read_rom", *_ow_case(
+    [0x100, 0x33] + [0xFF] * 8, [0, 0x33] + ROM + [_rom_crc],
+    lambda d: _expect(d.received, [[0x33]]), 1))
+
+
+def _sp_dev(d):
+    _expect(d.received, [[0xCC, 0x4E, 0x11, 0x22, 0x33], [0xCC, 0xBE]])   # reads are not 'received'
+
+
+_sp = [0x50, 0x05, 0x11, 0x22, 0x33, 0xFF, 0x0C, 0x10]
+CASES["onewire_scratchpad"] = Case("onewire_scratchpad", *_ow_case(
+    [0x100, 0xCC, 0x4E, 0x11, 0x22, 0x33, 0x100, 0xCC, 0xBE] + [0xFF] * 9,
+    [0, 0xCC, 0x4E, 0x11, 0x22, 0x33, 0, 0xCC, 0xBE] + _sp + [P.crc8_maxim(_sp)], _sp_dev, 2))
+CASES["onewire_no_device"] = Case("onewire_no_device", *_ow_case([0x100], [1], None, 1, device=False))
+
+
+# ============================================================================ WS2812
+def _ws2812_case():
+    frame1 = [0xFF0000, 0x00FF00, 0x0000FF, 0x123456]
+    frame2 = [0xA5A5A5, 0x5A5A5A]
+
+    def build():
+        b = Bench([example("ws2812")])
+        b.host.push(0, *[v << 8 for v in frame1])
+        b.host.push(0, *[v << 8 for v in frame2], at=b.start + 31 * 24 * 4 + 2000)   # after a > 50 us gap
+        return b.run(31 * 24 * 6 + 5000)
+
+    def check(r):
+        frames, periods = P.ws2812_decode(r.trace(8), r.start + 1)
+        assert frames == [frame1, frame2], frames
+        assert set(periods) == {31}, set(periods)        # 1.24 us, also across pixel boundaries
+    return build, check, None
+
+
+CASES["ws2812"] = Case("ws2812", *_ws2812_case())
+
+
+# ============================================================================ UART 8E1 / 8O1 / 9N1
+UART_DATA = [0x00, 0x01, 0x80, 0xFF, 0x55, 0xA7, 0x3C]
+
+
+def _ninth(v, mode):
+    return {"8e1": P.parity(v & 0xFF), "8o1": 1 ^ P.parity(v & 0xFF), "9n1": (v >> 8) & 1}[mode]
+
+
+MODES = {"8e1": dict(PAR_EN=1, ODD=0), "8o1": dict(PAR_EN=1, ODD=1), "9n1": dict(PAR_EN=0, ODD=0)}
+
+
+def _uart9_tx_case(mode, bit):
+    data = UART_DATA if mode != "9n1" else [0x100 | UART_DATA[0]] + UART_DATA[1:4] + [0x1AA, 0x055]
+
+    def build():
+        b = Bench([example("uart9_tx", BIT=bit, **MODES[mode])])
+        b.host.push(0, *data)
+        return b.run(bit * 11 * (len(data) + 2) + 200)
+
+    def check(r):
+        frames = P.uart_decode9(r.trace(8), bit, r.start + 1)
+        assert [f[1] for f in frames] == [1] * len(data)
+        assert [f[0] & 0xFF for f in frames] == [v & 0xFF for v in data]
+        assert [f[0] >> 8 for f in frames] == [_ninth(v, mode) for v in data]
+        starts = [f[2] for f in frames]
+        assert {b - a for a, b in zip(starts, starts[1:])} == {11 * bit}, "frames must be back to back"
+    return build, check, None
+
+
+for _m in MODES:
+    CASES[f"uart9_tx_{_m}"] = Case(f"uart9_tx_{_m}", *_uart9_tx_case(_m, 217))
+CASES["uart9_tx_8e1_fast"] = Case("uart9_tx_8e1_fast", *_uart9_tx_case("8e1", 4))
+
+
+class WaveWorld(World):
+    """Plays a precomputed waveform on one ui pin (index 0-7), then holds the last level."""
+
+    def __init__(self, wave, ui_pin=0):
+        self.wave, self.pin = wave, ui_pin
+        self.k = 0
+        self.idle = (wave[0] << ui_pin, 0)
+
+    def pads(self, k, uo, uio_out, uio_oe):
+        v = self.wave[min(self.k, len(self.wave) - 1)]
+        self.k += 1
+        return v << self.pin, 0
+
+
+def _uart9_rx_case(mode, bit, skew=1.0):
+    vals = [0x00, 0x1FF, 0x0A5, 0x15A, 0x080, 0x001]
+    frames, expect = [], []
+    for i, v in enumerate(vals):
+        good = _ninth(v, mode) if mode != "9n1" else v >> 8
+        perr = i == 2 and mode != "9n1"            # one frame with a wrong parity bit
+        ferr = i == 4                              # one frame with a 0 stop bit
+        nine = good ^ perr
+        frames.append(((v & 0xFF) | nine << 8, 0 if ferr else 1))
+        expect.append((v & 0xFF) | nine << 8 | ferr << 9 | perr << 10)
+    wave = P.uart_wave9(frames, bit * skew)
+
+    def world():
+        return WaveWorld(wave)
+
+    def build():
+        b = Bench([example("uart9_rx", BIT=bit, **MODES[mode])], world())
+        return b.run(len(wave) + 100)
+
+    def check(r):
+        assert r.words(0) == expect, ([hex(w) for w in r.words(0)], [hex(w) for w in expect])
+    return build, check, world
+
+
+for _m in MODES:
+    CASES[f"uart9_rx_{_m}"] = Case(f"uart9_rx_{_m}", *_uart9_rx_case(_m, 217))
+CASES["uart9_rx_8o1_fast_skewed"] = Case("uart9_rx_8o1_fast_skewed", *_uart9_rx_case("8o1", 8, skew=1.03))
+CASES["uart9_rx_8e1_slow_sender"] = Case("uart9_rx_8e1_slow_sender", *_uart9_rx_case("8e1", 217, skew=0.97))
+
+
+def _uart9_e2e_case(mode, bit):
+    data = [0x1A5, 0x05A, 0x100, 0x0FF, 0x000, 0x1FF, 0x0C3, 0x13C] if mode == "9n1" else UART_DATA
+
+    def build():
+        tx = example("uart9_tx", BIT=bit, TX="v0", **MODES[mode])
+        rx = example("uart9_rx", BIT=bit, RX="v0", **MODES[mode])
+        b = Bench([tx, rx])
+        b.host.push(0, *data, at=b.start + 10)
+        return b.run(bit * 11 * (len(data) + 3) + 300, until=lambda b: len(b.host.rx[1]) == len(data))
+
+    def check(r):
+        want = [(v & 0xFF) | _ninth(v, mode) << 8 for v in data]
+        assert r.words(1) == want, [hex(w) for w in r.words(1)]
+        if r.vpins is not None:              # the frames really were back to back on the wire
+            starts = [f[2] for f in P.uart_decode9(r.vtrace(0), bit, r.start + 1)]
+            assert {b - a for a, b in zip(starts, starts[1:])} == {11 * bit}
+    return build, check, None
+
+
+CASES["uart9_e2e_9n1_fast"] = Case("uart9_e2e_9n1_fast", *_uart9_e2e_case("9n1", 3))
+CASES["uart9_e2e_8o1"] = Case("uart9_e2e_8o1", *_uart9_e2e_case("8o1", 217))
+
+
+# ============================================================================ DMX512
+def _dmx_case():
+    p1 = [0x00, 0xFF, 0x80, 0x01, 0x10, 0x7F, 0x00, 0xAA]
+    p2 = [0x00, 0x11, 0x22]
+
+    def build():
+        b = Bench([example("dmx512_tx")])
+        b.host.push(0, 0x200 | p1[0], *p1[1:], 0x200 | p2[0], *p2[1:])
+        return b.run(2700 + 1100 * len(p1) + 2700 + 1100 * len(p2) + 500)
+
+    def check(r):
+        pk = P.dmx_decode(r.trace(8), r.start + 1)
+        assert [p[2] for p in pk] == [p1, p2], pk
+        for brk, mab, _ in pk:
+            assert 92 * P.US <= brk <= 1000 * P.US and 12 * P.US <= mab < 1000 * P.US, (brk, mab)
+    return build, check, None
+
+
+CASES["dmx512_tx"] = Case("dmx512_tx", *_dmx_case())

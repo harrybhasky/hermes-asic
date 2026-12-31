@@ -1,0 +1,52 @@
+; 1-Wire controller, standard speed: reset/presence, and byte transfers built from write-1/write-0/read slots.
+; Every slot is the same: pull low for 6 us, then put the data bit on the line (1 = release, 0 = keep low),
+; sample at 13 us, release at 60 us. A read slot is a write-1 slot, so the host reads a byte by writing 0xFF.
+;
+; Pins    DQ = uio0, open-drain, external pull-up (4.7 kOhm).
+; Host    TX word 0x100: reset pulse; RX word = presence (0 = a device answered, 1 = none).
+;         TX word 0x00-0xFF: send this byte LSB first; RX word = the 8 bits sampled on the line, bits [7:0]
+;         (equal to the byte for a write; the device's data for a 0xFF read).
+; Timing  .clkdiv 25: 1 tick = 1 us. Reset low 481 us, presence sampled 70 us after release, reset high
+;         490 us total. Slot: 6 us low (tW1L, tRL), sample at 13 us (tMSR <= 15), write-0 low 60 us (tW0L),
+;         slot 71 us with 11 us recovery. 1 byte = 568 us; ~14 kbit/s.
+; Budget  22 words.
+.program onewire
+.define DQ uio0
+.od DQ
+.set_base DQ 1
+.out_base DQ 1
+.in_base DQ
+.shift out right
+.shift in right auto 32
+.clkdiv 25
+    set pins, 1                 ; release
+.wrap_target
+cmd:
+    pull block
+    mov x, osr
+    shr x, 8
+    jmp !x, byte
+    set pins, 0                 ; reset pulse
+    set y, 14
+rlow:
+    jmp y--, rlow       [31]    ; 15 x 32 us
+    set pins, 1         [31]    ; release
+    nop                 [31]
+    nop                 [5]     ; 70 us after the release
+    in pins, 1                  ; presence pulse: 0 = present
+    in null, 31                 ; presence bit -> bit 0, autopush
+    set y, 12
+rhigh:
+    jmp y--, rhigh      [31]    ; finish the 480 us reset-high time
+    jmp cmd
+byte:
+    set x, 7
+bit:
+    set pins, 0         [5]     ; 6 us low starts the slot
+    out pins, 1         [6]     ; data bit: 1 releases (read slot), 0 holds low
+    in pins, 1          [31]    ; sample at 13 us
+    nop                 [14]
+    set pins, 1         [9]     ; release at 60 us; 10 us recovery
+    jmp x--, bit
+    in null, 24                 ; byte -> bits [7:0], autopush
+.wrap

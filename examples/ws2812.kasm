@@ -1,0 +1,37 @@
+; WS2812/WS2812B LED driver timed by deadlines: every bit starts exactly BIT clocks after the previous one,
+; and back-to-back pixels continue on the same deadline grid (no gap) while the TX FIFO has data.
+;
+; Pins    DOUT = uo0 (side-set).
+; Host    one TX word per LED: 0xGGRRBB00 (green, red, blue, sent MSB first). When the FIFO runs dry the line
+;         stays low, which the LEDs take as the latch/reset once it lasts > 50 us (> 280 us for newer parts).
+; Timing  BIT = 31 clocks = 1.24 us (806 kHz); T0H = 10 clocks (0.40 us), T1H = 20 clocks (0.80 us), so
+;         T0L = 0.84 us and T1L = 0.44 us: all within the datasheet's +-150 ns.
+; Limits  the loader delivers roughly 7000 words/s, but 4 queued pixels last only 120 us, so a strip longer
+;         than 4 LEDs needs a local data source (e.g. the other engine) rather than the host link.
+; Budget  13 words.
+.program ws2812
+.define BIT 31
+.define T0H 10
+.define T1H 20
+.side_set 1
+.side_base uo0
+.shift out left 24
+    set x, BIT          side 0
+    mov p, x            side 0          ; deadline period = one bit
+.wrap_target
+rearm:
+    pull block          side 0          ; idle low (latch) until data arrives
+    mov t, now          side 0
+    waitt               side 0          ; late by design: arms T = now + BIT
+bit:
+    waitt               side 0          ; exact: the bit starts 1 clock after the deadline
+    out x, 1            side 1 [T0H-2]
+    jmp !x, low         side 1          ; T0H clocks high so far
+    nop                 side 1 [T1H-T0H-1]
+low:
+    jmp !osre, bit      side 0          ; more bits in this pixel
+    jmp fifo_avail, more side 0
+.wrap
+more:
+    pull                side 0          ; next pixel without breaking the deadline grid
+    jmp bit             side 0

@@ -1,0 +1,45 @@
+; DMX512 (ANSI E1.11) transmitter: BREAK, MARK-AFTER-BREAK, start code and slots as 8N2 at 250 kbaud.
+; BREAK and MAB are timed with deadlines (WAITT); slot frames go through the line unit (NRZ), so slots are
+; sent back to back whenever the host keeps the FIFO filled (DMX allows idle marks between slots).
+;
+; Pins    TX = uo0, to an RS-485 driver.
+; Host    TX word 0x200 | code: start a new packet (BREAK + MAB) with this start code (0x00 for dimmers).
+;         TX word 0x00-0xFF: the next slot.
+; Timing  BIT = 100 clocks (4.00 us, 250 kbaud exact). BREAK = 2304 clocks (92.2 us, spec >= 92 us at the
+;         transmitter), MAB = 306 clocks (12.2 us, spec >= 12 us). Slot = 44 us.
+; Budget  24 words.
+.program dmx512_tx
+.define TX uo0
+.define BIT 100
+.define BREAK 2300
+.define MAB 300
+.set_base TX 1
+.line_out TX
+.shift out right
+    set pins, 1                 ; mark (idle)
+    cfg bit_period, BIT
+.wrap_target
+    pull block
+    mov x, osr
+    shr x, 9
+    jmp !x, slot
+drain:
+    jmp line_busy, drain        ; let the previous slot finish
+    set pins, 0                 ; BREAK
+    set x, BREAK
+    mov p, x
+    mov t, now
+    waitt                       ; late by design: T = now + BREAK
+    set x, MAB
+    mov p, x
+    waitt                       ; exact end of the BREAK
+    set pins, 1                 ; MARK AFTER BREAK
+    waitt
+slot:
+    mov x, osr
+    and x, 255
+    shl x, 1                    ; start bit
+    or x, 0x600                 ; two stop bits
+    mov osr, x
+    out line, 11                ; LSB first
+.wrap

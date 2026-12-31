@@ -383,3 +383,225 @@ class I2cController:
                 yield from self._bit(op[1])
         while True:
             yield self.drive
+
+
+# ============================================================================ 1-Wire (Maxim AN126, DS18B20 datasheet)
+US = 25          # clocks per microsecond
+
+
+def crc8_maxim(data):
+    """Dallas/Maxim CRC-8, polynomial x^8 + x^5 + x^4 + 1, LSB first (reflected 0x8C), init 0."""
+    crc = 0
+    for byte in data:
+        for i in range(8):
+            mix = (crc ^ (byte >> i)) & 1
+            crc >>= 1
+            if mix:
+                crc ^= 0x8C
+    return crc
+
+
+class OneWireDevice:
+    """A DS18B20-like slave: READ ROM (0x33), SKIP ROM (0xCC), WRITE SCRATCHPAD (0x4E, 3 bytes) and READ
+    SCRATCHPAD (0xBE, 9 bytes with CRC). Timing from the datasheet: reset is recognised after >= 480 us low,
+    presence pulse after 30 us (tPDH 15-60) for 120 us (tPDL 60-240), write slots are sampled 30 us after the
+    falling edge (window 15-60), and a 0 is sent by holding the line low for 30 us from the falling edge.
+    step(bus) returns True while the device pulls the line low (applied from the next clock)."""
+
+    def __init__(self, rom):
+        self.rom = list(rom) + [crc8_maxim(rom)]
+        self.scratch = [0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
+        self.prev = 1
+        self.low_since = None
+        self.t = 0
+        self.pull_until = -1
+        self.presence_at = None
+        self.slot_sample = None
+        self.rx_bits, self.tx_bits = [], []
+        self.mode = "idle"          # idle | rom | func | wscratch | tx
+        self.need = 0
+        self.received = []          # every byte the master wrote, per reset
+        self.resets = []            # reset low durations in clocks
+
+    def step(self, bus):
+        t = self.t = self.t + 1
+        if self.prev == 1 and bus == 0:
+            self.low_since = t
+            if self.mode != "idle" and t > self.pull_until:      # a slot begins
+                if self.mode == "tx":
+                    b = self.tx_bits.pop(0)
+                    if not b:
+                        self.pull_until = t + 30 * US
+                    if not self.tx_bits:
+                        self.mode = "idle"
+                else:
+                    self.slot_sample = t + 30 * US
+        if self.prev == 0 and bus == 1 and self.low_since is not None:
+            low = t - self.low_since
+            if low >= 480 * US and t > self.pull_until:
+                self.resets.append(low)
+                self.presence_at = t + 30 * US
+                self.mode, self.rx_bits, self.slot_sample = "rom", [], None
+                self.received.append([])
+        if self.presence_at == t:
+            self.pull_until = t + 120 * US
+            self.presence_at = None
+        if self.slot_sample == t:
+            self.slot_sample = None
+            self._bit(bus)
+        self.prev = bus
+        return t < self.pull_until
+
+    def _bit(self, b):
+        self.rx_bits.append(b)
+        if len(self.rx_bits) < 8:
+            return
+        byte = sum(v << i for i, v in enumerate(self.rx_bits))
+        self.rx_bits = []
+        self.received[-1].append(byte)
+        if self.mode == "rom":
+            if byte == 0x33:
+                self._send(self.rom)
+            elif byte == 0xCC:
+                self.mode = "func"
+            else:
+                self.mode = "idle"
+        elif self.mode == "func":
+            if byte == 0x4E:
+                self.mode, self.need = "wscratch", 3
+            elif byte == 0xBE:
+                self._send(self.scratch + [crc8_maxim(self.scratch)])
+            else:
+                self.mode = "idle"
+        elif self.mode == "wscratch":
+            idx = 2 + (3 - self.need)
+            self.scratch[idx] = byte
+            self.need -= 1
+            if not self.need:
+                self.mode = "idle"
+
+    def _send(self, data):
+        self.tx_bits = [(v >> i) & 1 for v in data for i in range(8)]
+        self.mode = "tx"
+
+
+def onewire_slots(bus, start):
+    """Decode a 1-Wire bus trace into ("R", low_clocks) resets and ("S", low_clocks, sampled_bit_at_15us)."""
+    out, k = [], start
+    while k < len(bus):
+        if bus[k - 1] == 1 and bus[k] == 0:
+            j = k
+            while j < len(bus) and bus[j] == 0:
+                j += 1
+            low = j - k
+            if low >= 480 * US:
+                out.append(("R", low, k))
+            else:
+                out.append(("S", low, k))
+            k = j
+        k += 1
+    return out
+
+
+# ============================================================================ WS2812 (Worldsemi WS2812B datasheet)
+def ws2812_decode(trace, start, clk=CLK):
+    """Decode pulses: high 0.25-0.55 us = 0, 0.65-0.95 us = 1 (datasheet T0H 0.4 / T1H 0.8 us +-150 ns).
+    A low gap of >= 50 us latches. Returns (frames, periods): frames = list of [GRB words] between latches,
+    periods = bit periods (rise to rise) inside frames, in clocks."""
+    frames, cur, bits, periods = [], [], [], []
+    k, last_rise = start, None
+    while k < len(trace):
+        if trace[k - 1] == 0 and trace[k] == 1:
+            if last_rise is not None:
+                gap = k - last_rise
+                if gap >= 50e-6 * clk:
+                    assert not bits, f"latch in the middle of a pixel ({len(bits)} bits)"
+                    if cur:
+                        frames.append(cur)
+                    cur = []
+                else:
+                    periods.append(gap)
+            j = k
+            while j < len(trace) and trace[j] == 1:
+                j += 1
+            high = (j - k) / clk
+            if 0.25e-6 <= high <= 0.55e-6:
+                bits.append(0)
+            elif 0.65e-6 <= high <= 0.95e-6:
+                bits.append(1)
+            else:
+                raise AssertionError(f"pulse of {high * 1e6:.2f} us at clock {k}")
+            if len(bits) == 24:
+                cur.append(sum(b << (23 - i) for i, b in enumerate(bits)))
+                bits = []
+            last_rise = k
+            k = j
+        k += 1
+    if cur:
+        frames.append(cur)
+    return frames, periods
+
+
+# ============================================================================ UART with a 9th bit
+def parity(v):
+    return bin(v).count("1") & 1
+
+
+def uart_decode9(trace, bit, start=1):
+    """Asynchronous serial decoder: falling edge on an idle-high line = start bit; sample at mid-bit;
+    returns [(value_of_9_bits, stop_bit, start_clock)]. Bits are LSB first."""
+    out, i = [], max(start, 1)
+    while i < len(trace):
+        if trace[i - 1] == 1 and trace[i] == 0:
+            mid = i + bit // 2
+            if mid + 10 * bit >= len(trace):
+                break
+            assert trace[mid] == 0, f"start bit glitch at {i}"
+            v = sum(trace[mid + (k + 1) * bit] << k for k in range(9))
+            out.append((v, trace[mid + 10 * bit], i))
+            i = mid + 10 * bit
+        i += 1
+    return out
+
+
+def uart_wave9(frames, bit, idle=50):
+    """Waveform for frames given as (9-bit value, stop_bit) with `bit` clocks per bit (may be fractional)."""
+    w = [1] * idle
+    t = 0.0
+    for v, stop in frames:
+        levels = [0] + [(v >> k) & 1 for k in range(9)] + [stop, 1, 1]
+        for lv in levels:
+            t += bit
+            n = int(round(t)) - 0
+            w += [lv] * (n - (len(w) - idle))
+    return w + [1] * idle
+
+
+# ============================================================================ DMX512 (ANSI E1.11)
+def dmx_decode(trace, start, bit=100):
+    """Returns packets [(break_clocks, mab_clocks, [start code, slots...])]. A BREAK is a low of >= 88 us;
+    slots are 8N2 frames (both stop bits must be high)."""
+    packets, k = [], start
+    while k < len(trace):
+        if trace[k - 1] == 1 and trace[k] == 0:
+            j = k
+            while j < len(trace) and trace[j] == 0:
+                j += 1
+            low = j - k
+            if low >= 88 * US:
+                m = j
+                while m < len(trace) and trace[m] == 1:
+                    m += 1
+                packets.append([low, m - j, []])
+                k = m
+                continue
+            assert packets, "frame before the first BREAK"
+            mid = k + bit // 2
+            if mid + 10 * bit >= len(trace):
+                break
+            v = sum(trace[mid + (i + 1) * bit] << i for i in range(8))
+            assert trace[mid + 9 * bit] == 1 and trace[mid + 10 * bit] == 1, "missing stop bits"
+            packets[-1][2].append(v)
+            k = mid + 10 * bit
+        k += 1
+    return packets

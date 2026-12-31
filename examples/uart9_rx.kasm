@@ -17,7 +17,7 @@
 .define RX ui0
 .line_in RX
 .shift in right
-    cfg enc_mode, nrz           ; explicit: the power-on value is raw 0, not "NRZ" by name
+    cfg enc_mode, nrz           ; explicit, although NRZ is also the power-on value
     cfg bit_period, BIT
 .wrap_target
 idle:

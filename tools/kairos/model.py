@@ -65,7 +65,7 @@ class LineUnit:
         self.crc_enable = 0
         self.stuff_len = 0
         self.stuff_mode = 0
-        self.enc = 0
+        self.enc = E["enc_mode"]["nrz"]    # power-on encoding is NRZ by name, whatever its number
         self.period = 0
         self.crc_written = False
         self.reset_state()
@@ -600,8 +600,22 @@ class Chip:
         words = program.words if hasattr(program, "words") else program
         cfg = program.config_words() if hasattr(program, "config_words") else {}
         e.imem = list(words) + [0] * (SPEC["imem_depth"] - len(words))
-        e.cfgw.update(cfg)
+        for cname, word in cfg.items():
+            self.write_cfg(engine, cname, word)
         e.reset()
+
+    def write_cfg(self, engine, cname, word):
+        """Loader write of one config word.
+        [RULE] Writing the word that holds od_mask releases every uio pin whose od_mask bit is 1 in the
+               written word: its output value becomes 1 in the same clock (after, so over, any engine pin
+               write of that clock). A pin made open-drain is never pulled low before its program drives
+               it low."""
+        self.engines[engine].cfgw[cname] = word & M32
+        if "od_mask" in CFGW[cname]:
+            od = _cfg(word, cname, "od_mask")
+            for i in range(8):
+                if (od >> i) & 1:
+                    self.out_val[i] = 1
 
     # ---- pin plumbing
     def _synced(self):

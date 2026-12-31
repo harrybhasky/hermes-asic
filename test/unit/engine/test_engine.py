@@ -139,6 +139,10 @@ async def lockstep(dut, words, cfg, cycles, tag, feed=None, hist=None):
     await load(dut, words, cfg)
     chip = Chip(n_engines=1)
     chip.load(0, RawProgram(words, cfg))
+    # The od release on a cfg2 write (Chip.write_cfg) is done by kairos_core, not by the engine; this bench
+    # has no core, so start the model's pins from the same power-on values as the bench's pin registers.
+    chip.out_val = [0] * 32
+    chip.out_val[SPEC["reserved_pins"]["loader_tx"]] = 1
     chip.now = rtl_state(dut)["now"]
     for k in range(cycles):
         compare(dut, chip, k, tag)

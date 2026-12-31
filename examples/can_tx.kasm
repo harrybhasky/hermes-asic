@@ -27,7 +27,7 @@
     cfg crc_width, 15
     cfg stuff_mode, 1           ; CAN rule: the stuff bit is the complement, after 5 equal bits
     cfg crc_enable, 1           ; CRC follows the transmitted (unstuffed) bits
-    cfg enc_mode, nrz           ; explicit: the power-on value is raw 0, not "NRZ" by name
+    cfg enc_mode, nrz           ; explicit, although NRZ is also the power-on value
     cfg bit_period, BIT
 .wrap_target
     pull block

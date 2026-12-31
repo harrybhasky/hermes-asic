@@ -17,7 +17,7 @@
 .line_out TX
 .shift out right
     set pins, 1                 ; mark (idle)
-    cfg enc_mode, nrz           ; explicit: the power-on value is raw 0, not "NRZ" by name
+    cfg enc_mode, nrz           ; explicit, although NRZ is also the power-on value
     cfg bit_period, BIT
 .wrap_target
     pull block

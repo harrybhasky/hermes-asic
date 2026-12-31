@@ -73,6 +73,7 @@ module kairos_line (
     wire is_nrz   = (enc == KE_ENC_MODE_NRZ[1:0]);
     wire is_nrzi  = (enc == KE_ENC_MODE_NRZI[1:0]);
     wire is_man   = (enc == KE_ENC_MODE_MANCHESTER[1:0]);
+    wire is_nrzx  = is_nrz | is_nrzi;   // RX: NRZ-style sampling (else Manchester), by name, not by bit pattern
     wire p_nz     = |period;
     wire [15:0] p_half = {1'b0, period[15:1]};
 
@@ -133,8 +134,8 @@ module kairos_line (
     wire [16:0] m_ci   = rx_cnt + 17'd1;
     wire        m_lost = (m_ci > {period, 1'b0});
 
-    wire rx_samp = p_nz & (enc[1] ? m_res : n_samp);
-    wire rx_b    = enc[1] ? m_b : n_b;
+    wire rx_samp = p_nz & (is_nrzx ? n_samp : m_res);
+    wire rx_b    = is_nrzx ? n_b : m_b;
     wire rx_acc  = rx_samp & ~rx_drop;                  // a data bit (not a stuff bit) is accepted
 
     wire [3:0] rx_run_u = smode ? ((rx_b == rx_last) ? sat_inc(rx_run) : 4'd1)
@@ -165,10 +166,10 @@ module kairos_line (
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             poly <= 32'd0; wm1 <= 5'd31; crc_r <= 32'd0; crc_en <= 2'd0;
-            stuff_len <= 4'd0; smode <= 1'b0; enc <= 2'd0; period <= 16'd0;
+            stuff_len <= 4'd0; smode <= 1'b0; enc <= KE_ENC_MODE_NRZ[1:0]; period <= 16'd0;
         end else if (soft_reset) begin
             poly <= 32'd0; wm1 <= 5'd31; crc_r <= 32'd0; crc_en <= 2'd0;
-            stuff_len <= 4'd0; smode <= 1'b0; enc <= 2'd0; period <= 16'd0;
+            stuff_len <= 4'd0; smode <= 1'b0; enc <= KE_ENC_MODE_NRZ[1:0]; period <= 16'd0;
         end else begin
             crc_r <= crc_n;
             if (cfg_we) begin
@@ -225,7 +226,7 @@ module kairos_line (
             if (p_nz) begin
                 rx_pv <= 1'b1;
                 rx_p  <= line_in;
-                if (!enc[1]) begin
+                if (is_nrzx) begin
                     rx_sync <= n_sync;
                     rx_cnt  <= n_cnt;
                     if (n_samp && is_nrzi) rx_np <= line_in;

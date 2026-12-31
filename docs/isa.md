@@ -25,6 +25,8 @@ Timing contract: an instruction takes 1 tick plus `delay` ticks. Only instructio
 - Pin reads: ui and uio return the synchronized external pad value (a uio pin you are driving reads back what is on the pad). uo pins and v pins return the value currently driven by the chip, with no synchronizer.
 - The line unit runs on every clock, independent of its engine's clkdiv, enable and halt state, so line bit timing is always in clock cycles. Its TX queue and RX buffer each hold 32 bits; IN LINE, n stalls until n decoded bits are buffered.
 - Inputs pass a 2-flop synchronizer: a pin change at the chip boundary is visible to WAIT/JMP/IN two clocks later. Internal virtual pins (v0-v7) have no synchronizer: a write is visible the next clock.
+- Open-drain release on configuration: a loader write of cfg2 sets the output value of every uio pin whose od_mask bit is 1 in the written word to 1 (released), in the same clock and over any engine write to that pin in that clock. A pin made open-drain is therefore never pulled low before its program drives it low (uio_oe stays 0 for it from the cfg2 write on). Other pins power up with value 0 (uo pins are driven low during reset and loading).
+- The line unit powers up (and soft-resets) with enc_mode = nrz, period 0 (off), no stuffing and CRC off.
 
 ## Instructions
 
@@ -345,7 +347,7 @@ CFG LINE fields. Multi-part values are written low part first.
 | Bits | Field | Meaning |
 |---|---|---|
 | [15:0] | `clkdiv` | engine ticks every clkdiv clocks (0 and 1 both mean every clock) |
-| [23:16] | `od_mask` | uio pins driven open-drain (0 = drive low, 1 = release) |
+| [23:16] | `od_mask` | uio pins driven open-drain (value 0 = drive low, 1 = release); writing a 1 here releases that pin (value := 1) |
 
 ### `cfg3`
 

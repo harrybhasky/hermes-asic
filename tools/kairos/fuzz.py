@@ -332,7 +332,7 @@ def apply_load_op(chip, op):
     if addr < depth:
         eng.imem[addr] = data & 0xFFFFFFFF
     elif addr < depth + 4:
-        eng.cfgw[f"cfg{addr - depth}"] = data & 0xFFFFFFFF
+        chip.write_cfg(op[1], f"cfg{addr - depth}", data)
 
 
 def run_model(case, chip=None, on_clock=None):

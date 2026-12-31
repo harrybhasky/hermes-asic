@@ -798,3 +798,43 @@ def _swd_case():
 
 
 CASES["swd"] = Case("swd", *_swd_case())
+
+
+# ============================================================================ USB low speed
+def usb_words(pid, data=None, handshake=False):
+    data = data or []
+    w = [pid | len(data) << 8 | handshake << 12]
+    for i in range(0, len(data), 4):
+        w.append(sum(b << (8 * j) for j, b in enumerate(data[i:i + 4])))
+    return w
+
+
+USB_PACKETS = [(0xC3, [0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x40, 0x00]), (0xD2, None),   # DATA0 8 bytes, ACK
+               (0x4B, []), (0x4B, [0xFF, 0xFF, 0xFF, 0x7F]), (0x5A, None)]               # ZLP, stuffing, NAK
+
+
+def _usb_case(bit):
+    def build():
+        dm = example("usb_ls_tx", BIT=bit, ROLE=0, LINE="uo1")
+        dp = example("usb_ls_tx", BIT=bit, ROLE=1, LINE="uo2")
+        b = Bench([dm, dp])
+        t = b.start + 5
+        for pid, data in USB_PACKETS:
+            ws = usb_words(pid, data, handshake=data is None)
+            b.host.push(0, *ws, at=t)
+            b.host.push(1, *ws, at=t)
+            t += bit * 120
+        return b.run(t - b.start + bit * 40)
+
+    def check(r):
+        dm, dp = r.trace(9), r.trace(10)
+        got = P.usb_ls_decode(dp, dm, bit, r.start + 5)
+        assert [(g[0], g[1]) for g in got] == [(p, d or []) for p, d in USB_PACKETS], got
+        assert all(g[2] in (True, None) for g in got), "CRC16"
+        assert all(2 * bit - 2 <= g[3] <= 2 * bit + 2 for g in got), [g[3] for g in got]
+        assert all(g[4] for g in got), "transitions off the bit grid"
+    return build, check, None
+
+
+CASES["usb_ls_tx_24mhz"] = Case("usb_ls_tx_24mhz", *_usb_case(16))
+CASES["usb_ls_tx_25mhz"] = Case("usb_ls_tx_25mhz", *_usb_case(17))

@@ -1053,3 +1053,70 @@ class SwdHost:
             elif tag == "par_trn":
                 out.append(("DATA", cur, (v & 1) == bin(cur).count("1") & 1))
         return out
+
+
+# ============================================================================ USB low speed (USB 2.0 spec ch. 7/8)
+def crc16_usb(data):
+    """CRC-16/USB as catalogued: reflected poly 0xA001, init 0xFFFF, xorout 0xFFFF ("123456789" -> 0xB4C8).
+    The result is transmitted LSB first."""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc ^ 0xFFFF
+
+
+def usb_ls_decode(dp, dm, bit, start):
+    """Low-speed receiver on per-clock D+/D- traces. J = (D+ 0, D- 1), K = (1, 0), SE0 = (0, 0); SE1 is an
+    error. Packets start with the first K after idle; bits are sampled mid-bit from that edge; NRZI (J/K
+    change = 0), bit unstuffing (a 0 must follow six 1s), SYNC = 00000001, PID with its complement, CRC-16
+    for DATA PIDs, EOP = SE0 for ~2 bits then J. Returns [(pid, data_bytes, crc_ok, se0_clocks, on_grid)]."""
+    n = len(dp)
+    out, k = [], start
+    for i in range(start, n):
+        assert not (dp[i] and dm[i]), f"SE1 at clock {i}"
+    while k < n:
+        if not (dp[k] == 1 and dm[k] == 0 and dp[k - 1] == 0 and dm[k - 1] == 1):
+            k += 1
+            continue
+        sof = k
+        raw, prev, i = [], 0, 0            # previous state J; level 1 = K on D+
+        while True:
+            t = sof + i * bit + bit // 2
+            if dp[t] == 0 and dm[t] == 0:
+                break                       # SE0: end of packet
+            raw.append(1 if dp[t] == prev else 0)
+            prev = dp[t]
+            i += 1
+        se0_start = sof + i * bit + bit // 2          # the sample that saw SE0; walk back to its start
+        while dp[se0_start - 1] == 0 and dm[se0_start - 1] == 0:
+            se0_start -= 1
+        e = se0_start
+        while e < n and dp[e] == 0 and dm[e] == 0:
+            e += 1
+        assert e < n and dm[e] == 1 and dp[e] == 0, "EOP must end in J"
+        bits, run, skip = [], 0, False
+        for b in raw:
+            if skip:
+                assert b == 0, "stuff bit must be 0"
+                skip, run = False, 0
+                continue
+            bits.append(b)
+            run = run + 1 if b else 0
+            if run == 6:
+                skip = True
+        assert bits[:8] == [0, 0, 0, 0, 0, 0, 0, 1], f"SYNC {bits[:8]}"
+        nbytes = (len(bits) - 8) // 8
+        assert (len(bits) - 8) % 8 == 0, f"{len(bits)} bits"
+        by = [sum(bits[8 + 8 * j + q] << q for q in range(8)) for j in range(nbytes)]
+        pid = by[0]
+        assert (pid & 0xF) == (~pid >> 4) & 0xF, f"PID check {pid:#x}"
+        data, crc_ok = by[1:], None
+        if pid & 0xF in (0x3, 0xB):        # DATA0 / DATA1
+            crc_ok = crc16_usb(data[:-2]) == data[-2] | data[-1] << 8
+            data = data[:-2]
+        edges_ = [x for x in range(sof, se0_start) if dp[x] != dp[x - 1] or dm[x] != dm[x - 1]]
+        out.append((pid, data, crc_ok, e - se0_start, all((x - sof) % bit == 0 for x in edges_)))
+        k = e
+    return out

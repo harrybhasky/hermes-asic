@@ -249,15 +249,15 @@ def gen_program(rng, engine=0, n_engines=2, mix=None, line=None, max_words=56, h
             g.emit(f"cfg crc_enable, {r.choice([1, 2, 2, 0])}", suffix=False)
         g.emit(f"set pins, {r.randrange(2)}", suffix=False)
     pad = 0
-    if high:
-        # the body (max_words at most) must still fit above the padding
+    if high and DEPTH - max_words - 8 > DEPTH // 2 - 16:
+        # the body (max_words at most) must still fit above the padding; skip the padding when it cannot
         pad = r.randrange(DEPTH // 2 - 16, DEPTH - max_words - 8)
         g.emit("jmp body", suffix=False)
         for _ in range(pad):
             g.emit("nop", suffix=False)
         g.lines.append("body:")
     g.lines.append(".wrap_target")
-    budget = r.randrange(4, max_words - 16) + (pad + 1 if high else 0)   # padding does not count
+    budget = r.randrange(4, max_words - 16) + (pad + 1 if pad else 0)   # padding does not count
     while g.words < budget:
         fwd = g.label("f") if r.random() < 0.25 else None
         n = r.randrange(1, 4)

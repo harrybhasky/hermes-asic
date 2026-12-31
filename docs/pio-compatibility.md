@@ -221,7 +221,7 @@ Counts are over the 43 programs above. Cost is relative to the current engine.
      item 2).
    - Removes the 1-clock start-up `jmp` from 4 translated programs (manchester_tx, spi_cpha0_cs, spi_cpha1_cs,
      onewire) and from i2c.
-   - Cost, minimal version ("set PC of engine N" while disabled or enabled): a 6-bit write port into the PC plus
+   - Cost, minimal version ("set PC of engine N" while disabled or enabled): a 7-bit write port into the PC plus
      one loader command, roughly 10-20 cells.
    - Cost, full host exec (run one loader-supplied 32-bit word): the item-2 datapath plus a loader register.
 2. **EXEC: run an instruction from OSR/X** (`mov exec, osr`).

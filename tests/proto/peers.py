@@ -605,3 +605,108 @@ def dmx_decode(trace, start, bit=100):
             k = mid + 10 * bit
         k += 1
     return packets
+
+
+# ============================================================================ CAN 2.0 (Bosch CAN spec 2.0, part A)
+def can_crc15(bits):
+    """CAN CRC as in the spec's pseudo code: CRC_RG = 0; for each bit: CRCNXT = NXTBIT ^ CRC_RG(14);
+    shift left; if CRCNXT: CRC_RG ^= 0x4599."""
+    crc = 0
+    for b in bits:
+        nxt = b ^ ((crc >> 14) & 1)
+        crc = (crc << 1) & 0x7FFF
+        if nxt:
+            crc ^= 0x4599
+    return crc
+
+
+def can_frame_bits(ident, data, rtr=0):
+    """Unstuffed bits of a standard (11-bit id) data frame from SOF to the end of the data field."""
+    bits = [0] + [(ident >> (10 - i)) & 1 for i in range(11)] + [rtr, 0, 0]
+    bits += [(len(data) >> (3 - i)) & 1 for i in range(4)]
+    for byte in data:
+        bits += [(byte >> (7 - i)) & 1 for i in range(8)]
+    return bits
+
+
+def can_decode(trace, bit, start=1):
+    """Decode one frame per SOF from an idle-recessive NRZ trace. Returns
+    [(ident, rtr, data, crc_ok, edges_on_grid)] and asserts on stuffing and form errors."""
+    out, k = [], max(start, 1)
+    while k < len(trace):
+        if not (trace[k - 1] == 1 and trace[k] == 0):
+            k += 1
+            continue
+        sof = k
+        raw = []
+        i = 0
+        while sof + i * bit + bit // 2 < len(trace) and len(raw) < 200:
+            raw.append(trace[sof + i * bit + bit // 2])
+            i += 1
+        # destuff from SOF until the end of the CRC sequence
+        bits, run, last, j = [], 0, None, 0
+        need = None
+        while need is None or len(bits) < need:
+            b = raw[j]
+            j += 1
+            if run == 5:                      # this is a stuff bit: must be the complement
+                assert b != last, f"stuff error at raw bit {j - 1}"
+                run, last = 1, b
+                continue
+            run = run + 1 if b == last else 1
+            last = b
+            bits.append(b)
+            if len(bits) == 19:
+                dlc = sum(bits[15 + i] << (3 - i) for i in range(4))
+                n = min(dlc, 8) if bits[12] == 0 else 0
+                need = 19 + 8 * n + 15
+        tail = raw[j:j + 10]
+        assert tail == [1] * 10, f"CRC delimiter/ACK/EOF not recessive: {tail}"
+        ident = sum(bits[1 + i] << (10 - i) for i in range(11))
+        n = (need - 34) // 8
+        data = [sum(bits[19 + 8 * b + i] << (7 - i) for i in range(8)) for b in range(n)]
+        crc_rx = sum(bits[need - 15 + i] << (14 - i) for i in range(15))
+        crc_ok = crc_rx == can_crc15(bits[:need - 15])
+        frame_end = sof + (j + 10) * bit
+        e = [x for x in edges(trace[:frame_end]) if x >= sof]
+        out.append((ident, bits[12], data, crc_ok, all((x - sof) % bit == 0 for x in e)))
+        k = frame_end
+    return out
+
+
+# ============================================================================ Manchester
+def manchester_bits_of_frame(payload):
+    data = [0x55, 0x55, 0xD5, len(payload)] + list(payload)
+    return [(b >> i) & 1 for b in data for i in range(8)]
+
+
+def manchester_wave(bits, period, thomas=False, idle=0, lead=40, tail=40):
+    """IEEE 802.3: bit b = (not b) in the first half, b in the second half; G.E. Thomas inverted."""
+    w = [idle] * lead
+    t = 0.0
+    for b in bits:
+        first, second = (b, 1 - b) if thomas else (1 - b, b)
+        for lv in (first, second):
+            t += period / 2
+            w += [lv] * (int(round(t)) - (len(w) - lead))
+    return w + [idle] * tail
+
+
+def manchester_decode(trace, period, start, thomas=False):
+    """Decode from the first edge after `start`, taken as a mid-bit edge: value = level a quarter bit
+    after each mid-bit point (IEEE), inverted for Thomas. Stops when no edge is seen for 2 periods.
+    Also returns whether every edge is on the half-bit grid."""
+    e = [x for x in edges(trace) if x >= start]
+    bits, mid = [], e[0]
+    last_edge = e[0]
+    es = set(e)
+    while mid + period // 4 < len(trace):
+        if any(x in es for x in range(mid - period // 4, mid + period // 4 + 1)):
+            last_edge = mid
+        if mid - last_edge > 2 * period:
+            break
+        v = trace[mid + period // 4]
+        bits.append(1 - v if thomas else v)
+        mid += period
+    on_grid = all((x - e[0]) % (period // 2) == 0 for x in e if x < e[0] + len(bits) * period - period // 2)
+    return bits, on_grid

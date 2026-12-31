@@ -518,3 +518,110 @@ def _dmx_case():
 
 
 CASES["dmx512_tx"] = Case("dmx512_tx", *_dmx_case())
+
+
+# ============================================================================ CAN
+def can_words(bits):
+    words = [len(bits) - 1]
+    for i in range(0, len(bits), 32):
+        words.append(sum(b << j for j, b in enumerate(bits[i:i + 32])))
+    return words
+
+
+CAN_FRAMES = [(0x123, [0x11, 0x22, 0x33]), (0x7FF, []), (0x000, [0x00] * 8), (0x555, [0xFF, 0xFF, 0x0F]),
+              (0x0F0, [0xF0, 0x0F, 0xAA, 0x55, 0x00, 0xFF])]
+
+
+def _can_case(bit, frames):
+    def build():
+        b = Bench([example("can_tx", BIT=bit)])
+        for ident, data in frames:
+            b.host.push(0, *can_words(P.can_frame_bits(ident, data)))
+        return b.run(bit * 160 * len(frames) + 500)
+
+    def check(r):
+        got = P.can_decode(r.trace(8), bit, r.start + 1)
+        assert [(g[0], g[2]) for g in got] == [(i, d) for i, d in frames], got
+        assert all(g[3] for g in got), "CRC-15 mismatch"
+        assert all(g[4] for g in got), "edges off the bit grid"
+    return build, check, None
+
+
+CASES["can_tx_1m"] = Case("can_tx_1m", *_can_case(25, CAN_FRAMES))
+CASES["can_tx_fast"] = Case("can_tx_fast", *_can_case(13, CAN_FRAMES))
+
+
+# ============================================================================ Manchester
+def man_words(payload):
+    words = [len(payload)]
+    for i in range(0, len(payload), 4):
+        words.append(sum(b << (8 * j) for j, b in enumerate(payload[i:i + 4])))
+    return words
+
+
+MAN_P1 = [0x00, 0xFF, 0x12, 0x34, 0x56]
+MAN_P2 = [0xA5]
+
+
+def _man_tx_case(bit, enc):
+    thomas = enc == 3
+
+    def build():
+        b = Bench([example("manchester_tx", BIT=bit, ENC=enc, IDLE=int(thomas))])
+        b.host.push(0, *man_words(MAN_P1))
+        b.host.push(0, *man_words(MAN_P2), at=b.start + bit * 8 * 12)
+        return b.run(bit * 8 * 25)
+
+    def check(r):
+        tr = r.trace(8)
+        want = P.manchester_bits_of_frame(MAN_P1)
+        bits, grid = P.manchester_decode(tr, bit, r.start + 1, thomas)
+        assert bits[:len(want)] == want, "first frame"
+        assert grid, "edges must sit on the half-bit grid"
+        assert tr[-1] == int(thomas), "line back at idle"
+        # second frame: decode from its first edge
+        e2 = [x for x in P.edges(tr) if x > r.start + bit * 8 * 12]
+        bits2, _ = P.manchester_decode(tr, bit, e2[0], thomas)
+        want2 = P.manchester_bits_of_frame(MAN_P2)
+        assert bits2[:len(want2)] == want2
+    return build, check, None
+
+
+CASES["manchester_tx_ieee"] = Case("manchester_tx_ieee", *_man_tx_case(50, 2))
+CASES["manchester_tx_thomas"] = Case("manchester_tx_thomas", *_man_tx_case(50, 3))
+
+
+def _man_rx_case(bit, skew):
+    wave = P.manchester_wave(P.manchester_bits_of_frame(MAN_P1), bit * skew, lead=60, tail=4 * bit)
+    wave += P.manchester_wave(P.manchester_bits_of_frame(MAN_P2), bit * skew, lead=0, tail=4 * bit)
+
+    def world():
+        return WaveWorld(wave)
+
+    def build():
+        return Bench([example("manchester_rx", BIT=bit)], world()).run(len(wave) + 50)
+
+    def check(r):
+        assert r.words(0) == [len(MAN_P1)] + MAN_P1 + [len(MAN_P2)] + MAN_P2, [hex(w) for w in r.words(0)]
+    return build, check, world
+
+
+CASES["manchester_rx_fast_sender"] = Case("manchester_rx_fast_sender", *_man_rx_case(50, 0.98))
+CASES["manchester_rx_slow_sender"] = Case("manchester_rx_slow_sender", *_man_rx_case(50, 1.02))
+
+
+def _man_e2e_case(bit, enc):
+    def build():
+        tx = example("manchester_tx", BIT=bit, ENC=enc, IDLE=int(enc == 3), TX="v0")
+        rx = example("manchester_rx", BIT=bit, ENC=enc, RX="v0")
+        b = Bench([tx, rx])
+        b.host.push(0, *man_words(MAN_P1), at=b.start + 5)
+        return b.run(bit * 8 * 15, until=lambda b: len(b.host.rx[1]) == len(MAN_P1) + 1)
+
+    def check(r):
+        assert r.words(1) == [len(MAN_P1)] + MAN_P1
+    return build, check, None
+
+
+CASES["manchester_e2e_ieee_fast"] = Case("manchester_e2e_ieee_fast", *_man_e2e_case(8, 2))
+CASES["manchester_e2e_thomas"] = Case("manchester_e2e_thomas", *_man_e2e_case(50, 3))

@@ -7,9 +7,9 @@
 //   A write in clock k (we=1 during clock k):
 //     - the falling edge in the middle of clock k captures we/waddr into negedge flops (we_n, waddr_n);
 //     - the rising edge that ends clock k captures wdata into wdata_q (posedge flops, as before);
-//     - row r's latch enable is   we_n & (waddr_n == r) & clk   (plain logic, not an ICG cell; synthesis
-//       folds clk into the row decoder, with one non-inverting path from clk per row), so the row is
-//       transparent during the high phase of clock k+1 and closes at its falling edge.
+//     - row r's latch enable is   (we_n & (waddr_n == r)) & clk   : a plain decoder, then one AND cell per
+//       row with clk as the last input (not an ICG cell), so the row is transparent during the high phase
+//       of clock k+1 and closes at its falling edge.
 //   Why this phasing (the earlier ~clk phasing had ~0.5 ns hold violations on every latch D pin):
 //     - write-data hold: wdata_q changes only just after a rising edge, half a cycle after the latch closed;
 //     - write-data setup: wdata_q has the whole high phase (half a cycle) to reach the latch D pins;
@@ -72,10 +72,20 @@ module kairos_imem #(
                 if (!rst_n) wdata_q <= 32'd0;
                 else if (we) wdata_q <= wdata;
             end
+            wire [KISA_IMEM_DEPTH-1:0] row_sel;
             wire [KISA_IMEM_DEPTH-1:0] row_en;
             genvar r;
             for (r = 0; r < KISA_IMEM_DEPTH; r = r + 1) begin : g_row
-                assign row_en[r] = we_n & (waddr_n == r[5:0]) & clk;
+                assign row_sel[r] = we_n & (waddr_n == r[5:0]);
+`ifdef SYNTHESIS
+                // clk meets the select in one explicit AND cell per row, after the decoder. Left to itself,
+                // synthesis folds clk into the middle of the decoder; the clock then reaches the gating
+                // point late through a buffered gated net and the clock-gating hold check failed by 33 ps
+                // at the fast corner (run 53043192777). Here clk comes straight from the clock tree.
+                sg13cmos5l_and2_1 u_row_gate (.A(row_sel[r]), .B(clk), .X(row_en[r]));
+`else
+                assign row_en[r] = row_sel[r] & clk;
+`endif
                 /* verilator lint_off LATCH */
                 // Intentional: this is the latch array (the only latches in the design, see header).
                 always @* begin

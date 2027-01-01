@@ -20,7 +20,7 @@
   "//": "exp/f2 restructures the engine RTL (same cycle behaviour): -19 % worst flop path in a wire-free synthesis estimate.",
   "//": "The unrepaired worst flop path was 37.5 ns (run 53043192777 at 40 ns, where the resizer had nothing to do).",
   "//": "22.222 ns closes with the sign-off SDC (kairos_signoff.sdc): run 53148960117, slow fmax 46.27 MHz. 20 ns did not close (run 53132788197).",
-  "CLOCK_PERIOD": 22.222,
+  "CLOCK_PERIOD": 25,
   "SYNTH_STRATEGY": "AREA 1",
 
   "//": "Kairos timing constraints. kairos_pnr.sdc (placement, CTS, routing) disables the imem latch D->Q arcs and",
@@ -86,6 +86,8 @@
   "//": "Absolute die size",
   "FP_SIZING": "absolute",
 
+  "//": "GRT_ADJUSTMENT 0.15 (default 0.3): af41b5d routed with congestion (GRT-0115; GRT-0704 suggested a lower adjustment) and detoured critical nets to 0.3-0.5 pF. Detailed routing has had 0 DRC errors.",
+  "GRT_ADJUSTMENT": 0.15,
   "GRT_ALLOW_CONGESTION": 1,
 
   "IO_PIN_H_LENGTH": 2,

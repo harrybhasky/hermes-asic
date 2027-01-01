@@ -1,0 +1,108 @@
+# 4. Flexibility evidence: the PIO census
+
+The judges' first question is whether the chip can run protocols it was not designed for. We answer it with
+code we did not write. The RP2040 and RP2350 have PIO blocks, and people have published thousands of PIO
+programs. We collected every one GitHub code search returns and ran each through three checks, with no
+hand editing.
+
+Full method and every table: [docs/pio-census.md](../pio-census.md). Data: `census/results.json`.
+
+## Result
+
+| Step | Count |
+|---|---|
+| Files collected (query `{{ev:census.query}}`, {{ev:census.collected_at}}) | {{ev:census.raw_files}} from {{ev:census.repos}} repositories |
+| Distinct programs | {{ev:census.unique_programs}} |
+| Valid: the official pioasm {{ev:census.pioasm_version}} assembles them | **{{ev:census.valid}}** (the denominator below) |
+| **Tier A**: translate unmodified and fit in {{ev:isa.imem_depth}} words | **{{ev:census.tier_a}} ({{ev:census.tier_a_pct}})** |
+| **Tier B**: match the PIO reference on every clock, on all {{ev:census.seeds}} random-stimulus seeds | **{{ev:census.b_match}} ({{ev:census.b_match_pct}})** |
+| ... of which some pin, IRQ or FIFO word actually moved | **{{ev:census.b_active_match}} ({{ev:census.b_active_match_pct}})** |
+| **RTL**: translated programs where `kairos_core` equals the model every clock | **{{ev:census.rtl_all_pass}} of {{ev:census.rtl_all_total}}** |
+
+Tier B counts {{ev:census.b_exact}} exact matches and {{ev:census.b_offset}} where Kairos runs 1-2 clocks ahead from
+one `out` on. That offset is a documented start-up stall: PIO stalls one cycle on an `out` with an empty OSR
+under autopull, Kairos does not. It is {{ev:census.b_match_pct_of_a}} of the translatable programs.
+
+Weighted by how often each program occurs on GitHub ({{ev:census.valid_weighted}} occurrences), Tier A is
+{{ev:census.tier_a_weighted_pct}} and Tier B {{ev:census.b_match_weighted_pct}}.
+
+## Method, in brief
+
+**Collection.** The GitHub code-search API, read-only. The file-size range was bisected so no query hit the
+1,000-result cap. Each file was downloaded at the commit the index holds. No collected code was executed: files
+are read as text by pioasm, the translator and the census parser.
+
+**Deduplication.** Comments, blank lines and the program name are removed and whitespace is collapsed before
+hashing, so renamed copies merge. Each distinct program is evaluated once, from its first occurrence.
+
+**Tier A.** A `.pio` file does not say which pins or shift settings its C code uses. The census infers a
+plausible setup from the instructions and the literal settings in the file's `% c-sdk` block, then places the
+pin groups on Kairos's {{ev:chip.protocol_pins}} pins. The translation must assemble and fit.
+
+**Tier B.** The reference `tools/pio_ref.py` runs **pioasm's machine code** for the program. Kairos runs the
+translation on the model. Both get the same stimulus: {{ev:census.seeds}} seeds of {{ev:census.cycles_per_seed}}
+clocks each, from fast-toggling inputs with a full FIFO to a starved FIFO with rare input changes. IRQ flags
+the program waits on are set at random. Every clock, the output enable and level of every usable pin, the
+8 IRQ flags and the RX FIFO words are compared.
+
+**RTL.** Every translatable program runs through `test/lockstep` on the real `kairos_core` RTL with the latch
+program memory, for {{ev:census.rtl_all_cycles}} clocks of random pads and host traffic. RTL equals model, and Tier B
+says model equals reference. This is transitive: the RTL is not run against the reference directly.
+
+## Why programs fail
+
+Tier A refusals ({{ev:census.tier_a_fail}} of {{ev:census.valid}}):
+
+{{ev:census.table.tier_a_fail}}
+
+The largest group is the pin limit. Kairos can read at most 8 contiguous inputs and drive at most 12
+contiguous outputs, because the loader's two pins break the runs. Most of these programs are parallel buses:
+ROM and RAM emulators, 16-bit displays, logic analysers. `mov ... status` with a FIFO-level compare,
+RP2350-only features and `out exec` are ISA gaps, listed in chapter 9.
+
+Tier B outcomes ({{ev:census.b_run}} translatable programs):
+
+{{ev:census.table.tier_b}}
+
+"Explained" classes are assigned by rules, from the translator's own timing flags and static features such as
+FIFO join. Only a few were inspected by hand. The single unexplained program writes `side 0 [9]` without a
+`.side_set`; pioasm leaks the side value into the delay field and the translator does not. It is a
+disagreement on ill-formed source, not Kairos behaviour.
+
+Not valid pioasm ({{ev:census.invalid}} distinct programs, excluded from every denominator):
+
+{{ev:census.table.invalid}}
+
+## Threats to validity
+
+- **The reference is our own interpreter.** `pio_ref.py` was written from the datasheet by this project. A
+  misreading shared with the translator or the model would pass Tier B. Mitigations:
+  - it shares no code with the translator or the model;
+  - Tier B feeds it pioasm's machine code, not its own assembler's;
+  - its own assembler agrees with pioasm on {{ev:census.refasm_agree}} of {{ev:census.valid}} valid programs
+    ({{ev:census.refasm_differ}} differ) in words, wrap, origin and side-set configuration;
+  - the curated corpus in `docs/pio-compatibility.md` checks it against protocol decoders.
+
+  No comparison with PIO silicon has been made. We have no RP2040 board.
+- **Inactive programs.** {{ev:census.b_no_activity}} translatable programs moved nothing in any seed, typically
+  because they wait for an IRQ from another state machine or count longer than the run. Their match is vacuous.
+  That is why the headline is {{ev:census.b_active_match_pct}}.
+- **Deduplication.** Normalised text still counts near-duplicates (a changed constant) as different programs.
+  Deduplicated by machine code there are {{ev:census.mc_unique}} programs, and {{ev:census.mc_tier_a}}
+  ({{ev:census.mc_tier_a_pct}}) translate.
+- **Concentration.** {{ev:census.top2_repos}} hold {{ev:census.top2_programs}} programs between them: generated
+  variant sets. Without them Tier A is {{ev:census.excl_top2_tier_a}} of {{ev:census.excl_top2_valid}}
+  ({{ev:census.excl_top2_tier_a_pct}}). Per repository, the mean translatable fraction is
+  {{ev:census.repo_mean_pct}} over {{ev:census.repos_with_valid}} repositories.
+- **The setup is inferred, not the author's board.** Init sequences, inversions and clock dividers in the C
+  code are not read. A program can translate here and fail with its real setup, and a pin-limit failure might
+  fit a hand-made layout.
+- **Random stimulus has no protocol knowledge.** A match means the two machines behave the same for
+  {{ev:census.seeds}} x {{ev:census.cycles_per_seed}} clocks under this stimulus. Other state machines are
+  replaced by random IRQ events.
+- **Coverage of GitHub.** Code search indexes default branches only, skips most forks and large files, and
+  missed {{ev:census.download_failed}} downloads. GitLab and archives are not covered.
+
+Largest contributors:
+
+{{ev:census.table.top_repos}}

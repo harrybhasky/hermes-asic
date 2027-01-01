@@ -1,0 +1,44 @@
+# 5. Native protocols
+
+The census shows Kairos can run PIO code. The native library shows what it does with its own features:
+deadline waits, the line unit, ALU instructions, open-drain pins and the second engine. The programs are
+`examples/*.kasm`; the full table with rates and limits is [docs/protocols.md](../protocols.md).
+
+## How each program is checked
+
+1. **Model.** `tests/test_protocols.py` runs the program on the model against a reference peer or decoder in
+   `tests/proto/peers.py`. The peers are written from the protocol specifications, not from the programs: an
+   I2C bus analyser with the UM10204 timing limits, a DS18B20-like 1-Wire device, a CAN decoder with its own
+   destuffing and CRC-15, a USB low-speed receiver with CRC-16/USB, an IEEE 1149.1 TAP, an ADIv5 SW-DP, and
+   others. The checks cover data and timing: bit periods, edge grids, setup times, specification minimums. The
+   peers' checksums are tied to published check values.
+2. **RTL.** `test/lockstep` replays the recorded stimulus on `kairos_core`, compares RTL and model every clock,
+   then runs the same protocol checks on the RTL pin trace.
+
+{{ev:native.programs}} programs, {{ev:native.model_cases_pass}} of {{ev:native.model_cases_total}} model cases pass,
+and {{ev:native.rtl_cases_pass}} cases pass in RTL lockstep (run at {{ev:lockstep.protocols_commit}}). No program
+uses more than {{ev:native.max_words}} of its {{ev:isa.imem_depth}} words.
+
+{{ev:native.table}}
+
+Some cases drive two programs at once (engine to engine over the virtual pins), so they count for both rows.
+The full-length `nec_tx` frame is too long to simulate in RTL, so the RTL runs a time-scaled copy and the
+full-scale case runs on the model only.
+
+## What the library shows
+
+- **Deadline timing.** The UART, DMX, WS2812 and NEC programs put every edge on an exact clock grid. The tests
+  check the grid, not just the decoded bytes.
+- **Line unit.** `can_tx` stuffs from SOF through the end of the CRC and appends CRC-15 in hardware.
+  `usb_ls_tx` produces SYNC, NRZI, stuffing, CRC-16 and SE0 EOP on an exact differential pair.
+- **Two engines.** SPI, I2C, UART and Manchester each have an engine-to-engine case: one engine is the
+  controller, the other the target, and the host checks both sides.
+- **Open drain.** I2C, 1-Wire and PS/2 use per-pin open drain. A bug where an open-drain pin was pulled low
+  between configuration and the program's first write was found by these tests and fixed in RTL and model.
+
+## What it does not show
+
+- USB low speed needs 16.67 clocks per bit. At {{ev:chip.clock_mhz}} MHz the nearest integer is outside the USB
+  tolerance, so the USB cases assume a 24 MHz project clock. See chapter 9.
+- No program has run on real hardware or against a real USB host, CAN controller or I2C device.
+- Biphase-mark coding (S/PDIF) has no program yet.

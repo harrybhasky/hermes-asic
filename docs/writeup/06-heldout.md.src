@@ -1,0 +1,43 @@
+# 6. Held-out trial
+
+The census uses code written by others. The held-out trial asks a second question: given only the
+documentation, can someone write a protocol that nobody prepared for? The rules were published before the
+draw, so we could not choose easy protocols after the fact.
+
+Files: `heldout/COMMITMENT.md`, `heldout/POOL.md`, `heldout/draw.py`.
+
+## Commitment
+
+- **Pool.** {{ev:heldout.pool_size}} protocols, each with a public specification and none with a program in the
+  repository at commit time. SHA-256 of `POOL.md`: {{ev:heldout.pool_sha}} (checked by `draw.py` before it draws,
+  and by `render_claims.py` before this page is built).
+- **Randomness.** drand quicknet round {{ev:heldout.drand_round}}, emitted {{ev:heldout.drand_time}}. It was
+  committed on {{ev:heldout.commit_date}}, before anyone could know its value.
+- **Draw.** The {{ev:heldout.draw_n}} protocols with the smallest SHA-256(randomness ‖ ":" ‖ id). Anyone can
+  rerun it: `python heldout/draw.py`.
+
+## Rules
+
+1. The ISA is frozen at the git tag `isa-freeze` before the draw. Any later RTL change is listed with its effect
+   on the trial.
+2. Each protocol is written by a fresh AI session on a separate machine with no repository history. It may read
+   only `docs/isa.md`, `docs/loader-protocol.md`, `docs/info.md` and `heldout/`, and may run the assembler and
+   model as black boxes. It logs every file it opened.
+3. Each protocol is checked by a decoder or peer written from the public specification, not from Kairos code.
+4. Every drawn protocol is reported: pass, partial or fail, the number of attempts, and every ISA limit hit.
+   None is dropped or replaced.
+5. Passing programs are replayed on the RTL and on the gate-level netlist.
+
+## Results
+
+Drawn: {{ev:heldout.drawn}}
+
+| Outcome | Count |
+|---|---|
+| Pass | {{ev:heldout.pass}} |
+| Partial | {{ev:heldout.partial}} |
+| Fail | {{ev:heldout.fail}} |
+| Passing programs that also pass RTL lockstep | {{ev:heldout.rtl_pass}} |
+| Passing programs that also pass gate level | {{ev:heldout.gl_pass}} |
+
+Per-protocol notes, attempts and ISA limits: PENDING (written after the draw into `heldout/<id>/`).

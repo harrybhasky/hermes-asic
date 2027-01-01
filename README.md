@@ -1,5 +1,7 @@
 # hermes-asic-janestreet
 
+**Write-up: [docs/writeup/](docs/writeup/README.md).** Kairos runs code written for another chip: of the public RP2040/RP2350 PIO programs on GitHub, most translate to Kairos unmodified and match an independent PIO reference clock by clock. [Summary and headline numbers](docs/writeup/01-summary.md) · [the PIO census](docs/writeup/04-pio-census.md) · [evidence index](docs/writeup/EVIDENCE.md).
+
 This is my entry for Jane Street's [protocol emulator ASIC challenge](https://blog.janestreet.com/protocol-emulator-asic-competition/). If they like your design, they pay to get it fabricated on a Tiny Tapeout shuttle, which is honestly the main reason I'm doing this. Getting a real chip I designed back in the mail sounds insane.
 
 ## what I'm trying to build

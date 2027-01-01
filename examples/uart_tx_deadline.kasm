@@ -1,7 +1,7 @@
 ; 8N1 UART transmitter timed by deadlines instead of counted instructions.
 ; Every edge lands exactly BIT clocks after the previous one, whatever the instructions in between cost.
 .program uart_tx_deadline
-.define BIT 434                 ; 50 MHz / 115200 = 434.03
+.define BIT 391                 ; 45 MHz / 115200 = 390.63: 391 = 115090 baud (-0.096 %)
 .set_base uo0 1
 .out_base uo0 1
 .shift out right auto 8

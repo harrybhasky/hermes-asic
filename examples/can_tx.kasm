@@ -10,12 +10,13 @@
 ;         (SOF = bit 0 of the first word). Push a frame in one loader PUSH (<= 4 words: K <= 96).
 ; Wire    SOF..data (stuffed) + CRC-15 (stuffed) + CRC delimiter, ACK slot, ACK delimiter, 7 EOF bits and
 ;         3 intermission bits, all recessive (the ACK slot is left for receivers to overwrite).
-; Timing  BIT = 25 clocks = 1 Mbit/s. The CRC is pushed a few clocks after tx_empty rises, early in the last
-;         data bit, so BIT >= 10 works (2.5 Mbit/s; 9 fails); tested at BIT = 25, 13 and 10. (Before the
-;         tx_empty bit the program read its own pin back through the line receiver and needed BIT >= 13.)
+; Timing  BIT = 45 clocks = 1 Mbit/s exact at 45 MHz. The CRC is pushed a few clocks after tx_empty rises,
+;         early in the last data bit, so BIT >= 10 works (4.5 Mbit/s of clock headroom; 9 fails); tested at
+;         BIT = 45, 13 and 10. (Before the tx_empty bit the program read its own pin back through the line
+;         receiver and needed BIT >= 13.)
 ; Budget  31 words.
 .program can_tx
-.define BIT 25
+.define BIT 45
 .define TX uo0
 .set_base TX 1
 .line_out TX

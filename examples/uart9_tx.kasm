@@ -5,11 +5,12 @@
 ; Pins    TX = uo0 (line out; SET drives the idle level).
 ; Host    TX word: bits [7:0] data, bit 8 = 9th bit (9-bit mode) or 0 (parity modes).
 ; Config  PAR_EN = 1, ODD = 0: 8E1.   PAR_EN = 1, ODD = 1: 8O1.   PAR_EN = 0, ODD = 0: 9N1 (bit 8 from host).
-; Timing  BIT = 217 clocks: 115207 baud (+0.006 %). 21 instructions per frame, so any BIT >= 2 keeps the
-;         line busy back to back (tested at BIT = 217, 4 and 3; 3 = 8.3 Mbaud).
+; Timing  BIT = 391 clocks at 45 MHz: 115090 baud (-0.096 %; 390.6 clocks would be exact). 21 instructions
+;         per frame, so any BIT >= 2 keeps the line busy back to back (tested at BIT = 391, 4 and 3;
+;         3 = 15 Mbaud).
 ; Budget  24 words.
 .program uart9_tx
-.define BIT 217
+.define BIT 391
 .define PAR_EN 1
 .define ODD 0
 .define TX uo0

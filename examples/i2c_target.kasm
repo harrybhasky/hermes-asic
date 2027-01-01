@@ -6,8 +6,9 @@
 ;         TX words: the bytes to return when the controller reads, bits [7:0], one per byte (0xFF if the
 ;         FIFO is empty). A controller NACK ends the read.
 ; Timing  all decisions are taken on synchronized pins (2 clocks). Tested against a reference controller with
-;         SCL low = high = 2*tq clocks: works for tq >= 6 (SCL low 12 clocks = 0.48 us, ~1 MHz), fails at
-;         tq = 5. So it keeps up with Standard, Fast and (at its 0.5 us tLOW minimum) Fast-mode Plus.
+;         SCL low = high = 2*tq clocks: works for tq >= 6 (SCL low 12 clocks = 0.27 us at 45 MHz, 1.9 MHz),
+;         fails at tq = 5. So it keeps up with Standard, Fast and Fast-mode Plus (tested at 99.6 kHz,
+;         375 kHz and 937.5 kHz: tq = 113, 30 and 12).
 ;         START/repeated START/STOP are recognised where the first bit of a byte would be (as the protocol
 ;         allows); a STOP inside a byte is not detected.
 ; Budget  49 words.

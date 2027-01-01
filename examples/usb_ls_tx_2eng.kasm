@@ -11,13 +11,12 @@
 ; Host    push the same words to both engines: header = PID byte [7:0] | N << 8 (data bytes, 0-8) |
 ;         1 << 12 for a handshake packet (ACK/NAK/STALL: SYNC + PID only); then ceil(N/4) data words, LSB byte
 ;         first.
-; Timing  BIT = 16 clocks: 1.5 Mbit/s exactly with a 24 MHz project clock. At the nominal 25 MHz the nearest
-;         is BIT = 17 (1.471 Mbit/s, -1.96 %), outside USB's +-1.5 % low-speed tolerance: the TT clock must be
-;         set to 24 MHz (or 12/48/...) for USB. The CRC is pushed 4-5 clocks after the last data bit is
-;         decoded, which is BIT/2 + 2 into the bit: BIT >= 13 works, 12 fails (tested at 16, 17 and 13).
+; Timing  BIT = 30 clocks: 1.5 Mbit/s exactly at the 45 MHz project clock (0 % against USB's +-1.5 %
+;         low-speed tolerance). The CRC is pushed 4-5 clocks after the last data bit is decoded, which is
+;         BIT/2 + 2 into the bit: BIT >= 13 works, 12 fails (tested at 30, 16 and 13).
 ; Budget  51 words (fits 64).
 .program usb_ls_tx_2eng
-.define BIT 16
+.define BIT 30
 .define ROLE 0
 .define LINE uo1
 .set_base LINE 1

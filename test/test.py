@@ -28,7 +28,7 @@ TX_CLKDIV = 2               # engine UART: 8 ticks per bit x clkdiv 2 = 16 clock
 def uart_tx_program(pin):
     src = (ROOT / "examples" / "uart_tx.kasm").read_text()
     src = src.replace(".side_base uo0", f".side_base {pin}").replace(".out_base  uo0 1", f".out_base  {pin} 1")
-    src = src.replace(".clkdiv 54", f".clkdiv {TX_CLKDIV}")
+    src = src.replace(".clkdiv 49", f".clkdiv {TX_CLKDIV}")
     assert f".side_base {pin}" in src and f".clkdiv {TX_CLKDIV}" in src
     return assemble(src, f"uart_tx_{pin}")
 

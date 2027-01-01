@@ -5,11 +5,11 @@
 ; Pins    TX = uo0 (line out). Idles at IDLE (0 for IEEE: the preamble's first half-bit is then idle level,
 ;         so the first edge is a mid-bit edge a receiver can lock to; use IDLE 1 with enc_manchester_inv).
 ; Host    word 0: payload length n (1-255). Then ceil(n/4) words, 4 payload bytes each, LSB byte first.
-; Timing  BIT = 50 clocks = 500 kbit/s (every edge on a 25-clock half-bit grid). Instruction overhead per
+; Timing  BIT = 90 clocks = 500 kbit/s at 45 MHz (every edge on a 45-clock half-bit grid). Instruction overhead per
 ;         byte is 2 clocks against 8 * BIT, so BIT >= 2 keeps up; the receiver sets the practical limit.
 ; Budget  21 words.
 .program manchester_tx
-.define BIT 50
+.define BIT 90
 .define ENC enc_manchester
 .define IDLE 0
 .define TX uo0

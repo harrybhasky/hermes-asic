@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT / "tools" / "host"))
 from kairos.asm import assemble  # noqa: E402
 import kairos_host as kh  # noqa: E402
 
-CLK_NS = 25                 # 40 MHz, info.yaml clock_hz 40000000
-LOADER_BIT = 80             # loader UART: 80 clocks per bit (src/project.v) = 500 kbaud at 40 MHz
+CLK_PS = 22222              # 45 MHz, info.yaml clock_hz 45000000
+LOADER_BIT = 90             # loader UART: 90 clocks per bit (src/project.v) = 500 kbaud at 45 MHz
 TX_CLKDIV = 2               # engine UART: 8 ticks per bit x clkdiv 2 = 16 clocks per bit
 
 
@@ -113,7 +113,7 @@ async def decode_uart(dut, bit_index, nbytes, bit_clks):
 
 @cocotb.test()
 async def test_load_and_run_two_engines(dut):
-    cocotb.start_soon(Clock(dut.clk, CLK_NS, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, CLK_PS, unit="ps").start())
     dut.ena.value = 1
     dut.ui_in.value = 1 << 3          # loader RX idles high
     dut.uio_in.value = 0

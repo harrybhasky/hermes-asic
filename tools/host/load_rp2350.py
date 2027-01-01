@@ -17,8 +17,8 @@ import time
 from machine import UART, Pin
 
 PROTO_VERSION = 1
-CLKS_PER_BIT = 80          # src/project.v loader divider: 40000000 // 80 = 500000 baud
-CLOCK_HZ = 40000000        # info.yaml clock_hz
+CLKS_PER_BIT = 90          # src/project.v loader divider: 45000000 // 90 = 500000 baud
+CLOCK_HZ = 45000000        # info.yaml clock_hz
 SYNC_REQ = 0xA5
 SYNC_RSP = 0x5A
 BURST = 4

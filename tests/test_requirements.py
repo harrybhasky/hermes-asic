@@ -27,7 +27,7 @@ def test_info_yaml_required_fields():
     assert INFO["yaml_version"] == 6
     for key in ("title", "author", "description", "language"):
         assert str(p[key]).strip(), key
-    assert isinstance(p["clock_hz"], int) and p["clock_hz"] == 40_000_000
+    assert isinstance(p["clock_hz"], int) and p["clock_hz"] == 45_000_000
 
 
 def test_tiles_are_8x4():

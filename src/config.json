@@ -16,9 +16,10 @@
   "PL_TARGET_DENSITY_PCT": 60,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
-  "//": "The value is in nanoseconds, so 20ns == 50MHz. Kairos: 25 ns = 40 MHz (info.yaml clock_hz 40000000). exp/f1 used 30 ns;",
+  "//": "The value is in nanoseconds, so 20ns == 50MHz. Kairos: 22.222 ns = 45 MHz (info.yaml clock_hz 45000000). exp/f1 used 30 ns, exp/f2 25 ns;",
   "//": "exp/f2 restructures the engine RTL (same cycle behaviour): -19 % worst flop path in a wire-free synthesis estimate.",
   "//": "The unrepaired worst flop path was 37.5 ns (run 53043192777 at 40 ns, where the resizer had nothing to do).",
+  "//": "22.222 ns closes with the sign-off SDC (kairos_signoff.sdc): run 53148960117, slow fmax 46.27 MHz. 20 ns did not close (run 53132788197).",
   "CLOCK_PERIOD": 22.222,
   "SYNTH_STRATEGY": "AREA 1",
 

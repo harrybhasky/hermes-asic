@@ -365,7 +365,7 @@ def _verdict(case, oc):
     if oc.match and not oc.shift:
         return "exact", "Every pin, IRQ flag and RX word matches on every clock."
     if oc.match:
-        return "shifted", f"Same waveform, with Kairos {oc.shift} clock{'s' * (oc.shift > 1)} earlier."
+        return "shifted", f"Kairos runs {oc.shift} clock{'s' * (oc.shift > 1)} earlier."
     if case.known_gap:
         return "gap", case.known_gap
     return "diverges", oc.detail

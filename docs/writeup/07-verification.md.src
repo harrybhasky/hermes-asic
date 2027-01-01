@@ -1,0 +1,67 @@
+# 7. Verification
+
+The rule: a claim counts only if a named check tests it and the result is in the repository. Status per claim:
+[docs/verification.md](../verification.md). Test results quoted here were recorded at {{ev:tests.pytest_commit}}
+on {{ev:tests.evidence_date}} (`evidence/runs.json`).
+
+## The chain of checks
+
+```mermaid
+flowchart LR
+  yaml["isa/isa.yaml"] -->|gen_isa.py| gen["RTL constants<br/>assembler tables<br/>docs/isa.md"]
+  gen --> model["Python model<br/>(the spec)"]
+  gen --> rtl["RTL"]
+  pio["pioasm machine code"] --> ref["pio_ref.py<br/>(independent PIO)"]
+  ref <-->|"census Tier B:<br/>every clock"| model
+  model <-->|"lockstep:<br/>every pin, every clock"| rtl
+  rtl <-->|"gate-level<br/>PENDING"| gl["netlist"]
+  peers["spec-based peers<br/>and decoders"] --> model
+  peers --> rtl
+```
+
+## Model and toolchain
+
+- `pytest tests`: {{ev:tests.pytest_pass}} of {{ev:tests.pytest_total}} pass, {{ev:tests.pytest_fail}} fail. This
+  covers encode/decode round trips, assembler errors, exact instruction timing, deadline edge spacing, the
+  line unit against zlib and published CRC values, the native protocols and the PIO translator.
+- **Encoding shuffle** (`tests/test_isa_shuffle.py`): {{ev:tests.shuffle_encodings_pass}} of
+  {{ev:tests.shuffle_encodings_total}} re-encoded ISAs pass every check (whole suite, example waveforms, RTL
+  compile); {{ev:tests.shuffle_xfail}} known failures. Chapter 3 explains what it proves.
+
+## RTL lockstep
+
+`test/lockstep` runs `kairos_core` (latch program memory, as shipped) against the model and compares every pin,
+the halted flags, every engine's PC and the host FIFO data on every clock.
+
+| Stimulus | Result |
+|---|---|
+| Random programs, 2 engines, {{ev:lockstep.fuzz_cycles}} clocks each | {{ev:lockstep.fuzz2_programs}} programs, 0 mismatches |
+| Random programs, 3 engines | {{ev:lockstep.fuzz3_programs}} programs, 0 mismatches |
+| Native protocol cases, with protocol checks on the RTL trace | {{ev:native.rtl_cases_pass}} cases pass |
+| Every translatable census program | {{ev:census.rtl_all_pass}} of {{ev:census.rtl_all_total}} pass |
+
+The unit benches in `test/unit` (engine, line unit, loader) compare each block with its model counterpart in
+the same way. `test/test.py` loads both engines through the UART loader and decodes their output
+independently.
+
+## Formal
+
+PENDING. Planned: per-opcode checks of the engine against the ISA timing contract with SymbiYosys.
+Properties proved: {{ev:formal.proved}} of {{ev:formal.total}}.
+
+## Mutation
+
+PENDING. Planned: mutants planted in the RTL, each run against the suite; a surviving mutant is a missing
+check. Killed: {{ev:mutation.killed}} of {{ev:mutation.total}} ({{ev:mutation.score_pct}}).
+
+## Gate level
+
+PENDING. `test/test.py` on the routed netlist of the submitted design: {{ev:gl.passed}} of {{ev:gl.total}} pass
+(run {{ev:gl.run}}).
+
+## What is not verified
+
+- No silicon comparison for the PIO reference (chapter 4).
+- Lockstep shows RTL equals model. It cannot find a bug the model shares with the RTL. The spec-based peers and
+  the census reference are the checks on the model.
+- Nothing has run on an FPGA or on hardware.

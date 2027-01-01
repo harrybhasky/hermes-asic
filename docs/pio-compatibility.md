@@ -41,7 +41,10 @@ Word counts: the 35 translatable programs grow from 248 PIO words to 275 Kairos 
 - No program grows beyond its PIO size plus its prologue. The largest is quadrature_encoder at 24 words, which
   fits easily in Kairos's 64.
 
-pytest: `tests/test_pio2kairos.py` gives `65 passed`: 43 corpus cases (programs plus clkdiv/CPOL variants and expected-unsupported cases) and 22 translator and reference unit tests. The whole `tests/` suite gives `100 passed`.
+pytest: `tests/test_pio2kairos.py` gives `66 passed`: 43 corpus cases (programs plus clkdiv/CPOL variants and expected-unsupported cases) and 23 translator and reference unit tests. The whole `tests/` suite gives `248 passed`.
+
+The same translator was also run over every public `.pio` file GitHub code search returns, with a default setup
+and random-stimulus differential checks: see [docs/pio-census.md](pio-census.md).
 
 ## 2. How the check works (and why it is independent)
 
@@ -135,7 +138,7 @@ Legend:
 | `[delay]` | `[delay]` | exact | delay after completion, not during a stall, as in PIO |
 | `.wrap_target` / `.wrap` | same | exact | zero-cost; a taken jump at wrap wins in both |
 | `.define [public]`, expressions | evaluated by the translator | exact | `+ - * / \| & ^ << >> ~ ::` |
-| `.origin n` | pinned to address 0 | setup | needed only for computed jumps; n > 0 is padded |
+| `.origin n` | pinned to address 0 | setup | needed only for computed jumps; n > 0 is padded, and the padding holds the prologue and a jump to the entry point |
 | labels, `public` | labels | exact | |
 | `.pio_version`, `.lang_opt` | ignored | | |
 | `.in/.out/.set/.fifo/.mov_status/.clock_div` (v1) | parsed. `.clock_div` → `.clkdiv`. | setup | IN_COUNT masking not mapped. Not used in the corpus. |

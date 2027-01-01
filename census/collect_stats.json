@@ -1,0 +1,11 @@
+{
+ "search_items": 17137,
+ "unique_repo_path_commit": 14466,
+ "downloaded": 14399,
+ "download_failed": 67,
+ "not_pioasm": 169,
+ "manifest_rows": 14230,
+ "collected_at": "2027-01-01",
+ "query": "extension:pio",
+ "truncated_ranges": []
+}

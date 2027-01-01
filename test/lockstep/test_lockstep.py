@@ -64,6 +64,32 @@ async def program(dut):
     await run_case(dut, programs[:NENG], stim, label=",".join(f.name for f in files))
 
 
+@cocotb.test(skip=not os.environ.get("LOCKSTEP_CENSUS"))
+async def census(dut):
+    """LOCKSTEP_CENSUS=list.txt (one .kasm path per line), written by `tools/pio_census.py rtl`: each
+    translated census program on engine 0 with random pads and host traffic for engine 0. Every program is
+    run (a mismatch does not stop the list); per-program results go to LOCKSTEP_CENSUS_OUT (JSON)."""
+    import json
+    files = [pathlib.Path(x) for x in pathlib.Path(os.environ["LOCKSTEP_CENSUS"]).read_text().split() if x]
+    results, first = {}, True
+    for path in files:
+        prog = assemble(path.read_text(), path.name)
+        stim = gen_stimulus(random.Random(path.name), CYCLES or 3000, NENG)
+        for st in stim:
+            st.ops = [(op[0], 0) + tuple(op[2:]) for op in st.ops]
+        try:
+            await run_case(dut, [prog] + [None] * (NENG - 1), stim, label=path.name, start_clock=first)
+            results[path.name] = "pass"
+        except AssertionError as exc:
+            results[path.name] = "FAIL: " + str(exc)[:2000]
+        first = False
+    out = os.environ.get("LOCKSTEP_CENSUS_OUT")
+    if out:
+        pathlib.Path(out).write_text(json.dumps(results, indent=1))
+    bad = [k for k, v in results.items() if v != "pass"]
+    assert not bad, f"{len(bad)} census programs differ between RTL and model: {bad}"
+
+
 @cocotb.test()
 async def protocols(dut):
     """Native protocol cases (tests/proto/cases.py): the stimulus recorded from the model run with reference

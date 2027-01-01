@@ -470,8 +470,8 @@ class StateMachine:
                 met = b.irq[i] == pol
                 if met and pol:
                     b.stage_irq(i, 0)
-            else:
-                raise NotImplementedError("wait jmppin (PIO v1)")
+            else:                                      # JMPPIN (RP2350): JMP_PIN + index (0-3), mod 32
+                met = self.pin(c.jmp_pin + (idx & 3)) == pol
             return (None, None, False) if met else "stall"
         if op == 2:                                    # IN
             src, n = (w >> 5) & 7, (w & 31) or 32

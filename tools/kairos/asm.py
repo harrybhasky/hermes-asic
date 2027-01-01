@@ -238,6 +238,8 @@ def assemble(source, name="program"):
     # line encodings as named constants (enc_nrz, enc_nrzi, enc_manchester, enc_manchester_inv), so a .define
     # can pick one without hard-coding its number
     symbols = {f"enc_{k}": v for k, v in ENUMS["enc_mode"].items()}
+    # MOV STATUS bit masks (status_tx_empty, status_line_busy, ...) for `and x, status_<name>`
+    symbols.update({f"status_{k}": 1 << v["bit"] for k, v in SPEC["status_bits"].items()})
     prog = Program(name)
 
     # pass 1: labels and defines, count words
@@ -341,6 +343,9 @@ def _directive(prog, text, sym, n):
         c3["line_in"] = ev(args[0])
     elif d == ".line_out":
         c3["line_out"] = ev(args[0])
+    elif d == ".line_comp":                       # differential output: complement of line_out on this pin
+        c3["line_comp"] = ev(args[0])
+        c3["line_comp_en"] = 1
     elif d == ".clkdiv":
         c2["clkdiv"] = ev(args[0])
     elif d == ".od":

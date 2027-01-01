@@ -26,7 +26,10 @@ Timing contract: an instruction takes 1 tick plus `delay` ticks. Only instructio
 - The line unit runs on every clock, independent of its engine's clkdiv, enable and halt state, so line bit timing is always in clock cycles. Its TX queue and RX buffer each hold 32 bits; IN LINE, n stalls until n decoded bits are buffered.
 - Inputs pass a 2-flop synchronizer: a pin change at the chip boundary is visible to WAIT/JMP/IN two clocks later. Internal virtual pins (v0-v7) have no synchronizer: a write is visible the next clock.
 - Open-drain release on configuration: a loader write of cfg2 sets the output value of every uio pin whose od_mask bit is 1 in the written word to 1 (released), in the same clock and over any engine write to that pin in that clock. A pin made open-drain is therefore never pulled low before its program drives it low (uio_oe stays 0 for it from the cfg2 write on). Other pins power up with value 0 (uo pins are driven low during reset and loading).
-- The line unit powers up (and soft-resets) with enc_mode = nrz, period 0 (off), no stuffing and CRC off.
+- The line unit powers up (and soft-resets) with enc_mode = nrz, period 0 (off), no stuffing, CRC off and nrzi_idle = 1.
+- TX queue empty vs busy: STATUS bit tx_empty is 1 when the TX queue holds no data bits, i.e. from the clock after the last queued bit started on the wire (that bit is then already in the CRC when crc_enable = 1). `jmp line_busy` / STATUS line_busy also cover the bit in flight and a stuff bit still owed, so they drop only when the wire is free. To append a CRC or change stuffing exactly at a field boundary, wait for tx_empty (`mov y, status` / `and y, status_tx_empty` / `jmp !y, loop`) and push the next bits within the current bit period. A stuff bit owed after the last bit is decided when that bit starts, so a `cfg stuff_len, 0` written after tx_empty still sends it.
+- NRZI idle level: `cfg nrzi_idle, v` sets the TX and RX NRZI level to v (bit 0) at once and makes v the level that line_reset restores, so a line that idles low (USB D+) needs no dummy bit. It takes effect after the clock's line step, like line_reset: write it while TX is idle.
+- Differential output: with cfg3 line_comp_en = 1 the line TX also drives pin line_comp with the complement of the line_out level, in exactly the clocks it drives line_out, at line priority (if line_comp = line_out, line_out gets the true level). While TX is idle neither pin is driven: both keep their last values and the program owns them. There is no forced-SE0 mode: a USB EOP is `jmp line_busy` until the last bit is done, then one SET (or side-set) that covers both pins writes SE0 (both 0) for 2 bit times, then J. Pin directions (uio) and od_mask apply to line_comp as to any pin.
 
 ## Instructions
 
@@ -303,6 +306,7 @@ CFG LINE fields. Multi-part values are written low part first.
 | 9 | `bit_period_hi` |
 | 10 | `crc_enable` |
 | 11 | `line_reset` |
+| 12 | `nrzi_idle` |
 
 ### `enc_mode`
 
@@ -355,6 +359,24 @@ CFG LINE fields. Multi-part values are written low part first.
 |---|---|---|
 | [4:0] | `line_in` | pin the line RX samples |
 | [9:5] | `line_out` | pin the line TX drives |
+| [14:10] | `line_comp` | second pin the line TX drives, with the complement of the line_out level, in the same clocks (when line_comp_en) |
+| [15] | `line_comp_en` | 1 = drive line_comp (differential output, e.g. USB D+/D-); if line_comp = line_out, line_out wins |
+
+## `mov` source `status`
+
+Bits not listed read 0. The assembler defines `status_<name>` as the bit's mask (1 << bit) for use as an ALU immediate.
+
+| Bit | Name | Meaning |
+|---|---|---|
+| 0 | `txf_empty` | TX FIFO (host/peer -> engine) is empty |
+| 1 | `rxf_full` | RX FIFO (engine -> host) is full |
+| 2 | `line_busy` | same as `jmp line_busy`: line TX has data bits queued, a bit (data or stuff) on the wire, or a stuff bit owed |
+| 3 | `rx_avail` | line RX has at least one decoded bit |
+| 4 | `timeout` | TO flag |
+| 5 | `lt` | LT flag |
+| 6 | `eq` | EQ flag |
+| 7 | `stuff_err` | line RX saw a wrong stuff bit (sticky until line_reset) |
+| 8 | `tx_empty` | line TX queue holds no data bits: the last queued bit has started on the wire (and, with crc_enable = 1, is already in the CRC). Unlike line_busy it ignores the bit in flight and a stuff bit still owed. Also 1 when idle. |
 
 ## Pin index space
 

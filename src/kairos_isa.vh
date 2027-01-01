@@ -189,6 +189,7 @@ localparam integer KE_LINE_FIELD_BIT_PERIOD_LO = 8;
 localparam integer KE_LINE_FIELD_BIT_PERIOD_HI = 9;
 localparam integer KE_LINE_FIELD_CRC_ENABLE = 10;
 localparam integer KE_LINE_FIELD_LINE_RESET = 11;
+localparam integer KE_LINE_FIELD_NRZI_IDLE = 12;
 localparam integer KE_ENC_MODE_NRZ = 0;
 localparam integer KE_ENC_MODE_NRZI = 1;
 localparam integer KE_ENC_MODE_MANCHESTER = 2;
@@ -237,6 +238,26 @@ localparam integer KC_CFG3_LINE_IN_MSB = 4;
 localparam integer KC_CFG3_LINE_IN_LSB = 0;
 localparam integer KC_CFG3_LINE_OUT_MSB = 9;
 localparam integer KC_CFG3_LINE_OUT_LSB = 5;
+localparam integer KC_CFG3_LINE_COMP_MSB = 14;
+localparam integer KC_CFG3_LINE_COMP_LSB = 10;
+localparam integer KC_CFG3_LINE_COMP_EN_MSB = 15;
+localparam integer KC_CFG3_LINE_COMP_EN_LSB = 15;
+// Used width of each configuration word (highest field bit + 1): KC_<WORD>_BITS
+localparam integer KC_CFG0_BITS = 32;
+localparam integer KC_CFG1_BITS = 27;
+localparam integer KC_CFG2_BITS = 24;
+localparam integer KC_CFG3_BITS = 16;
+
+// MOV src STATUS bit positions: KS_<NAME>
+localparam integer KS_TXF_EMPTY = 0;
+localparam integer KS_RXF_FULL = 1;
+localparam integer KS_LINE_BUSY = 2;
+localparam integer KS_RX_AVAIL = 3;
+localparam integer KS_TIMEOUT = 4;
+localparam integer KS_LT = 5;
+localparam integer KS_EQ = 6;
+localparam integer KS_STUFF_ERR = 7;
+localparam integer KS_TX_EMPTY = 8;
 
 localparam integer KPIN_LOADER_RX = 19;
 localparam integer KPIN_LOADER_TX = 12;

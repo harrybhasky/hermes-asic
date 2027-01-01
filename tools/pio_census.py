@@ -1071,7 +1071,7 @@ def _file_job(args):
     progs = split_programs(text)
     rec = {"sha256": sha, "pioasm_ok": ok, "pioasm_version": ver, "programs": []}
     if not ok:
-        rec["pioasm_error"] = pj
+        rec["pioasm_error"] = pj.replace(path, "<file>").replace(data, "<data>")
         rec["pioasm_class"] = _pioasm_error_class(pj)
     pjs = {p["name"]: p for p in pj["programs"]} if ok else {}
     for name, key, csdk in progs:
@@ -1362,6 +1362,8 @@ def cmd_rtl(args):
         r = rtl.get(f"{pr['key']}.kasm", "not run")
         rows.append({"key": pr["key"], "name": pr["name"], "rep": pr["rep"], "tier_b": pr["tier_b"]["class"],
                      "features": sorted(_features(pr)), "rtl": "pass" if r == "pass" else r[:500]})
+    if args.all:                     # every program: keep the file small
+        rows = [{"key": r["key"], "rtl": r["rtl"]} for r in rows]
     out = {"cycles": args.cycles, "programs": len(rows), "pass": sum(r["rtl"] == "pass" for r in rows),
            "seconds": round(time.time() - t0), "make_rc": p.returncode, "sample": rows}
     with open(args.out, "w") as f:

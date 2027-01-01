@@ -30,7 +30,7 @@ IMEM_DEPTH = 64
 CFG_BASE = 64              # cfg0..cfg3 live at addresses 64..67
 ADDR_MAX = 67
 CFG1_ENABLE_BIT = 26
-LOADER_TIMEOUT_S = 0.006   # loader inter-byte timeout is 2^17 clocks = 3.9 ms at 33.33 MHz
+LOADER_TIMEOUT_S = 0.006   # loader inter-byte timeout is 2^17 clocks = 3.3 ms at 40 MHz
 
 OP_STATUS, OP_WRITE, OP_READ, OP_CTRL, OP_PUSH, OP_POP = range(6)
 OP_NAMES = {OP_STATUS: "STATUS", OP_WRITE: "WRITE", OP_READ: "READ", OP_CTRL: "CTRL",
@@ -573,8 +573,8 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--port", help="serial port (pyserial)")
     g.add_argument("--sim", action="store_true", help="use the pure-Python loader model")
-    ap.add_argument("--baud", type=int, default=33_333_333 // 67,
-                    help="= f_clk // CLKS_PER_BIT (default 33333333 // 67 = 497512 baud)")
+    ap.add_argument("--baud", type=int, default=40_000_000 // 80,
+                    help="= f_clk // CLKS_PER_BIT (default 40000000 // 80 = 500000 baud)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("status"); s.add_argument("--eng", type=int, default=0)
     s = sub.add_parser("load"); s.add_argument("kasm"); s.add_argument("--eng", type=int, default=0)

@@ -12,9 +12,9 @@ handshakes beyond request/response, and the host recovers from errors on its own
 |---|---|
 | Pins | chip RX = `ui_in[3]` (RP2350 GPIO20 = UART1 TX), chip TX = `uo_out[4]` (GPIO37 = UART1 RX) |
 | Format | 8N1, LSB first, idle high |
-| Baud | `f_clk / CLKS_PER_BIT`. `src/project.v` sets `CLKS_PER_BIT = 67`: **497.5 kbaud at 33.33 MHz** (the project clock, `clock_hz` 33333333), 0.5 % under 500 kbaud. The host opens `clock_hz // 67` = 497512 baud (`tools/host`). With another project clock the host uses `f_clk // 67`. (Until 2027-01-01 the clock was 25 MHz with `CLKS_PER_BIT = 50`.) |
+| Baud | `f_clk / CLKS_PER_BIT`. `src/project.v` sets `CLKS_PER_BIT = 80`: **500 kbaud at 40 MHz** (the project clock, `clock_hz` 40000000). The host opens `clock_hz // 80` (`tools/host`). With another project clock the host uses `f_clk // 80`. (Until 2027-01-01 the clock was 25 MHz with `CLKS_PER_BIT = 50`.) |
 | Receiver | 2-flop synchronizer, start bit checked at mid-bit (shorter pulses are ignored as glitches), each data bit and the stop bit sampled once at mid-bit; it re-arms at the middle of the stop bit, so a sender up to about 5 % fast still works. Stop bit low = framing error. |
-| Tolerance | Tested in simulation with the host bit time off by ±2 % and ±4 %. Theory: about ±5 % total. The RP2350 PL011 at 497512 baud and the PWM project clock both come from the board crystal, so the real error is well under 0.1 %. |
+| Tolerance | Tested in simulation with the host bit time off by ±2 % and ±4 %. Theory: about ±5 % total. The RP2350 PL011 at 500 kbaud and the PWM project clock both come from the board crystal, so the real error is well under 0.1 %. |
 
 No autobaud: the host always knows `f_clk` because it sets it (`tt.clock_project_PWM`), and a fixed divider
 saves about 25 flops and an extra step in the load. If it is ever needed, a cheap version is §9.4.
@@ -84,7 +84,7 @@ Response codes (`STAT[7:4]`):
    is executing or sending a response are ignored, and the loader is ready again once the last response byte
    is in its transmitter. That is half a bit before the host's UART sees the stop bit, so even a zero-turnaround
    host is safe. This is tested.
-2. **Inter-byte timeout.** Inside a packet, a gap of `2^TO_BITS` clocks (default 2^17 = 3.9 ms at 33.33 MHz) aborts
+2. **Inter-byte timeout.** Inside a packet, a gap of `2^TO_BITS` clocks (default 2^17 = 3.3 ms at 40 MHz) aborts
    the packet without a response.
 3. **Framing error** inside a packet aborts it without a response.
 4. **Resync.** In HUNT, everything except `A5` is ignored. A false `A5` either fails the header check, which
@@ -145,7 +145,7 @@ STATUS `flags[3]` tells the host in advance whether READ works.
   - `Client`: retry and exactly-once logic, `load`, `verify`, `push`, `pop`, `status`, `soft_reset`, `enable`.
   - CLI: `status | load | verify | reset | push | pop | gen-rp2350` (`--sim` runs against the model).
 - `tools/host/load_rp2350.py`: the same protocol in MicroPython for the demo board.
-  - `run()` selects the project, starts the 33.33 MHz clock and then opens UART1 at `f_clk // 67` (in that order,
+  - `run()` selects the project, starts the 40 MHz clock and then opens UART1 at `f_clk // 80` (in that order,
     because changing the clock can retune the RP system clock).
   - It then loads every program in the generated `kairos_prog.PROGRAMS` (`kairos_host.py gen-rp2350 a.kasm@0 b.kasm@1`).
   - `push`, `pop` and `status` stay available for interactive use.

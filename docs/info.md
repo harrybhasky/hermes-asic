@@ -15,20 +15,20 @@ program.
 
 - **Deterministic timing.** Every instruction takes exactly 1 + delay clocks. A deadline wait (`waitt`) releases on
   an exact clock of a shared 32-bit timestamp, so bit timing never drifts whatever the code in between costs.
-- **Hardware line unit per engine** for the bit-level work that is too fast for software at 33 MHz: CRC up to
+- **Hardware line unit per engine** for the bit-level work that is too fast for software at 40 MHz: CRC up to
   32 bits with any polynomial, bit stuffing (USB and CAN rules), NRZ/NRZI/Manchester coding and a receive
   clock-recovery loop.
 - **22 protocol pins** (all of `uo_out` except bit 4, all of `uio` with per-pin direction and open-drain, all of
   `ui_in` except bit 3) and 8 internal virtual pins that connect the engines.
-- **Loader**: an 8N1 UART at 497.5 kbaud (33.33 MHz / 67) on `ui_in[3]` (RX) / `uo_out[4]` (TX) with a CRC-checked packet protocol.
+- **Loader**: an 8N1 UART at 500 kbaud (40 MHz / 80) on `ui_in[3]` (RX) / `uo_out[4]` (TX) with a CRC-checked packet protocol.
   It writes programs, resets engines and moves data in and out of each engine's FIFOs.
 
 Full details: `docs/isa.md` (instruction set), `docs/loader-protocol.md`, `docs/rtl-interfaces.md`.
 
 ## How to test
 
-Clock the design at 33.33 MHz (`clock_hz` 33333333) and release reset. From the RP2350 on the demo board, open UART1
-(TX = GPIO20 → `ui_in[3]`, RX = GPIO37 ← `uo_out[4]`) at 497512 baud and use `tools/host/load_rp2350.py` (MicroPython)
+Clock the design at 40 MHz (`clock_hz` 40000000) and release reset. From the RP2350 on the demo board, open UART1
+(TX = GPIO20 → `ui_in[3]`, RX = GPIO37 ← `uo_out[4]`) at 500 kbaud and use `tools/host/load_rp2350.py` (MicroPython)
 or `tools/host/kairos_host.py` (desktop) to load an assembled program (`python tools/kasm.py examples/uart_tx.kasm`).
 The program is lost whenever the project is deselected, so reload after every project select.
 

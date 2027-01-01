@@ -41,8 +41,8 @@ module tt_um_harrybhasky_kairos (
   wire [7:0]  core_uo;
   wire        loader_tx;
 
-  // Loader UART: 33.33 MHz / 67 = 497.5 kbaud (0.5 % under 500 kbaud; host opens clock_hz // 67).
-  kairos_loader #(.CLKS_PER_BIT(67)) loader (
+  // Loader UART: 40 MHz / 80 = 500 kbaud (host opens clock_hz // 80).
+  kairos_loader #(.CLKS_PER_BIT(80)) loader (
       .clk(clk), .rst_n(rst_n),
       .rx(ui_in[3]), .tx(loader_tx),
       .eng(eng),

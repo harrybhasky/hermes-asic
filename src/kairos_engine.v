@@ -5,8 +5,16 @@
 // All state updates use start-of-clock values; pin, IRQ and peer writes are requests that the core commits
 // at the end of the clock.
 //
+// Timing structure (same cycle behaviour; the fetched word `ins` arrives late, so logic is arranged so that
+// it enters last):
+//   - the program memory is read through a one-hot copy of pc (pc_oh), so no 6->64 decode precedes it;
+//   - everything that depends only on registers is computed in parallel with the fetch: X-1, Y-1, T+P,
+//     zero/equal flags of X, Y, T, the IN autopush room, the WAITT deadline borrow chain;
+//   - stall is a flat AND-OR of one-hot opcode terms, and each register's write enable uses only its own
+//     instruction class's stall term (exec && is_<op> && !<op>_stall), not the shared retire.
+//
 // Datapath sharing (one instruction per clock, so these never collide):
-//   - one 32-bit adder:  X-1 / Y-1 (JMP X--/Y--, WAIT timeout), ALU ADD/SUB/CMP, WAITT T+P
+//   - one 32-bit ALU adder: ADD/SUB/CMP (X-1, Y-1 and T+P have small register-only adders of their own)
 //   - one carry chain:   WAITT deadline test, sign(NOW - T) (only the borrow chain is used)
 //   - one 32-bit rotator with pre/post masking: IN shift (both directions), OUT shift (both directions),
 //     ALU SHL/SHR.  IN LINE in shift-left mode runs the shift-right path on bit-reversed ISR.
@@ -174,11 +182,15 @@ module kairos_engine #(
     assign host_rdata = rxf_q[31:0];
 
     // ------------------------------------------------------------------ program memory
+    // The read port is addressed by pc_oh, a one-hot copy of pc_q kept in its own flops (pc_oh == 1 << pc_q
+    // at all times: both load the same next value, see "state update"). The 6->64 row decode then sits at the
+    // end of the clock, after the next-PC mux, instead of at the start of every path through the fetched word.
+    (* fsm_encoding = "none" *) reg [KISA_IMEM_DEPTH-1:0] pc_oh;
     wire [31:0] ins;
-    kairos_imem #(.LATCH(IMEM_LATCH)) u_imem (
+    kairos_imem #(.LATCH(IMEM_LATCH), .DEPTH(KISA_IMEM_DEPTH)) u_imem (
         .clk(clk), .rst_n(rst_n),
         .we(wr_en && !wr_addr[6]), .waddr(wr_addr[5:0]), .wdata(wr_data),
-        .raddr(pc_q), .rdata(ins)
+        .rsel(pc_oh), .rdata(ins)
     );
 
     // ------------------------------------------------------------------ decode
@@ -245,7 +257,9 @@ module kairos_engine #(
     wire        div_hit = (div_cnt_q >= div_m1);
     wire        tick    = active && div_hit;
     wire        exec    = tick && (delay_q == 5'd0);
-    reg         stall;
+    wire        stall;
+    // retire = exec && !stall drives only pc/delay (and the debug port). Register write enables use the
+    // class-local form exec && is_<op> && !<op>_stall, which is equal because the is_<op> are one-hot.
     assign      retire  = exec && !stall;
 
     wire [5:0]  npc = (pc_q == c_wrap_top) ? c_wrap_bottom : pc_q + 6'd1;
@@ -312,14 +326,22 @@ module kairos_engine #(
     wire jmp_uses_y = (jcond == KE_JMP_COND_Y_ZERO[4:0]) || (jcond == KE_JMP_COND_Y_DEC[4:0]);
     wire sel_y = is_aluany ? adst : is_jmp ? jmp_uses_y : is_wait;
     wire [31:0] opa = is_waitt ? t_q : sel_y ? y_q : x_q;
-    wire        opa_zero = (opa == 32'd0);
-    wire        eq_ab = (opa == (is_jmp ? y_q : alu_b));            // CMP EQ and JMP X!=Y
+    // Zero/equal tests on the registers themselves (they do not wait for decode); decode only picks one.
+    wire        x_zero = (x_q == 32'd0);
+    wire        y_zero = (y_q == 32'd0);
+    wire        t_zero = (t_q == 32'd0);
+    wire        x_eq_y = (x_q == y_q);                              // JMP X!=Y: opa is X there
+    wire        opa_zero = is_waitt ? t_zero : sel_y ? y_zero : x_zero;
+    wire        eq_ab = (opa == alu_b);                              // CMP EQ (JMP X!=Y uses x_eq_y)
 
-    // the one adder
-    wire        add_mode = is_waitt || (is_aluany && aop == KE_ALU_OP_ADD[2:0]);
-    wire [31:0] add_b    = is_waitt ? p_q : is_aluany ? alu_b : 32'd1;
-    wire [32:0] sum      = {1'b0, opa} + {1'b0, add_mode ? add_b : ~add_b} + {32'd0, !add_mode};
+    // Adders. The ALU adder (ADD/SUB/CMP) needs the fetched word. X-1 / Y-1 (JMP X--/Y--, WAIT timeout)
+    // and T+P (WAITT) depend on registers only, so they have their own adders that start at the clock edge.
+    wire        add_mode = (aop == KE_ALU_OP_ADD[2:0]);
+    wire [32:0] sum      = {1'b0, opa} + {1'b0, add_mode ? alu_b : ~alu_b} + {32'd0, !add_mode};   // ALU only
     wire        alu_lt   = !sum[32];                                 // borrow of opa - alu_b
+    wire [31:0] x_m1     = x_q - 32'd1;
+    wire [31:0] y_m1     = y_q - 32'd1;
+    wire [31:0] t_plus_p = t_q + p_q;
 
     // deadline test: (NOW - T) as signed >= 0 (only the borrow chain survives synthesis)
     // Only bit 31 is used; the sum bits below it are pruned by synthesis, leaving the borrow chain.
@@ -369,7 +391,7 @@ module kairos_engine #(
             KE_JMP_COND_X_DEC[4:0]:         jtake = !opa_zero;
             KE_JMP_COND_Y_ZERO[4:0]:        jtake = opa_zero;
             KE_JMP_COND_Y_DEC[4:0]:         jtake = !opa_zero;
-            KE_JMP_COND_X_NE_Y[4:0]:        jtake = !eq_ab;
+            KE_JMP_COND_X_NE_Y[4:0]:        jtake = !x_eq_y;
             KE_JMP_COND_PIN[4:0]:           jtake = pin_in[jidx];
             KE_JMP_COND_NPIN[4:0]:          jtake = !pin_in[jidx];
             KE_JMP_COND_OSR_NOT_EMPTY[4:0]: jtake = (osr_cnt_q < pull_th);
@@ -407,7 +429,10 @@ module kairos_engine #(
     // IN
     wire [6:0] in_cnt_sum = {1'b0, isr_cnt_q} + {1'b0, n6};
     wire [5:0] in_cnt_new = (in_cnt_sum > 7'd32) ? 6'd32 : in_cnt_sum[5:0];
-    wire       in_ap      = c_autopush && (in_cnt_new >= push_th);
+    // in_cnt_new >= push_th  <=>  isr_cnt_q + n6 >= push_th (push_th <= 32, so saturation cannot matter)
+    //                        <=>  n6 >= push_th - isr_cnt_q; the difference comes from registers only.
+    wire [6:0] in_room    = {1'b0, push_th} - {1'b0, isr_cnt_q};
+    wire       in_ap      = c_autopush && (in_room[6] || ({1'b0, n6} >= in_room));
     wire       in_stall   = (in_line && (line_rx_count < n6)) || (in_ap && rxf_full);
 
     // OUT
@@ -430,18 +455,25 @@ module kairos_engine #(
     wire irq_setwait = (irq_mode == KE_IRQ_MODE_SETWAIT[1:0]);
     wire irq_stall   = irq_setwait && (!issued_q || irq_in[irq_idx]);
 
-    always @* begin
-        stall = 1'b0;
-        if (is_wait)  stall = wait_stall;
-        if (is_waitt) stall = !waitt_go;
-        if (is_in)    stall = in_stall;
-        if (is_out)   stall = out_stall;
-        if (is_push)  stall = push_stall;
-        if (is_pull)  stall = pull_stall;
-        if (is_mov)   stall = mov_stall;
-        if (is_irq)   stall = irq_stall;
-        if (is_brk || is_undef) stall = 1'b1;
-    end
+    // flat AND-OR (the is_<op> are one-hot, so this equals the old priority chain)
+    assign stall = (is_wait && wait_stall) || (is_waitt && !waitt_go) || (is_in && in_stall) ||
+                   (is_out && out_stall) || (is_push && push_stall) || (is_pull && pull_stall) ||
+                   (is_mov && mov_stall) || (is_irq && irq_stall) || is_brk || is_undef;
+
+    // class-local retire: exec && is_<op> && !<op>_stall == retire && is_<op>
+    wire r_jmp   = exec && is_jmp;                     // JMP, CALL, RET, SET, ALU, CFG never stall
+    wire r_call  = exec && is_call;
+    wire r_set   = exec && is_set;
+    wire r_cfg   = exec && is_cfg;
+    wire r_aluop = exec && is_aluany;
+    wire r_wait  = exec && is_wait && !wait_stall;
+    wire r_waitt = exec && is_waitt && waitt_go;
+    wire r_in    = exec && is_in && !in_stall;
+    wire r_out   = exec && is_out && !out_stall;
+    wire r_push  = exec && is_push && !push_stall;
+    wire r_pull  = exec && is_pull && !pull_stall;
+    wire r_mov   = exec && is_mov && !mov_stall;
+    wire r_irq   = exec && is_irq && !irq_stall;
 
     // ------------------------------------------------------------------ next PC
     reg [5:0] pc_tgt;
@@ -455,28 +487,48 @@ module kairos_engine #(
     end
 
     // ------------------------------------------------------------------ register write enables
-    wire r_jmp  = retire && is_jmp;
-    wire r_out  = retire && is_out;
-    wire r_set  = retire && is_set;
-    wire r_mov  = retire && is_mov;
-    wire r_alu  = retire && is_aluany && !alu_cmp;
+    wire r_alu  = r_aluop && !alu_cmp;
 
     wire x_we = (r_jmp && jmp_xdec) || (r_out && out_dst == KE_OUT_DST_X[2:0]) ||
                 (r_set && sdst == KE_SET_DST_X[1:0]) || (r_mov && mdst == KE_MOV_DST_X[3:0]) ||
                 (r_alu && !adst);
-    wire [31:0] x_d = is_jmp ? sum[31:0] : is_out ? out_data : is_set ? {17'd0, simm} :
+    wire [31:0] x_d = is_jmp ? x_m1 : is_out ? out_data : is_set ? {17'd0, simm} :
                       is_mov ? mv : alu_res;
 
     wire y_dec_wait = exec && is_wait && wait_stall && wto;           // Y counts down while stalled
     wire y_we = (r_jmp && jmp_ydec) || (r_out && out_dst == KE_OUT_DST_Y[2:0]) ||
                 (r_set && sdst == KE_SET_DST_Y[1:0]) || (r_mov && mdst == KE_MOV_DST_Y[3:0]) ||
                 (r_alu && adst) || y_dec_wait;
-    wire [31:0] y_d = (is_jmp || is_wait) ? sum[31:0] : is_out ? out_data : is_set ? {17'd0, simm} :
+    wire [31:0] y_d = (is_jmp || is_wait) ? y_m1 : is_out ? out_data : is_set ? {17'd0, simm} :
                       is_mov ? mv : alu_res;
 
-    wire rxf_push = (retire && is_in && in_ap) || (retire && is_push && !push_skip && !rxf_full);
+    wire rxf_push = (r_in && in_ap) || (r_push && !push_skip && !rxf_full);
     wire [31:0] rxf_wdata = is_in ? in_isr : isr_q;
-    wire txf_pop  = (exec && is_out && out_refill) || (retire && is_pull && !pull_skip && !txf_empty);
+    wire txf_pop  = (exec && is_out && out_refill) || (r_pull && !pull_skip && !txf_empty);
+
+    // ISR / OSR / T: one enable each, data selected by decode only (the opcodes are exclusive)
+    wire        isr_we = r_in || (r_out && out_dst == KE_OUT_DST_ISR[2:0]) || (r_push && !push_skip) ||
+                         (r_mov && mdst == KE_MOV_DST_ISR[3:0]);
+    wire [31:0] isr_d  = is_in ? (in_ap ? 32'd0 : in_isr) : is_out ? out_data : is_push ? 32'd0 : mv;
+    wire [5:0]  isr_cnt_d = is_in ? (in_ap ? 6'd0 : in_cnt_new) : is_out ? n6 : 6'd0;
+
+    // OUT writes OSR when it retires, or (autopull refill) when it stalls with a refill
+    wire        osr_we = (exec && is_out && (out_stall ? out_refill : 1'b1)) || (r_pull && !pull_skip) ||
+                         (r_mov && mdst == KE_MOV_DST_OSR[3:0]);
+    wire [31:0] osr_d  = is_out ? (out_stall ? txf_head : sh_res) : is_pull ? (txf_empty ? x_q : txf_head) : mv;
+    wire [5:0]  osr_cnt_d = (is_out && !out_stall) ? out_cnt_new : 6'd0;
+
+    wire        t_we = (r_mov && mdst == KE_MOV_DST_T[3:0]) || r_waitt;
+    wire [31:0] t_d  = is_waitt ? t_plus_p : mv;
+
+    // next PC (pc_oh = one-hot of the same value)
+    wire [5:0]  pc_next = retire ? pc_tgt : pc_q;
+    reg  [KISA_IMEM_DEPTH-1:0] pc_oh_next;
+    integer     pr;
+    always @* begin
+        for (pr = 0; pr < KISA_IMEM_DEPTH; pr = pr + 1) pc_oh_next[pr] = (pc_next == pr[5:0]);
+    end
+    localparam [KISA_IMEM_DEPTH-1:0] PC_OH_RESET = {{(KISA_IMEM_DEPTH-1){1'b0}}, 1'b1};   // pc 0
 
     // ------------------------------------------------------------------ state update
     always @(posedge clk or negedge rst_n) begin
@@ -484,12 +536,12 @@ module kairos_engine #(
             pc_q <= 6'd0;  x_q <= 32'd0;  y_q <= 32'd0;  isr_q <= 32'd0;  osr_q <= 32'd0;
             isr_cnt_q <= 6'd0;  osr_cnt_q <= 6'd32;  t_q <= 32'd0;  p_q <= 32'd0;
             lt_q <= 1'b0;  eq_q <= 1'b0;  to_q <= 1'b0;  ret_q <= 6'd0;  delay_q <= 5'd0;
-            div_cnt_q <= 16'd0;  issued_q <= 1'b0;  halted_q <= 1'b0;
+            div_cnt_q <= 16'd0;  issued_q <= 1'b0;  halted_q <= 1'b0;  pc_oh <= PC_OH_RESET;
         end else if (soft_reset) begin   // synchronous: same values as power-on
             pc_q <= 6'd0;  x_q <= 32'd0;  y_q <= 32'd0;  isr_q <= 32'd0;  osr_q <= 32'd0;
             isr_cnt_q <= 6'd0;  osr_cnt_q <= 6'd32;  t_q <= 32'd0;  p_q <= 32'd0;
             lt_q <= 1'b0;  eq_q <= 1'b0;  to_q <= 1'b0;  ret_q <= 6'd0;  delay_q <= 5'd0;
-            div_cnt_q <= 16'd0;  issued_q <= 1'b0;  halted_q <= 1'b0;
+            div_cnt_q <= 16'd0;  issued_q <= 1'b0;  halted_q <= 1'b0;  pc_oh <= PC_OH_RESET;
         end else begin
             if (active) div_cnt_q <= div_hit ? 16'd0 : div_cnt_q + 16'd1;
             if (tick && delay_q != 5'd0) delay_q <= delay_q - 5'd1;
@@ -497,51 +549,27 @@ module kairos_engine #(
                 if (!is_undef) issued_q <= stall;      // model: an unused opcode halts before `issued` is set
                 if (is_brk || is_undef) halted_q <= 1'b1;
             end
-            if (retire) begin
-                pc_q    <= pc_tgt;
-                delay_q <= f_delay;
-            end
+            pc_q  <= pc_next;
+            pc_oh <= pc_oh_next;
+            if (retire) delay_q <= f_delay;
             if (x_we) x_q <= x_d;
             if (y_we) y_q <= y_d;
 
-            // ISR
-            if (retire && is_in) begin
-                isr_q     <= in_ap ? 32'd0 : in_isr;
-                isr_cnt_q <= in_ap ? 6'd0 : in_cnt_new;
+            if (isr_we) begin
+                isr_q <= isr_d;  isr_cnt_q <= isr_cnt_d;
             end
-            if (r_out && out_dst == KE_OUT_DST_ISR[2:0]) begin
-                isr_q <= out_data;  isr_cnt_q <= n6;
-            end
-            if (retire && is_push && !push_skip) begin
-                isr_q <= 32'd0;  isr_cnt_q <= 6'd0;
-            end
-            if (r_mov && mdst == KE_MOV_DST_ISR[3:0]) begin
-                isr_q <= mv;  isr_cnt_q <= 6'd0;
-            end
-
-            // OSR
-            if (exec && is_out && out_refill && stall) begin
-                osr_q <= txf_head;  osr_cnt_q <= 6'd0;
-            end
-            if (r_out) begin
-                osr_q <= sh_res;  osr_cnt_q <= out_cnt_new;
-            end
-            if (retire && is_pull && !pull_skip) begin
-                osr_q <= txf_empty ? x_q : txf_head;  osr_cnt_q <= 6'd0;
-            end
-            if (r_mov && mdst == KE_MOV_DST_OSR[3:0]) begin
-                osr_q <= mv;  osr_cnt_q <= 6'd0;
+            if (osr_we) begin
+                osr_q <= osr_d;  osr_cnt_q <= osr_cnt_d;
             end
 
             // T, P, flags, return register
-            if (r_mov && mdst == KE_MOV_DST_T[3:0]) t_q <= mv;
-            if (retire && is_waitt) t_q <= sum[31:0];
+            if (t_we) t_q <= t_d;
             if (r_mov && mdst == KE_MOV_DST_P[3:0]) p_q <= mv;
-            if (retire && is_aluany && alu_cmp) begin
+            if (r_aluop && alu_cmp) begin
                 lt_q <= alu_lt;  eq_q <= eq_ab;
             end
-            if (retire && is_wait) to_q <= w_timeout;
-            if (retire && is_call) ret_q <= npc;
+            if (r_wait) to_q <= w_timeout;
+            if (r_call) ret_q <= npc;
         end
     end
 
@@ -593,17 +621,17 @@ module kairos_engine #(
     assign peer_wdata = mv;
 
     wire irq_do_set = exec && is_irq && ((irq_mode == KE_IRQ_MODE_SET[1:0]) || (irq_setwait && !issued_q));
-    wire irq_do_clr = retire && is_irq && (irq_mode == KE_IRQ_MODE_CLEAR[1:0]);
-    wire wait_clr   = retire && is_wait && w_irq && wpol && w_met;
+    wire irq_do_clr = r_irq && (irq_mode == KE_IRQ_MODE_CLEAR[1:0]);
+    wire wait_clr   = r_wait && w_irq && wpol && w_met;
     assign irq_set = irq_do_set ? (8'd1 << irq_idx) : 8'd0;
     assign irq_clr = irq_do_clr ? (8'd1 << irq_idx) : wait_clr ? (8'd1 << widx[2:0]) : 8'd0;
 
     kairos_line u_line (
         .clk(clk), .rst_n(rst_n), .soft_reset(soft_reset),
-        .cfg_we(retire && is_cfg), .cfg_field(cfg_fld), .cfg_value(cfg_val),
+        .cfg_we(r_cfg), .cfg_field(cfg_fld), .cfg_value(cfg_val),
         .tx_push(r_out && out_line), .tx_n(n6), .tx_bits(c_out_right ? osr_src : rev32(osr_src)),
         .tx_room(line_tx_room), .busy(line_busy), .tx_empty(line_tx_empty),
-        .rx_pop(retire && is_in && in_line), .rx_n(n6), .rx_bits(line_rx_bits), .rx_count(line_rx_count),
+        .rx_pop(r_in && in_line), .rx_n(n6), .rx_bits(line_rx_bits), .rx_count(line_rx_count),
         .line_in(pin_in[c_line_in]), .line_drive(line_drive), .line_level(line_level),
         .crc(line_crc), .crc_we(r_mov && (mdst == KE_MOV_DST_CRC[3:0])), .crc_wdata(mv),
         .stuff_err(line_stuff_err)
@@ -616,7 +644,7 @@ module kairos_engine #(
     wire op_set_p = is_set && (sdst == KE_SET_DST_PINS[1:0] || sdst == KE_SET_DST_PINDIRS[1:0]);
     wire op_isdir = (is_out && out_dst == KE_OUT_DST_PINDIRS[2:0]) || (is_mov && mdst == KE_MOV_DST_PINDIRS[3:0]) ||
                     (is_set && sdst == KE_SET_DST_PINDIRS[1:0]);
-    wire        op_w   = retire && (op_out_p || op_mov_p || op_set_p);
+    wire        op_w   = (r_out && op_out_p) || (r_mov && op_mov_p) || (r_set && op_set_p);
     wire [4:0]  op_base = is_set ? c_set_base : c_out_base;
     wire [31:0] op_m   = lomask(is_set ? {3'd0, c_set_count} : {1'b0, c_out_count});
     wire [31:0] op_val = is_out ? out_data : is_mov ? mv : {17'd0, simm};

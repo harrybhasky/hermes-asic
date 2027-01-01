@@ -26,8 +26,8 @@ issues read-only requests only. Its result depends on the day it runs. The censu
 6,294 of 7,321.** Weighted by how often each program occurs, the figure is 88.4% (18,992 of 21,482
 occurrences).
 
-**78.7% (5,761 of 7,321) also pass the Tier B differential check.** On all four random-stimulus seeds, each
-one either matched the reference clock for clock (5,484) or matched with the documented one-time autopull
+**78.7% (5,762 of 7,321) also pass the Tier B differential check.** On all four random-stimulus seeds, each
+one either matched the reference clock for clock (5,485) or matched with the documented one-time autopull
 offset (277). That is 91.5% of the translatable programs.
 
 What these numbers do and do not say:
@@ -39,7 +39,7 @@ What these numbers do and do not say:
   code. It is not silicon. See section 7.
 - **Two repositories hold 1,469 of the 7,321 programs.** They are generated variant sets:
   scrapcomputing/MCEBlaster (914 programs) and Tor1121/mimic (555). Without them, Tier A is **83.4%**
-  (4,882 of 5,852) and Tier B exact or one-time offset is 4,361.
+  (4,882 of 5,852) and Tier B exact or one-time offset is 4,362.
 - **Per repository**, the mean fraction of programs that translate is 88.5% over 4,837 repositories. In 3,785
   of them, every program translates.
 
@@ -52,10 +52,10 @@ What these numbers do and do not say:
 | **A** translatable, fits 64 words | pio2kairos maps every instruction | **6,294 / 7,321 = 86.0%** (88.4% weighted) |
 | A at 128 words | same, with 128 words of program memory | 6,294: no change. The largest translation is 33 words. |
 | A, translator claims cycle-exact timing | no `timing` or `expanded` mapping | 5,573 |
-| **B** exact, all 4 seeds | pins + pindirs + IRQ + RX FIFO equal every clock | **5,484** |
+| **B** exact, all 4 seeds | pins + pindirs + IRQ + RX FIFO equal every clock | **5,485** |
 | B one-time offset, all 4 seeds | equal, except Kairos is 1-2 clocks ahead from one OUT on (autopull start-up stall) | 277 |
-| B exact or one-time offset | | **5,761 = 91.5% of A, 78.7% of valid** (73.8% weighted) |
-| B, steady-feed seeds only | the two seeds that keep the TX FIFO full and the RX FIFO empty | 6,120 / 6,294 |
+| B exact or one-time offset | | **5,762 = 91.5% of A, 78.7% of valid** (73.8% weighted) |
+| B, steady-feed seeds only | the two seeds that keep the TX FIFO full and the RX FIFO empty | 6,122 / 6,294 |
 | **C** curated corpus | hand-written C-side setup, device models, protocol checks (docs/pio-compatibility.md) | 35 / 43 translate; 34 co-simulate and match. Unchanged by this work; the `pio_corpus.py` output is byte-identical before and after. |
 | RTL | kairos_core RTL vs the model, in lockstep | 30 / 30 of a stratified sample pass, and 6,294 / 6,294 of all translatable programs; see section 6 |
 
@@ -114,32 +114,36 @@ Breakdown of the translator errors (13 programs):
 
 | Class | Unique | Weighted |
 |---|---|---|
-| exact on all 4 seeds | 5,484 | 13,635 |
+| exact on all 4 seeds | 5,485 | 13,636 |
 | one-time offset: Kairos 1-2 clocks ahead from one OUT on. The translator flagged autopull timing; this is the documented start-up stall. | 277 | 2,221 |
-| matches on steady-feed seeds; differs only with TX underrun or RX backpressure. The translator flagged autopull; this is the documented stall, repeated at every underrun. | 264 | 2,116 |
+| matches on steady-feed seeds; differs only with TX underrun or RX backpressure. The translator flagged autopull; this is the documented stall, repeated at every underrun. | 265 | 2,117 |
 | matches on steady-feed seeds; differs under starvation/backpressure in a program with FIFO join (PIO 8-deep, Kairos 4-deep) | 89 | 251 |
-| mismatch, program has a translator-flagged timing difference (`!osre` expansion, PULL with autopull, autopull) | 80 | 613 |
+| mismatch, program has a translator-flagged timing difference (`!osre` expansion, PULL with autopull, autopull) | 79 | 612 |
 | mismatch in a program with FIFO join (a joined-away FIFO exists on Kairos, e.g. RX pushes into a TX-joined SM) | 21 | 27 |
 | mismatch in a program that reads uo or loader pins through a wide pin read (`mov x, pins`). Kairos returns uo levels unsynchronised, and pin 12 idles high; by design. | 50 | 70 |
 | mismatch after random TX data sent an OUT/MOV PC outside the loaded program. Unloaded memory differs by construction. | 28 | 58 |
-| **mismatch, not explained by any flagged difference** | **1** | 1 |
+| **mismatch, not explained by any flagged difference** | **0** | 0 |
 | timeouts / reference or model errors | 0 | 0 |
 
-The one unexplained program is DjokiTheKing/MyVGA_lib `rgb_x4_1bpp_4x`:
+No mismatch is left unexplained. The last one was DjokiTheKing/MyVGA_lib `rgb_x4_1bpp_4x`:
 - Its source writes `side 0 [9]` without a `.side_set`.
-- pioasm encodes that as delay 25, so the side value leaks into the delay field. pio2kairos drops the side-set
-  and keeps delay 9.
-- It is a translator/pioasm disagreement on ill-formed source, not a Kairos behaviour.
+- pioasm encodes that as delay 25: with no `.side_set` its side-set state is "optional", so it sets the enable
+  bit, bit 12, which an SM with side-set count 0 reads as delay bit 4.
+- pio2kairos used to drop the side value and keep delay 9. It now emits what the SM runs (delay | 16, no pin
+  effect) and notes it in the translation report. `rgb_x4_1bpp_4x` is now exact on all 4 seeds.
+- The same fix moved kysilv/z80-rp2350b-zx-compatible `VRAM_VGA154` from "mismatch, translator-flagged timing"
+  to "matches on steady-feed seeds" (autopull underruns only). Four other valid programs contain `side` without
+  `.side_set` (`ADC_SCLK_gen`, `PhaseSwapLag`, `netmon_hdlc`, `rgb`); their Tier A/B results did not change.
 
 What "explained" means: the classes above the last row are assigned by rules, not proven per program.
 - The rule is "the translator flagged this kind of difference, and the mismatch pattern fits it". For example,
   autopull plus matching on the steady seeds is put down to underruns.
-- Only a handful of the 80 "flagged" mismatches were inspected by hand; the rest are not proven one by
+- Only a handful of the 79 "flagged" mismatches were inspected by hand; the rest are not proven one by
   one.
 
 688 translatable programs showed no activity at all in any seed: no pin change, no IRQ change, no RX word.
 Typical reasons are waiting for an IRQ from another SM, or a count loop longer than 3,000 clocks. Their
-match is vacuous. Of the 5,761 exact or one-time-offset programs, 5,072 showed activity.
+match is vacuous. Of the 5,762 exact or one-time-offset programs, 5,073 showed activity.
 
 ## 4. Method
 
@@ -310,9 +314,9 @@ The 19 differences had two root causes:
 - **3: `side N` in a program without `.side_set`** (`rgb_x4_1bpp_4x`, `VRAM_VGA154`, `netmon_hdlc`).
   pioasm's side-set state defaults to "optional", so it ORs in the enable bit, bit 12. With no side-set
   configured, the SM reads that bit as delay bit 4, so the instruction runs 16 cycles longer. **A pioasm quirk
-  that pio_ref now matches**, because it is what runs on real chips. pio2kairos still drops the side value and
-  keeps the written delay. That explains the one unexplained Tier B mismatch (section 3). It probably also
-  explains part of `VRAM_VGA154`'s mismatch, which Tier B files under "translator-flagged timing".
+  that pio_ref now matches**, because it is what runs on real chips. pio2kairos now translates it the same way
+  (delay | 16, no side-set), which removed the one unexplained Tier B mismatch and `VRAM_VGA154`'s flagged
+  mismatch (section 3). `netmon_hdlc` was already exact.
 
 The 1,730 "None" were programs where pio_ref's old subset parser raised, so no comparison was made. Each is
 counted once, by the first construct that failed:

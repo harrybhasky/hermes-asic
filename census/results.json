@@ -167760,7 +167760,7 @@
 },
 "rep_sha256":"e66e5f1c22a1a743238129c9653691bd1c2ff2547f1e4886bfa6f9c865d5e01f",
 "repos":1,
-"seconds":1.41,
+"seconds":0.25,
 "tier_a":{
 "fits128":true,
 "kairos_words":6,
@@ -167791,32 +167791,28 @@
 "unsupported":[]
 },
 "tier_b":{
-"class":"mismatch, not explained by any flagged difference",
+"class":"exact",
 "ref_asm_agrees":true,
 "seeds":{
 "fast-inputs":{
 "activity":true,
-"detail":"irq flags differ at clock 173: kairos (0, 0, 0, 0, 0, 0, 0, 0) ref (0, 1, 0, 0, 0, 0, 0, 0)",
-"result":"mismatch",
-"same_events":true
+"result":"exact",
+"shift":0
 },
 "mixed":{
 "activity":true,
-"detail":"irq flags differ at clock 41: kairos (0, 0, 0, 0, 0, 0, 0, 0) ref (0, 1, 0, 0, 0, 0, 0, 0)",
-"result":"mismatch",
-"same_events":true
+"result":"exact",
+"shift":0
 },
 "slow-inputs":{
 "activity":true,
-"detail":"irq flags differ at clock 952: kairos (0, 0, 0, 0, 0, 0, 0, 0) ref (0, 1, 0, 0, 0, 0, 0, 0)",
-"result":"mismatch",
-"same_events":true
+"result":"exact",
+"shift":0
 },
 "starved":{
 "activity":true,
-"detail":"irq flags differ at clock 55: kairos (0, 0, 0, 0, 0, 0, 0, 0) ref (0, 1, 0, 0, 0, 0, 0, 0)",
-"result":"mismatch",
-"same_events":true
+"result":"exact",
+"shift":0
 }
 }
 },
@@ -194867,7 +194863,7 @@
 },
 "rep_sha256":"84f3c9dcca9d545360554f700f071b42312be8af600075c7640328ddd653d6db",
 "repos":1,
-"seconds":6.63,
+"seconds":1.86,
 "tier_a":{
 "fits128":true,
 "kairos_words":9,
@@ -194904,30 +194900,28 @@
 "unsupported":[]
 },
 "tier_b":{
-"class":"mismatch, explained by a translator-flagged timing difference",
+"class":"match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)",
 "ref_asm_agrees":true,
 "seeds":{
 "fast-inputs":{
 "activity":true,
-"detail":"pins differ at clock 246: kairos ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1",
-"result":"mismatch",
-"same_events":false
+"result":"exact",
+"shift":0
 },
 "mixed":{
 "activity":true,
-"detail":"irq flags differ at clock 37: kairos (0, 0, 0, 0, 0, 0, 0, 0) ref (0, 0, 1, 0, 0, 0, 0, 0)",
+"detail":"pins differ at clock 410: kairos ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1",
 "result":"mismatch",
 "same_events":false
 },
 "slow-inputs":{
 "activity":true,
-"detail":"pins differ at clock 215: kairos ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1",
-"result":"mismatch",
-"same_events":false
+"result":"exact",
+"shift":0
 },
 "starved":{
 "activity":true,
-"detail":"pins differ at clock 708: kairos ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1",
+"detail":"pins differ at clock 772: kairos ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1",
 "result":"mismatch",
 "same_events":true
 }
@@ -630953,7 +630947,7 @@
 "line 23 `out x, 1        side 0`: autopull: Kairos refills and shifts in the same cycle; PIO stalls "
 ],
 "unsupported":[
-"Kairos assembler rejected the translation: line 10: delay value 43 does not fit in 5 bits\n        nop [43]                              ; exact: nop [T2-2]      side 1"
+"Kairos assembler rejected the translation: line 10: delay value 59 does not fit in 5 bits\n        nop [59]                              ; exact: nop [T2-2]      side 1"
 ]
 },
 "valid":false
@@ -657693,7 +657687,7 @@
 "scrapcomputing/MCEBlaster"
 ],
 "tier_a_ok":4882,
-"tier_b_exact_or_offset":4361,
+"tier_b_exact_or_offset":4362,
 "valid":5852
 },
 "files_pioasm_ok":7096,
@@ -657855,7 +657849,7 @@
 "tier_b_classes":[
 [
 "exact",
-5484
+5485
 ],
 [
 "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)",
@@ -657863,7 +657857,7 @@
 ],
 [
 "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)",
-264
+265
 ],
 [
 "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)",
@@ -657871,7 +657865,7 @@
 ],
 [
 "mismatch, explained by a translator-flagged timing difference",
-80
+79
 ],
 [
 "mismatch in a program that reads uo/loader pins through a wide pin read (MOV x, PINS; by design)",
@@ -657884,16 +657878,12 @@
 [
 "mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4)",
 21
-],
-[
-"mismatch, not explained by any flagged difference",
-1
 ]
 ],
 "tier_b_classes_weighted":[
 [
 "exact",
-13635
+13636
 ],
 [
 "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)",
@@ -657901,11 +657891,11 @@
 ],
 [
 "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)",
-2116
+2117
 ],
 [
 "mismatch, explained by a translator-flagged timing difference",
-613
+612
 ],
 [
 "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)",
@@ -657922,20 +657912,16 @@
 [
 "mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4)",
 27
-],
-[
-"mismatch, not explained by any flagged difference",
-1
 ]
 ],
 "tier_b_errors":0,
-"tier_b_exact_with_activity":4795,
+"tier_b_exact_with_activity":4796,
 "tier_b_no_activity":698,
 "tier_b_per_seed":{
 "fast-inputs":[
 [
 "exact",
-5703
+5705
 ],
 [
 "offset",
@@ -657943,13 +657929,13 @@
 ],
 [
 "mismatch",
-162
+160
 ]
 ],
 "mixed":[
 [
 "exact",
-5633
+5634
 ],
 [
 "offset",
@@ -657957,13 +657943,13 @@
 ],
 [
 "mismatch",
-252
+251
 ]
 ],
 "slow-inputs":[
 [
 "exact",
-5721
+5723
 ],
 [
 "offset",
@@ -657971,17 +657957,17 @@
 ],
 [
 "mismatch",
-156
+154
 ]
 ],
 "starved":[
 [
 "exact",
-5556
+5557
 ],
 [
 "mismatch",
-475
+474
 ],
 [
 "offset",
@@ -657990,7 +657976,7 @@
 ]
 },
 "tier_b_run":6294,
-"tier_b_steady_match":6120,
+"tier_b_steady_match":6122,
 "tier_b_timeouts":0,
 "top_repos_by_unique_programs":[
 [

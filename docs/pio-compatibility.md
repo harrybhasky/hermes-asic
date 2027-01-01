@@ -134,6 +134,7 @@ Legend:
 | `.side_set n opt` | per-instruction `side_en` | exact | Kairos side-set is optional on every instruction |
 | `.side_set n` (not opt), instruction without `side` | `side 0` | exact | what PIO hardware does with zero side bits |
 | `.side_set n pindirs` | `.side_set n pindirs` | exact | |
+| `side 0 [d]` with no `.side_set` at all | `[d \| 16]`, no side-set | exact | pioasm sets bit 12 (side-set defaults to optional); an SM with side-set count 0 reads it as delay bit 4. Noted in the report. |
 | `.side_set 5` | none | unsupported | Kairos drives at most 4 side pins. Not used in the corpus. |
 | `[delay]` | `[delay]` | exact | delay after completion, not during a stall, as in PIO |
 | `.wrap_target` / `.wrap` | same | exact | zero-cost; a taken jump at wrap wins in both |

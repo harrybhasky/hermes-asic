@@ -163,6 +163,23 @@ def test_translate_non_opt_side_set_defaults_to_zero():
     assert "nop side 0" in tr.kasm
 
 
+def test_translate_side_without_side_set_is_delay_bit_4():
+    # pioasm sets bit 12 for `side 0` without `.side_set`; with side-set count 0 the SM reads it as delay bit 4
+    src = ".program t\n nop side 0 [9]\n set pins, 1 side 0 [20]\n nop side 0\n nop [3]\n"
+    assert [(w >> 8) & 31 for w in R.assemble(src, "t").words] == [25, 20, 16, 3]
+    tr = _tr(src.split("\n", 1)[1])
+    assert tr.ok and tr.timing_preserved
+    assert "nop [25]" in tr.kasm and "set pins, 1 [20]" in tr.kasm and "nop [16]" in tr.kasm
+    assert "nop [3]" in tr.kasm and ".side_set" not in tr.kasm
+    assert not any(" side " in ln.split(";")[0] for ln in tr.kasm.splitlines())
+    assert sum("without `.side_set`" in n for n in tr.notes) == 3
+    # an explicit `.side_set 0` is not optional: pioasm leaves bit 12 clear and the delay is as written
+    src0 = ".program t\n.side_set 0\n nop side 0 [9]\n"
+    assert (R.assemble(src0, "t").words[0] >> 8) & 31 == 9
+    tr0 = _tr(src0.split("\n", 1)[1])
+    assert "nop [9]" in tr0.kasm and not any("without `.side_set`" in n for n in tr0.notes)
+
+
 def test_translate_jmp_pin_and_wait_pin_are_static():
     tr = _tr("wait 1 pin 2\n jmp pin out\nout: nop")
     assert "wait high ui2" in tr.kasm and "jmp pin ui1, out" in tr.kasm and tr.timing_preserved

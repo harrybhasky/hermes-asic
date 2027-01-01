@@ -144,6 +144,7 @@ class PioSource:
     side_bits: int = 0
     side_opt: bool = False
     side_pindirs: bool = False
+    side_set_given: bool = False   # a `.side_set` directive is present (even `.side_set 0`)
     wrap_target: int = None
     wrap: int = None
     version: int = 0
@@ -232,6 +233,7 @@ def parse(src, program=None):
             args = s.split()[1:]
             if d[0] == ".side_set":
                 ps.side_bits = _expr(args[0], sym)
+                ps.side_set_given = True
                 ps.side_opt = "opt" in d[2:] or "optional" in d[2:]
                 ps.side_pindirs = "pindirs" in d[2:]
             elif d[0] == ".origin":
@@ -366,6 +368,19 @@ class _Ctx:
         return lab
 
 
+def _phantom_side(ps, ins):
+    """`side N` in a program without any `.side_set`: pioasm accepts it (its side-set state defaults to
+    "optional") and sets the side-set enable bit, bit 12. With side-set count 0 the SM reads that bit as delay
+    bit 4. An explicit `.side_set 0` is not optional, so pioasm leaves bit 12 alone there."""
+    return ins.side is not None and not ps.side_set_given
+
+
+def _delay(ctx, ins):
+    """The delay the SM executes: the written delay, with bit 4 forced on by a phantom `side` (see above)."""
+    d = ctx.ev(ins.delay) if ins.delay else 0
+    return d | 0x10 if _phantom_side(ctx.ps, ins) else d
+
+
 def _suffix(ctx, ins, side_override=None, delay_override=None):
     ps = ctx.ps
     side = None
@@ -375,7 +390,7 @@ def _suffix(ctx, ins, side_override=None, delay_override=None):
         side = ctx.ev(ins.side)
     elif ps.side_bits and not ps.side_opt:
         side = 0      # pioasm rejects this; the hardware would apply side value 0
-    delay = delay_override if delay_override is not None else (ctx.ev(ins.delay) if ins.delay else 0)
+    delay = delay_override if delay_override is not None else _delay(ctx, ins)
     st = ctx.s
     if side is not None and st.out_inverted and st.sideset_base is not None and not ps.side_pindirs:
         side ^= sum(1 << i for i in range(ps.side_bits) if (st.sideset_base + i) % 32 in st.out_inverted)
@@ -419,7 +434,7 @@ def _translate_one(ctx, ins):
                 return "timing", [f"jmp pin {ctx.pin(s.jmp_pin)}, {tgt}" + sfx], note
             return "exact", [f"jmp pin {ctx.pin(s.jmp_pin)}, {tgt}" + sfx], note
         if cond == "!osre" and s.autopull:
-            d = ctx.ev(ins.delay) if ins.delay else 0
+            d = _delay(ctx, ins)
             s1 = _suffix(ctx, ins, delay_override=0)
             return ("expanded", [f"jmp !osre, {tgt}" + s1, f"jmp fifo_avail, {tgt}" + sfx],
                     "with autopull, PIO refills an empty OSR in the background so !OSRE is also true when the "
@@ -637,6 +652,12 @@ def translate(src, program=None, setup=None, name=None):
     expanded_before_computed = False
     for ins in ps.instrs:
         kind, lines, note = _translate_one(ctx, ins)
+        if _phantom_side(ps, ins) and kind != "unsupported":
+            d = ctx.ev(ins.delay) if ins.delay else 0
+            eff = f"the delay is {d | 0x10}, not {d}" if not d & 0x10 else f"the delay stays {d} (bit 4 is set)"
+            tr.notes.append(f"line {ins.line} `{ins.text}`: `side` without `.side_set`. pioasm sets bit 12, which "
+                            f"the SM reads as delay bit 4, so {eff}, and no pin changes; translated as the "
+                            "hardware runs it")
         if ins.op == "mov":
             a = [x.strip().lower() for x in ins.args.split(",")]
             if len(a) == 2:

@@ -1,0 +1,33 @@
+{
+ "lockstep_fuzz2.xml": {
+  "command": "make -C test/lockstep COCOTB_TEST_FILTER=fuzz LOCKSTEP_SEEDS=0-999",
+  "commit": "9d2b20888690ed590d36c419293baf56568e4cfc",
+  "cycles": 500,
+  "date": "2027-01-01",
+  "engines": 2,
+  "seeds": "0-999"
+ },
+ "lockstep_fuzz3.xml": {
+  "command": "make -C test/lockstep NENG=3 COCOTB_TEST_FILTER=fuzz LOCKSTEP_SEEDS=0-299",
+  "commit": "9d2b20888690ed590d36c419293baf56568e4cfc",
+  "cycles": 500,
+  "date": "2027-01-01",
+  "engines": 3,
+  "seeds": "0-299"
+ },
+ "lockstep_protocols.log": {
+  "command": "make -C test/lockstep COCOTB_TEST_FILTER=protocols",
+  "commit": "9d2b20888690ed590d36c419293baf56568e4cfc",
+  "date": "2027-01-01"
+ },
+ "lockstep_protocols.xml": {
+  "command": "make -C test/lockstep COCOTB_TEST_FILTER=protocols",
+  "commit": "9d2b20888690ed590d36c419293baf56568e4cfc",
+  "date": "2027-01-01"
+ },
+ "pytest.xml": {
+  "command": "python -m pytest -q -rx tests --junitxml=pytest.xml",
+  "commit": "9d2b20888690ed590d36c419293baf56568e4cfc",
+  "date": "2027-01-01"
+ }
+}

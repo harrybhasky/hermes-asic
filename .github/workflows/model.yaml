@@ -6,6 +6,8 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # render_claims.py checks quoted numbers against commit messages
 
       - name: Setup python
         uses: actions/setup-python@v7
@@ -26,3 +28,6 @@ jobs:
 
       - name: ISA, assembler and golden-model tests (includes the encoding-permutation test)
         run: python -m pytest -q -rx tests
+
+      - name: Write-up numbers match their evidence (PENDING keys are listed, not failed)
+        run: python tools/render_claims.py --check

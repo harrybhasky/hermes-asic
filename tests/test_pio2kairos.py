@@ -112,6 +112,20 @@ def test_translate_side_opt_delay_define_wrap():
     assert tr.kairos_words == 2
 
 
+def test_translate_pioasm_syntax_variants():
+    # spellings official pioasm accepts: optional operand commas, tabs, blanks inside jmp conditions, `~` for
+    # `!`, `sideset` for `side`, multi-line block comments, `.side_set n optional`, `.pio_version rp2040`,
+    # no blank in `jmp!osre`, a WAIT polarity given as an expression
+    src = (".pio_version rp2040\n.program p\n.side_set 1 optional\n/* a\n block */\n"
+           ".define LOW 0\nl:\tset\tx 3\tsideset 1\n mov y ~ null\n jmp x != y l\n jmp ~ x l\n jmp x -- l\n"
+           " in pins 1\n jmp!osre l\n wait LOW pin 0\n")
+    tr = P.translate(src, "p", P.SmSetup(in_base=16, sideset_base=8))
+    assert tr.ok, tr.unsupported
+    for want in ("set x, 3 side 1", "mov y, ~null", "jmp x!=y, l", "jmp !x, l", "jmp x--, l", "in pins, 1",
+                 "jmp !osre, l", "wait low ui0"):
+        assert want in tr.kasm, want
+
+
 def test_translate_non_opt_side_set_defaults_to_zero():
     tr = _tr("nop side 1\n nop", header=".side_set 1")
     assert "nop side 0" in tr.kasm

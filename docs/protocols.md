@@ -43,8 +43,9 @@ lockstep in the run recorded in the commit that added this file.
 | UART 8E1 / 8O1 / 9N1 TX | `uart9_tx` | 24 | BIT >= 3 clocks (8.3 Mbaud), frames back to back | `uart9_tx_8e1`, `_8o1`, `_9n1`, `_8e1_fast` | yes | tested | none known |
 | UART 8E1 / 8O1 / 9N1 RX | `uart9_rx` | 31 | back-to-back frames at BIT = 3; +-3 % baud error at BIT 8 and 217 | `uart9_rx_*`, `uart9_e2e_9n1_fast`, `uart9_e2e_8o1` | yes | tested, incl. parity and framing error flags | none known |
 | DMX512 TX | `dmx512_tx` | 25 | 250 kbaud, BREAK 92.2 us, MAB 12.2 us | `dmx512_tx` | yes | tested | Slots arrive at the host link's rate (DMX allows marks between slots). |
-| CAN 2.0 frame TX | `can_tx` | 29 | 1 Mbit/s; works down to BIT = 13 (1.92 Mbit/s), 12 fails | `can_tx_1m`, `can_tx_fast`, `can_tx_crc_stuff` | yes | tested: stuffing from SOF through the end of the CRC (including a stuff bit owed after a CRC ending in 00000 or 11111), CRC-15, recessive tail, 3-bit intermission before the next SOF, every edge on the bit grid | No arbitration or ACK-slot monitoring, no error frames. A frame must arrive in one loader PUSH (<= 4 words). |
-| USB low-speed packet TX | `usb_ls_tx` on both engines | 51 | 1.5 Mbit/s exact only with a 24 MHz project clock (BIT 16); BIT = 17 at 25 MHz is -1.96 % (outside +-1.5 %); works down to BIT 13 | `usb_ls_tx_bit16_24mhz_timing` (BIT 16 clocks: the timing a 24 MHz clock gives; the sim counts clocks), `usb_ls_tx_bit17_25mhz`, `usb_ls_tx_bit13` | yes | tested: SYNC, PID, NRZI, stuffing, CRC-16/USB, SE0 EOP, exact D+/D- complement (no SE1) | TX only, device-side packets (DATA0/1 up to 8 bytes, handshakes). Uses both engines. Not tested against a real USB host. |
+| CAN 2.0 frame TX | `can_tx` | 31 | 1 Mbit/s; works down to BIT = 10 (2.5 Mbit/s), 9 fails | `can_tx_1m`, `can_tx_fast`, `can_tx_crc_stuff`, `can_tx_bit10` | yes | tested: stuffing from SOF through the end of the CRC (including a stuff bit owed after a CRC ending in 00000 or 11111), CRC-15, recessive tail, 3-bit intermission before the next SOF, every edge on the bit grid | No arbitration or ACK-slot monitoring, no error frames. A frame must arrive in one loader PUSH (<= 4 words). The line receiver is unused (free for RXD monitoring). |
+| USB low-speed packet TX | `usb_ls_tx` (one engine: D+ = line_out, D- = line_comp) | 45 | 1.5 Mbit/s exact only with a 24 MHz project clock (BIT 16); BIT = 17 at 25 MHz is -1.96 % (outside +-1.5 %); works down to BIT 12 | `usb_ls_tx_bit16_24mhz_timing` (BIT 16 clocks: the timing a 24 MHz clock gives; the sim counts clocks), `usb_ls_tx_bit17_25mhz`, `usb_ls_tx_bit13`, `usb_ls_tx_bit12` | yes | tested: SYNC, PID, NRZI, stuffing, CRC-16/USB, SE0 EOP, exact D+/D- complement (no SE1) | TX only, device-side packets (DATA0/1 up to 8 bytes, handshakes). D+ must be the pin after D- (one SET writes SE0/J). Not tested against a real USB host. |
+| USB low-speed packet TX, two engines | `usb_ls_tx_2eng` on both engines | 51 | as above; works down to BIT 13 | `usb_ls_tx_2eng_bit16`, `usb_ls_tx_2eng_bit13` | yes | tested: as above | Kept for comparison; uses both engines (an IRQ barrier and a dummy NRZI bit). |
 | Manchester TX (IEEE / G.E. Thomas) | `manchester_tx` | 21 | 500 kbit/s tested, edges on the half-bit grid | `manchester_tx_ieee`, `_thomas` | yes | tested | Frame = 0x55 0x55 0xD5, length, payload. |
 | Manchester RX | `manchester_rx` | 19 | 500 kbit/s with +-2 % clock error; 6.25 Mbit/s engine to engine (BIT 4) | `manchester_rx_fast_sender`, `_slow_sender`, `manchester_e2e_*` | yes | tested | The length must be >= 1. |
 | NEC IR TX | `nec_tx` | 32 | 37.99 kHz carrier, 562.52 us unit, bursts on an exact grid | `nec_tx` (full scale, model only), `nec_tx_scaled` | scaled only (carrier 20, unit 440 clocks): 67.5 ms frames are too long to simulate at RTL | tested | Repeat codes are left to the host. |
@@ -67,17 +68,37 @@ be built as NRZI at half the bit period with two half-bits (0, not b) per data b
    open-drain case (the load phase is compared clock by clock, and `test_od_pins_released_during_load`
    asserts the model trace). Still true: uo pins power up low, so an active-low CS_n on a uo pin is asserted
    during reset and loading. Put CS_n on a uio pin with a pull-up.
-2. **No "TX queue empty" condition for the line unit.** `jmp line_busy` includes the bit on the wire, and
-   `status` has no queue level. Appending a CRC or changing the stuffing exactly at a field boundary (CAN CRC,
-   end of the CAN stuffed region, USB CRC-16 reset after the PID) needs the moment the last bit leaves the
-   queue. The programs get it by reading their own pin back through the line receiver and counting decoded
-   bits (`in line, 1` in lockstep with `out line, 1`). That works but costs the RX half of the line unit and
-   limits the rate (the CRC must be pushed within the second half of the last bit). A `tx_empty` jump
-   condition, or a CRC-append command in the line unit, would remove this.
-3. **Single-pin line output.** Differential outputs (USB D+/D-) need both engines running identical line
-   units: an IRQ barrier aligns them, and a dummy first bit flips the D+ NRZI level because `line_reset` always
-   sets it to 1. A line-unit option for a complementary second pin, or a settable NRZI idle level, would free
-   one engine.
+2. **No "TX queue empty" condition for the line unit (fixed).** `jmp line_busy` includes the bit on the wire,
+   and `status` had no queue level, so can_tx and usb_ls_tx found the moment the last bit left the queue by
+   reading their own pin back through the line receiver and counting decoded bits (`in line, 1` in lockstep
+   with `out line, 1`). That cost the RX half of the line unit and limited the rate (CAN BIT >= 13).
+   `mov src status` now has a `tx_empty` bit (position in `isa/isa.yaml` `status_bits`, currently bit 8; the
+   assembler defines the mask `status_tx_empty`). It is 1 when the TX queue holds no data bits, i.e. from the
+   clock after the last queued bit started on the wire, when that bit is already in the CRC (crc_enable = 1).
+   `line_busy` stays 1 until the bit in flight and any owed stuff bit are done. A stuff bit owed after the last
+   bit is decided when that bit starts, so `cfg stuff_len, 0` written after `tx_empty` still sends it. jmp_cond
+   has no free value, so programs poll: `mov y, status` / `and y, status_tx_empty` / `jmp !y, loop` (3 clocks
+   per poll). can_tx now appends the CRC and ends stuffing this way without the line receiver and works down to
+   BIT = 10 (`can_tx_bit10`; 9 fails). Model: `LineUnit.tx_empty()`; RTL: `kairos_line.tx_empty`. Checked by
+   `test_tx_empty_vs_line_busy_timeline`, `test_status_tx_empty_lets_firmware_append_without_a_gap` and the
+   other status tests in `tests/test_isa_model.py`, `test_tx_empty_and_nrzi_idle` plus a per-clock `tx_empty`
+   compare in `test/unit/line`, and fuzz programs that test the status bits in RTL lockstep. A CRC-append
+   command in the line unit would still be faster; it was not added.
+3. **Single-pin line output (fixed).** Differential outputs (USB D+/D-) needed both engines running identical
+   line units, an IRQ barrier to align them, and a dummy first bit to flip the D+ NRZI level because
+   `line_reset` always set it to 1. Two additions:
+   - cfg3 `line_comp` / `line_comp_en` (assembler `.line_comp <pin>`): the line TX also drives `line_comp` with
+     the complement of the `line_out` level, in exactly the clocks it drives `line_out`, at line priority. If
+     both name the same pin, `line_out` gets the true level. While TX is idle neither pin is driven and both
+     keep their last values. There is no forced-SE0 mode: USB EOP is `jmp line_busy` until the last bit is
+     done, then one SET that covers both pins writes SE0 for 2 bits, then J (as the two-engine program did).
+   - line field `nrzi_idle` (`cfg nrzi_idle, v`): sets the TX and RX NRZI levels to v at once and makes v the
+     level `line_reset` restores (power-on and soft reset: 1).
+   usb_ls_tx now runs on one engine: D+ on `line_out` with `nrzi_idle = 0`, D- on `line_comp`; it also uses
+   `tx_empty` for the CRC preset and append, and works down to BIT = 12 (`usb_ls_tx_bit12`; 11 fails). The
+   two-engine program is kept as `usb_ls_tx_2eng` (cases `usb_ls_tx_2eng_bit16`, `_bit13`). Checked by
+   `test_line_comp_*` and `test_nrzi_idle_*` in `tests/test_isa_model.py`, `test/unit/line`, and RTL lockstep
+   (the usb_ls_tx protocol cases and fuzz programs with `.line_comp` and `cfg nrzi_idle`).
 4. **Integer bit periods at 25 MHz.** USB low speed needs 16.67 clocks per bit. 17 gives -1.96 %, outside the
    +-1.5 % tolerance, so USB needs the TT clock at 24 MHz. Others are close enough: 115200 baud = 217 (+0.006 %),
    38 kHz NEC = 658, WS2812 = 31 (806 kHz).

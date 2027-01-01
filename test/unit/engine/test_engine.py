@@ -161,6 +161,10 @@ async def lockstep(dut, words, cfg, cycles, tag, feed=None, hist=None):
             chip.host_push(0, push)      # rejected by the model when full; the RTL must reject it too
             dut.host_wdata.value = push
         dut.host_push.value = int(push is not None)
+        wr = st.get("wr")                # loader-bus write while running (test_write_interlock)
+        dut.wr_en.value = int(wr is not None)
+        if wr is not None:
+            dut.wr_addr.value, dut.wr_data.value = wr
         iset, iclr = st.get("irq_set", 0), st.get("irq_clr", 0)
         dut.ext_irq_set.value = iset
         dut.ext_irq_clr.value = iclr
@@ -474,6 +478,28 @@ async def test_directed(dut):
         for rep in range(3):                     # a few stimulus seeds per program
             await lockstep(dut, words, cfg, 400, f"{name}#{rep}", random_feed(rng))
         dut._log.info(f"directed {name}: ok")
+
+
+@cocotb.test()
+async def test_write_interlock(dut):
+    """Program memory ignores loader writes while the engine is enabled (kairos_engine.v imem_we). Every clock
+    of the run writes a random word to a random imem address, often the word being fetched; the model sees no
+    write, so any write that lands shows up as a lockstep mismatch."""
+    start_clock(dut)
+    rng = random.Random(4242)
+    for name in list(DIRECTED)[:6]:
+        words, cfg = asm(DIRECTED[name])
+        base = random_feed(rng)
+
+        def feed(chip, k, base=base):
+            st = base(chip, k)
+            e = chip.engines[0]
+            a = e.pc if rng.random() < 0.5 else rng.randrange(64)
+            st["wr"] = (a, rng.getrandbits(32))
+            return st
+        await lockstep(dut, words, cfg, 300, f"interlock:{name}", feed)
+    dut.wr_en.value = 0
+    dut._log.info("write interlock: ok")
 
 
 # --------------------------------------------------------------------------- random programs

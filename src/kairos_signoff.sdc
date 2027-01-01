@@ -4,11 +4,16 @@
 # Setup and hold checks INTO latch D stay on, so the write itself (wdata_q -> latch D before the row
 # closes at the falling edge) is still signed off.
 #
-# Why the D->Q arc is not a real path: only the one row being written is transparent, and only during the
-# high phase of its write clock. A D->Q path therefore matters only if an engine fetches the exact word the
-# loader is writing in that same clock. The loader protocol forbids that (the host disables an engine
-# before writing its program memory, docs/loader-protocol.md section 6), and its value would be half-old,
-# half-new in any case. Every latch read is still timed from its GATE (clk through the row AND) to Q.
+# Why the D->Q arc is not a functional path: a latch row is transparent only during the high phase of the
+# clock that writes it, so a D->Q path matters only if the engine fetches that row in that same clock.
+# The hardware makes this impossible: kairos_engine.v gates the program-memory write enable with the
+# engine's own enable flop (imem_we = wr_en && !wr_addr[6] && !c_enable), so no row is ever written while
+# its engine can fetch. test/unit/engine/test_engine.py::test_write_interlock writes a random word, often to
+# the row being fetched, in every clock of a running program and checks the RTL against the golden model;
+# without the gate it fails at clock 12. The host already stops an engine before loading it
+# (docs/loader-protocol.md section 6), so the gate drops no write the protocol makes.
+# Every latch read is still timed from its GATE (clk through the row AND) to Q, and setup/hold of the write
+# into latch D are still checked.
 # Without this exception STA borrows up to 3 ns through the latch and reports that write-through path as
 # the critical fetch path (run 53132785074: all 9 setup violations at 22.222 ns started at one latch D pin).
 

@@ -122,7 +122,9 @@ packet also costs MicroPython overhead (estimated 0.2-1 ms), so expect **roughly
 selection (about 1 s) dominates the total.
 
 The engine stays disabled from step 2 to step 6, and soft_reset happens while it is disabled, so it never runs
-a half-written program. Engines start one at a time, a packet time apart. See §9.2 for a simultaneous start.
+a half-written program. The hardware enforces the first part: an engine's program memory ignores WRITE data while that
+engine's `cfg1.enable` is 1 (the packet is still ACKed; cfg words are always writable). Stop the engine
+before patching its program. Engines start one at a time, a packet time apart. See §9.2 for a simultaneous start.
 
 After a chip reset (`rst_n`) the host must reload every program. The latch-array program memory is not cleared
 by `rst_n`, so its contents are undefined after power-up, and a reset that lands in the half clock right after a

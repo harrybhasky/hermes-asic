@@ -187,9 +187,16 @@ module kairos_engine #(
     // end of the clock, after the next-PC mux, instead of at the start of every path through the fetched word.
     (* fsm_encoding = "none" *) reg [KISA_IMEM_DEPTH-1:0] pc_oh;
     wire [31:0] ins;
+    // Write interlock: program memory accepts loader writes only while the engine is disabled (cfg1.enable
+    // = 0). The host always stops an engine before writing its program (docs/loader-protocol.md section 6),
+    // so this never drops a write the protocol makes. It guarantees that a latch row is never written while
+    // the engine can fetch it, so the latch D->Q (write-through) arcs are not functional paths and sign-off
+    // may disable them (src/kairos_signoff.sdc). c_enable is a cfg1 flop bit, so the gate is off the
+    // critical path. Writes to the engine's cfg words (wr_addr[6] = 1) are not affected.
+    wire imem_we = wr_en && !wr_addr[6] && !c_enable;
     kairos_imem #(.LATCH(IMEM_LATCH), .DEPTH(KISA_IMEM_DEPTH)) u_imem (
         .clk(clk), .rst_n(rst_n),
-        .we(wr_en && !wr_addr[6]), .waddr(wr_addr[5:0]), .wdata(wr_data),
+        .we(imem_we), .waddr(wr_addr[5:0]), .wdata(wr_data),
         .rsel(pc_oh), .rdata(ins)
     );
 

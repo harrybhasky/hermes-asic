@@ -96,10 +96,12 @@ module kairos_engine #(
     endfunction
 
     // ------------------------------------------------------------------ config words
-    reg [31:0] cfg0_q;
-    reg [26:0] cfg1_q;
-    reg [23:0] cfg2_q;
-    reg [9:0]  cfg3_q;
+    // only the bits isa.yaml uses are stored (KC_<WORD>_BITS = highest field bit + 1)
+    localparam integer C0W = KC_CFG0_BITS, C1W = KC_CFG1_BITS, C2W = KC_CFG2_BITS, C3W = KC_CFG3_BITS;
+    reg [C0W-1:0] cfg0_q;
+    reg [C1W-1:0] cfg1_q;
+    reg [C2W-1:0] cfg2_q;
+    reg [C3W-1:0] cfg3_q;
 
     wire [4:0]  c_in_base     = cfg0_q[KC_CFG0_IN_BASE_MSB:KC_CFG0_IN_BASE_LSB];
     wire [4:0]  c_out_base    = cfg0_q[KC_CFG0_OUT_BASE_MSB:KC_CFG0_OUT_BASE_LSB];
@@ -121,6 +123,8 @@ module kairos_engine #(
     wire [15:0] c_clkdiv      = cfg2_q[KC_CFG2_CLKDIV_MSB:KC_CFG2_CLKDIV_LSB];
     wire [4:0]  c_line_in     = cfg3_q[KC_CFG3_LINE_IN_MSB:KC_CFG3_LINE_IN_LSB];
     wire [4:0]  c_line_out    = cfg3_q[KC_CFG3_LINE_OUT_MSB:KC_CFG3_LINE_OUT_LSB];
+    wire [4:0]  c_line_comp   = cfg3_q[KC_CFG3_LINE_COMP_MSB:KC_CFG3_LINE_COMP_LSB];
+    wire        c_line_comp_en = cfg3_q[KC_CFG3_LINE_COMP_EN_MSB];
     assign od_mask = cfg2_q[KC_CFG2_OD_MASK_MSB:KC_CFG2_OD_MASK_LSB];
 
     wire [5:0] push_th = {c_push_thresh == 5'd0, c_push_thresh};   // 0 encodes 32
@@ -128,16 +132,16 @@ module kairos_engine #(
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            cfg0_q <= 32'd0;
-            cfg1_q <= 27'd0;
-            cfg2_q <= 24'd0;
-            cfg3_q <= 10'd0;
+            cfg0_q <= {C0W{1'b0}};
+            cfg1_q <= {C1W{1'b0}};
+            cfg2_q <= {C2W{1'b0}};
+            cfg3_q <= {C3W{1'b0}};
         end else if (wr_en && wr_addr[6]) begin
             case (wr_addr[5:0])
-                6'd0: cfg0_q <= wr_data;
-                6'd1: cfg1_q <= wr_data[26:0];
-                6'd2: cfg2_q <= wr_data[23:0];
-                6'd3: cfg3_q <= wr_data[9:0];
+                6'd0: cfg0_q <= wr_data[C0W-1:0];
+                6'd1: cfg1_q <= wr_data[C1W-1:0];
+                6'd2: cfg2_q <= wr_data[C2W-1:0];
+                6'd3: cfg3_q <= wr_data[C3W-1:0];
                 default: ;
             endcase
         end
@@ -248,14 +252,19 @@ module kairos_engine #(
 
     // ------------------------------------------------------------------ line unit
     wire [5:0]  line_tx_room, line_rx_count;
-    wire        line_busy, line_drive, line_level, line_stuff_err;
+    wire        line_busy, line_tx_empty, line_drive, line_level, line_stuff_err;
     wire [31:0] line_rx_bits, line_crc;
     wire        line_rx_avail = (line_rx_count != 6'd0);
 
     // ------------------------------------------------------------------ operand muxes
     wire [31:0] pins_rot = rotl32(pin_in, 5'd0 - c_in_base);       // read_pins(in_base, 32)
 
-    wire [31:0] status = {24'd0, line_stuff_err, eq_q, lt_q, to_q, line_rx_avail, line_busy, rxf_full, txf_empty};
+    // bit positions from isa.yaml status_bits
+    wire [31:0] status = ({31'd0, txf_empty}      << KS_TXF_EMPTY) | ({31'd0, rxf_full}      << KS_RXF_FULL) |
+                         ({31'd0, line_busy}      << KS_LINE_BUSY) | ({31'd0, line_rx_avail} << KS_RX_AVAIL) |
+                         ({31'd0, to_q}           << KS_TIMEOUT)   | ({31'd0, lt_q}          << KS_LT) |
+                         ({31'd0, eq_q}           << KS_EQ)        | ({31'd0, line_stuff_err} << KS_STUFF_ERR) |
+                         ({31'd0, line_tx_empty}  << KS_TX_EMPTY);
 
     reg [31:0] msrc_val;
     always @* begin
@@ -593,7 +602,7 @@ module kairos_engine #(
         .clk(clk), .rst_n(rst_n), .soft_reset(soft_reset),
         .cfg_we(retire && is_cfg), .cfg_field(cfg_fld), .cfg_value(cfg_val),
         .tx_push(r_out && out_line), .tx_n(n6), .tx_bits(c_out_right ? osr_src : rev32(osr_src)),
-        .tx_room(line_tx_room), .busy(line_busy),
+        .tx_room(line_tx_room), .busy(line_busy), .tx_empty(line_tx_empty),
         .rx_pop(retire && is_in && in_line), .rx_n(n6), .rx_bits(line_rx_bits), .rx_count(line_rx_count),
         .line_in(pin_in[c_line_in]), .line_drive(line_drive), .line_level(line_level),
         .crc(line_crc), .crc_we(r_mov && (mdst == KE_MOV_DST_CRC[3:0])), .crc_wdata(mv),
@@ -619,8 +628,11 @@ module kairos_engine #(
     wire [31:0] sd_we  = (exec && f_side_en && !is_undef) ? rotl32(sd_m, c_side_base) : 32'd0;
     wire [31:0] sd_wv  = rotl32({28'd0, f_side} & sd_m, c_side_base);
 
-    // line TX (priority 3)
-    wire [31:0] ln_we  = line_drive ? (32'd1 << c_line_out) : 32'd0;
+    // line TX (priority 3); with line_comp_en the complement also goes to line_comp (line_out wins a clash)
+    wire [31:0] ln_om  = 32'd1 << c_line_out;
+    wire [31:0] ln_cm  = c_line_comp_en ? (32'd1 << c_line_comp) & ~ln_om : 32'd0;
+    wire [31:0] ln_we  = line_drive ? (ln_om | ln_cm) : 32'd0;
+    wire [31:0] ln_wv  = (ln_om & {32{line_level}}) | (ln_cm & {32{~line_level}});
 
     wire [31:0] sv_we = c_side_pindir ? 32'd0 : sd_we;
     wire [31:0] sd_dwe = c_side_pindir ? sd_we : 32'd0;
@@ -628,7 +640,7 @@ module kairos_engine #(
     wire [31:0] od_we = op_isdir ? op_we : 32'd0;
 
     assign pin_we = ln_we | sv_we | ov_we;
-    assign pin_wv = (ln_we & {32{line_level}}) | (~ln_we & sv_we & sd_wv) | (~ln_we & ~sv_we & op_wv);
+    assign pin_wv = (ln_we & ln_wv) | (~ln_we & sv_we & sd_wv) | (~ln_we & ~sv_we & op_wv);
     assign dir_we = sd_dwe | od_we;
     assign dir_wv = (sd_dwe & sd_wv) | (~sd_dwe & op_wv);
 endmodule

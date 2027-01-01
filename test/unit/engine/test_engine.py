@@ -518,7 +518,7 @@ def random_cfg(rng, length):
     cfg1 = put(cfg1, "cfg1", "enable", 1 if rng.random() < 0.97 else 0)
     cfg2 = put(0, "cfg2", "clkdiv", rng.choice([0, 0, 0, 0, 1, 2, 3, rng.randrange(8)]))
     cfg2 = put(cfg2, "cfg2", "od_mask", rng.randrange(256))
-    cfg3 = rng.getrandbits(10)
+    cfg3 = rng.getrandbits(32)                    # line pins, line_comp (the stub line unit never drives)
     return {"cfg0": cfg0, "cfg1": cfg1, "cfg2": cfg2, "cfg3": cfg3}
 
 

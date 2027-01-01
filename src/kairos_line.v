@@ -19,6 +19,7 @@ module kairos_line (
     input  wire [31:0] tx_bits,
     output wire [5:0]  tx_room,
     output wire        busy,
+    output wire        tx_empty,       // no data bits queued (the bit in flight / an owed stuff bit do not count)
     input  wire        rx_pop,
     input  wire [5:0]  rx_n,
     output wire [31:0] rx_bits,
@@ -45,6 +46,7 @@ module kairos_line (
     reg        smode;
     reg [1:0]  enc;
     reg [15:0] period;
+    reg        nidle;      // NRZI idle level: restored by line_reset
 
     // ------------------------------------------------------------------ TX state
     reg [31:0] txq;        // txq[0] is sent first
@@ -162,14 +164,17 @@ module kairos_line (
 
     // CFG writes are applied after the clock's line step: crc_init and line_reset beat same-clock updates.
     wire cfg_rst = cfg_we & (cfg_field == KE_LINE_FIELD_LINE_RESET[4:0]);
+    // nrzi_idle also loads both NRZI levels, after the line step like line_reset
+    wire cfg_nid = cfg_we & (cfg_field == KE_LINE_FIELD_NRZI_IDLE[4:0]);
+    wire rst_lvl = soft_reset | nidle;   // NRZI level after a reset: 1 on soft reset (fresh unit), else nrzi_idle
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             poly <= 32'd0; wm1 <= 5'd31; crc_r <= 32'd0; crc_en <= 2'd0;
-            stuff_len <= 4'd0; smode <= 1'b0; enc <= KE_ENC_MODE_NRZ[1:0]; period <= 16'd0;
+            stuff_len <= 4'd0; smode <= 1'b0; enc <= KE_ENC_MODE_NRZ[1:0]; period <= 16'd0; nidle <= 1'b1;
         end else if (soft_reset) begin
             poly <= 32'd0; wm1 <= 5'd31; crc_r <= 32'd0; crc_en <= 2'd0;
-            stuff_len <= 4'd0; smode <= 1'b0; enc <= KE_ENC_MODE_NRZ[1:0]; period <= 16'd0;
+            stuff_len <= 4'd0; smode <= 1'b0; enc <= KE_ENC_MODE_NRZ[1:0]; period <= 16'd0; nidle <= 1'b1;
         end else begin
             crc_r <= crc_n;
             if (cfg_we) begin
@@ -186,6 +191,7 @@ module kairos_line (
                     KE_LINE_FIELD_BIT_PERIOD_LO[4:0]: period[11:0]  <= cfg_value;
                     KE_LINE_FIELD_BIT_PERIOD_HI[4:0]: period[15:12] <= cfg_value[3:0];
                     KE_LINE_FIELD_CRC_ENABLE[4:0]:   crc_en <= cfg_value[1:0];
+                    KE_LINE_FIELD_NRZI_IDLE[4:0]:    nidle <= cfg_value[0];
                     default: ;
                 endcase
             end
@@ -201,9 +207,9 @@ module kairos_line (
         end else if (soft_reset || cfg_rst) begin
             // model reset_state() runs after this clock's steps, so it wins over all of them;
             // soft_reset (model Engine.reset: a fresh LineUnit) clears the same state
-            txq <= 32'd0; txc <= 6'd0; tx_v <= 1'b0; tx_b <= 1'b0; tx_cnt <= 16'd0; tx_lvl <= 1'b1;
+            txq <= 32'd0; txc <= 6'd0; tx_v <= 1'b0; tx_b <= 1'b0; tx_cnt <= 16'd0; tx_lvl <= rst_lvl;
             tx_run <= 4'd0; tx_last <= 1'b0; tx_sn <= 1'b0;
-            rxq <= 32'd0; rxc <= 6'd0; rx_cnt <= 17'd0; rx_pv <= 1'b0; rx_p <= 1'b0; rx_np <= 1'b1;
+            rxq <= 32'd0; rxc <= 6'd0; rx_cnt <= 17'd0; rx_pv <= 1'b0; rx_p <= 1'b0; rx_np <= rst_lvl;
             rx_run <= 4'd0; rx_last <= 1'b0; rx_drop <= 1'b0; rx_sync <= 1'b0; serr <= 1'b0;
         end else begin
             // ---- TX
@@ -251,11 +257,16 @@ module kairos_line (
                     rx_run <= rx_run_u;
                 end
             end
+            if (cfg_nid) begin
+                tx_lvl <= cfg_value[0];
+                rx_np  <= cfg_value[0];
+            end
         end
     end
 
     assign tx_room   = 6'd32 - txc;
     assign busy      = tx_has | tx_v | tx_sn;
+    assign tx_empty  = ~tx_has;
     assign rx_bits   = rxq;
     assign rx_count  = rxc;
     assign crc       = crc_r;

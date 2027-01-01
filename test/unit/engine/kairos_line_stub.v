@@ -1,6 +1,6 @@
 `default_nettype none
 // Behavioural stand-in for kairos_line used by the engine unit tests: implements the contract ports with the
-// behaviour of an unconfigured line unit (period 0): never busy, full TX room, no RX bits, CRC 0, never drives.
+// behaviour of an unconfigured line unit (period 0): never busy, TX queue empty, full TX room, no RX bits, CRC 0, never drives.
 // Engine tests that use this stub must not use OUT LINE, CFG or MOV CRC.
 // The stub must carry the real module name so kairos_engine can instantiate it.
 /* verilator lint_off DECLFILENAME */
@@ -16,6 +16,7 @@ module kairos_line (
     input  wire [31:0] tx_bits,
     output wire [5:0]  tx_room,
     output wire        busy,
+    output wire        tx_empty,
     input  wire        rx_pop,
     input  wire [5:0]  rx_n,
     output wire [31:0] rx_bits,
@@ -30,6 +31,7 @@ module kairos_line (
 );
     assign tx_room    = 6'd32;
     assign busy       = 1'b0;
+    assign tx_empty   = 1'b1;
     assign rx_bits    = 32'd0;
     assign rx_count   = 6'd0;
     assign line_drive = 1'b0;

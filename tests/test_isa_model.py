@@ -695,3 +695,196 @@ def test_od_pins_released_during_load():
     first_low = oe.index(1)
     assert first_low == b.start, (first_low, b.start)               # the program's first instruction
     assert not any(oe[:first_low])
+
+
+# --------------------------------------------------------------------------- tx_empty, nrzi_idle, line_comp
+def _status_bit(name):
+    from kairos.isa_tables import SPEC
+    return SPEC["status_bits"][name]["bit"]
+
+
+def test_status_reads_the_bits_isa_yaml_assigns():
+    """Idle engine: TX FIFO empty and line TX queue empty are the only status bits set."""
+    c = Chip()
+    c.load(0, assemble("""
+        mov isr, status
+        push
+    end: jmp end
+    """))
+    c.run(10)
+    assert c.engines[0].rxf == [(1 << _status_bit("txf_empty")) | (1 << _status_bit("tx_empty"))]
+
+
+def test_assembler_status_masks_and_line_comp_directive():
+    from kairos.asm import CFGW, get
+    p = assemble(".line_out uo2\n.line_comp uo1\n    set x, status_tx_empty\n    and x, status_line_busy\n")
+    c3 = p.config_words()["cfg3"]
+    assert get(c3, CFGW["cfg3"]["line_out"]) == 10 and get(c3, CFGW["cfg3"]["line_comp"]) == 9
+    assert get(c3, CFGW["cfg3"]["line_comp_en"]) == 1
+    assert decode(p.words[0])[1]["imm"] == 1 << _status_bit("tx_empty")
+    assert decode(p.words[1])[1]["imm"] == 1 << _status_bit("line_busy")
+    assert get(assemble(".line_out uo2\n nop\n").config_words()["cfg3"], CFGW["cfg3"]["line_comp_en"]) == 0
+
+
+def test_tx_empty_vs_line_busy_timeline():
+    """N bits queued before clock 0, period P: bit k starts at clock k*P. tx_empty (start-of-clock view) is
+    0 until the last bit has started, i.e. 1 from clock (N-1)*P + 1; busy stays 1 until the last bit's
+    final clock N*P - 1."""
+    from kairos.model import LineUnit, E
+    P, N = 5, 4
+    lu = LineUnit()
+    lu.cfg(E["line_field"]["bit_period_lo"], P)
+    lu.txq = [1, 0, 1, 1]
+    empty, busy = [], []
+    for _ in range(N * P + 3):
+        empty.append(lu.tx_empty())
+        busy.append(lu.busy())
+        lu.tx_step()
+    assert empty == [False] * ((N - 1) * P + 1) + [True] * (P + 2)
+    assert busy == [True] * (N * P) + [False] * 3
+
+
+def test_tx_empty_ignores_an_owed_stuff_bit():
+    from kairos.model import LineUnit, E
+    lu = LineUnit()
+    lu.cfg(E["line_field"]["bit_period_lo"], 2)
+    lu.cfg(E["line_field"]["stuff_len"], 3)
+    lu.txq = [1, 1, 1]
+    seen = False
+    for _ in range(20):
+        lu.tx_step()
+        if lu.tx_stuff_next:
+            assert lu.tx_empty() and lu.busy()
+            seen = True
+    assert seen
+
+
+TXE_POLL = """
+.set_base uo0 1
+.line_out uo0
+.shift out right
+    set pins, 1
+    cfg bit_period, {period}
+    set x, 0x2D
+    mov osr, x
+    out line, 8
+wait_empty:
+    mov y, status
+    and y, status_tx_empty
+    jmp !y, wait_empty
+    mov isr, now
+    push
+    set x, 0
+    mov osr, x
+    out line, 1                 ; must follow the 8th bit with no gap
+end: jmp end
+"""
+
+
+def test_status_tx_empty_lets_firmware_append_without_a_gap():
+    """Poll tx_empty, record NOW, then append one bit: the wire must carry 9 back-to-back bits, and the poll
+    must see tx_empty within 4 clocks of the last queued bit starting."""
+    P = 8
+    c = Chip()
+    c.load(0, assemble(TXE_POLL.format(period=P)))
+    trace = pin_trace(c, 200, 8)
+    first = trace.index(0)          # bit 0 of 0x2D is 1 (no edge); bit 1 is 0
+    start = first - P               # bit 0 starts one period earlier
+    wire = [trace[start + k * P + P // 2] for k in range(9)]
+    assert wire == [(0x2D >> k) & 1 for k in range(8)] + [0]
+    t_seen = c.engines[0].rxf[0]
+    last_bit_start = start + 7 * P   # pin_trace index i = value after clock i; bit k drives from clock start + kP
+    assert 1 <= t_seen - last_bit_start <= 4, (t_seen, last_bit_start)
+
+
+NRZI_IDLE = """
+.set_base uo0 1
+.line_out uo0
+.line_in uo0
+.shift out right
+.shift in right
+    set pins, {idle}
+    cfg enc_mode, nrzi
+    cfg nrzi_idle, {idle}
+    cfg line_reset, 1           ; line_reset restores the nrzi_idle level, not 1
+    cfg bit_period, 6
+    set x, 0x1FE                ; first bit 0: an edge for the receiver
+    mov osr, x
+    out line, 12
+    in line, 12
+    push
+end: jmp end
+"""
+
+
+@pytest.mark.parametrize("idle", [0, 1])
+def test_nrzi_idle_level_sets_tx_and_rx(idle):
+    c = Chip()
+    c.load(0, assemble(NRZI_IDLE.format(idle=idle)))
+    trace = pin_trace(c, 300, 8)
+    # independent NRZI decode from the idle level: a 0 toggles the line, a 1 keeps it
+    first = next(i for i, v in enumerate(trace) if v != idle)
+    level, raw = idle, []
+    for k in range(12):
+        v = trace[first + k * 6 + 3]
+        raw.append(1 if v == level else 0)
+        level = v
+    assert raw == [(0x1FE >> k) & 1 for k in range(12)]
+    assert c.engines[0].rxf and c.engines[0].rxf[0] >> 20 == 0x1FE
+
+
+def test_nrzi_idle_survives_line_reset_not_soft_reset():
+    from kairos.model import LineUnit, E
+    lu = LineUnit()
+    assert lu.tx_level == 1 and lu.rx_nrzi_prev == 1
+    lu.cfg(E["line_field"]["nrzi_idle"], 0x2)      # only bit 0 counts
+    assert (lu.nrzi_idle, lu.tx_level, lu.rx_nrzi_prev) == (0, 0, 0)
+    lu.tx_level = lu.rx_nrzi_prev = 1
+    lu.cfg(E["line_field"]["line_reset"], 0)
+    assert (lu.tx_level, lu.rx_nrzi_prev) == (0, 0)
+    assert LineUnit().tx_level == 1                # soft reset = a fresh unit
+
+
+LINE_COMP = """
+.set_base uo1 1
+.line_out {out}
+.line_comp {comp}
+.shift out right
+    set pins, 1                 ; uo1 high: the line must override it while sending
+    cfg enc_mode, nrzi
+    cfg bit_period, 4
+    set x, 0x0B5
+    mov osr, x
+    out line, 9
+    set pins, 0                 ; ignored on uo1: the line (priority 3) drives it in this clock
+w:  jmp line_busy, w
+    set pins, 1                 ; the line is idle: uo1 belongs to the program again
+end: jmp end
+"""
+
+
+def test_line_comp_is_the_exact_complement_while_sending():
+    c = Chip()
+    c.load(0, assemble(LINE_COMP.format(out="uo0", comp="uo1")))
+    a, b, drove = [], [], []
+    for _ in range(80):
+        drove.append(c.engines[0].line.busy())     # start-of-clock busy with a period set = drives this clock
+        c.clock()
+        a.append(c.out_val[8])
+        b.append(c.out_val[9])
+    assert sum(drove) == 9 * 4
+    for i in range(80):
+        if drove[i]:
+            assert b[i] == 1 - a[i], i
+    last = max(i for i in range(80) if drove[i])
+    assert a[-1] == a[last] and b[last + 1] == 1 - a[last]   # both hold their last levels when the line stops
+    assert b[-1] == 1                                         # then the program's SET owns uo1 again
+
+
+def test_line_comp_on_line_out_pin_gets_the_true_level():
+    c1, c2 = Chip(), Chip()
+    c1.load(0, assemble(LINE_COMP.format(out="uo0", comp="uo0")))
+    c2.load(0, assemble(LINE_COMP.format(out="uo0", comp="uo3").replace(".line_comp uo3", "")))
+    t1 = pin_trace(c1, 80, 8)
+    t2 = pin_trace(c2, 80, 8)
+    assert t1 == t2 and len(edges(t1)) >= 3

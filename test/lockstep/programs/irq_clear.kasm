@@ -1,0 +1,7 @@
+; Partner of irq_setwait.kasm: waits for flag 3 to be set, clears it (WAIT IRQ with pol 1), shows progress.
+.program irq_clear
+.set_base uo2 2
+    wait irq, 3, 1
+    set pins, 3
+    set pins, 0
+    jmp 0

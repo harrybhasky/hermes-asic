@@ -123,6 +123,21 @@ def check_no_errors(dut, u):
 
 
 # ----------------------------------------------------------------------------------------------- tests
+LOADER_FLOPS = ["rx_sync", "r_st", "r_cnt", "r_bit", "r_sh", "rx_stb", "rx_ferr", "t_busy", "t_cnt", "t_bit", "t_sh",
+                "t_out", "p_st", "cmd", "last_cmd", "len", "pidx", "arg", "buf_q", "crc", "k", "rcode", "rlen",
+                "nak_crc", "rcnt", "tidx", "tmo"]
+
+
+@cocotb.test()
+async def test_reset_defines_every_flop(dut):
+    """Design rule (async-reset flops only; silicon powers up random): after rst_n every loader flop holds 0/1,
+    never X. Must stay the FIRST test in this file (the only one that sees power-up X values). Added by the
+    mutation campaign (docs/mutation.md)."""
+    await setup(dut)
+    bad = [n for n in LOADER_FLOPS if not getattr(dut.dut, n).value.is_resolvable]
+    assert not bad, f"not defined by rst_n: {bad}"
+
+
 @cocotb.test()
 async def test_burst_write_readback(dut):
     """64-word imem load in 4-word bursts, readback through the stand-in; READ reports UNSUPPORTED."""
@@ -418,4 +433,80 @@ async def test_random_vs_python_model(dut):
     for e in range(4):
         for a in range(68):
             assert await mem(dut, e, a) == model.mem[e][a], f"mem[{e}][{a}]"
+    check_no_errors(dut, u)
+
+
+@cocotb.test()
+async def test_baud_fast_4p5pct(dut):
+    """Edges of the measured tolerance window (-4.5 % .. +5 %; -5 % and +5.5 % fail): they pin the receiver's
+    mid-bit sampling point, which the 2 % / 4 % tests leave 2 clocks of slack on. Added by the mutation campaign
+    (docs/mutation.md): a mutant sampling 2 clocks late (HALF_END + 2) passed every other loader test."""
+    await _tolerance(dut, -45000)
+
+
+@cocotb.test()
+async def test_baud_slow_5pct(dut):
+    """See test_baud_fast_4p5pct."""
+    await _tolerance(dut, +50000)
+
+
+@cocotb.test()
+async def test_abort_in_every_state(dut):
+    """A framing error and an inter-byte timeout abort a partial packet in each header state (after the sync
+    byte, after CMD, after LEN), so the very next packet is accepted. test_garbage_resync covers the body
+    state only. Added by the mutation campaign (docs/mutation.md)."""
+    u = await setup(dut)
+    good = kh.pkt_write(1, 3, [0x1234ABCD])
+    for n in (1, 2, 3):
+        for how in ("framing", "timeout"):
+            await u.send(good[:n])
+            if how == "framing":
+                await u.send_raw_bits([0] + [1, 0, 1, 0, 1, 0, 1, 0] + [0])
+                await Timer(5 * BIT_PS, unit="ps")
+            else:
+                await ClockCycles(dut.clk, TIMEOUT_CLKS + 100)
+            u.rxbuf.clear()
+            r = await u.transact(good)
+            assert r is not None and r.ok, f"{how} after {n} header byte(s): {r}"
+
+
+@cocotb.test()
+async def test_response_bytes_back_to_back(dut):
+    """The response is sent 8N1 with no idle time between bytes: consecutive start bits are exactly 10 bit
+    times apart (+1 clock for the hand-over). Added by the mutation campaign (docs/mutation.md): a mutant that
+    sent two stop bits passed every other test, because the host side does not check timing."""
+    from cocotb.triggers import RisingEdge
+    u = await setup(dut)
+    starts = []
+
+    async def watch():
+        clk = 0
+        while True:
+            await RisingEdge(dut.clk)
+            clk += 1
+            if int(dut.dut.t_go.value) and not int(dut.dut.t_busy.value):
+                starts.append(clk)
+    task = cocotb.start_soon(watch())
+    r = await u.transact(kh.pkt_status(0))
+    task.cancel()
+    assert r is not None and r.ok
+    gaps = [b - a for a, b in zip(starts, starts[1:])]
+    assert len(gaps) >= 8 and set(gaps) == {10 * 50 + 1}, gaps
+
+
+@cocotb.test()
+async def test_dedup_forgets_on_new_command(dut):
+    """Duplicate suppression only covers an immediate retry: once a different command has arrived (even one
+    that then fails its CRC), the earlier command is executed again. Added by the mutation campaign
+    (docs/mutation.md): a mutant that never forgot the last command passed test_duplicate_suppression."""
+    u = await setup(dut)
+    a = kh.pkt_push(2, [0xA], seq=1)
+    b = bytearray(kh.pkt_push(2, [0xB], seq=2))
+    b[-1] ^= 1                                          # B fails its CRC (after its header was accepted)
+    assert (await u.transact(a)).ok
+    assert (await u.transact(bytes(b))).code == kh.RC_BADCRC
+    assert (await u.transact(a)).ok                     # a new A, not a retry: executed again
+    dut.dbg_eng.value = 2
+    await Timer(1, unit="ps")
+    assert int(dut.dbg_txf_count.value) == 2
     check_no_errors(dut, u)

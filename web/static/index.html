@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kairos PIO playground</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Kairos PIO playground</h1>
+  <p>Paste an RP2040 PIO program. It gets translated to Kairos, both versions run on the same inputs, and you see
+  where the pins differ. Everything runs in your browser.</p>
+  <p id="status" role="status">Starting</p>
+</header>
+
+<main>
+<section class="inputs">
+  <div class="col">
+    <h2>Program</h2>
+    <div class="row">
+      <label>Example <select id="example"><option value="">None</option></select></label>
+    </div>
+    <form id="fetch" class="row">
+      <label class="grow">GitHub URL of a .pio file
+        <input id="url" type="url" placeholder="https://github.com/raspberrypi/pico-examples/blob/master/pio/ws2812/ws2812.pio"></label>
+      <button>Fetch</button>
+    </form>
+    <label for="source">PIO source</label>
+    <textarea id="source" spellcheck="false" rows="24" wrap="off"></textarea>
+  </div>
+
+  <div class="col">
+    <h2>Setup</h2>
+    <p class="hint">A .pio file doesn't say which pins it uses or how the shift registers are configured; that lives in
+    the C code. For your own file these values are guessed, so check them.</p>
+    <ul id="guess-notes" class="notes" hidden></ul>
+    <div id="sms"></div>
+    <div class="row"><button type="button" id="add-sm">Add a second state machine</button></div>
+    <label for="stimulus">Inputs, one pin per line</label>
+    <textarea id="stimulus" spellcheck="false" rows="3"></textarea>
+    <details class="hint"><summary>Input syntax</summary>
+<pre>ui0: high | low            constant
+ui0: clock 6               square wave, 6 clocks per half
+ui0: uart 8 0x41 0x7e      8n1 bytes, 8 clocks per bit
+ui0: bits 8 1011001        one level per 8 clocks
+ui0: runs 1*20 0*8 1*8     level*clocks
+ui0: random 6 [seed]       new level every 6 clocks
+uio0: pullup               high unless the chip pulls it low
+ui0: wire uo1              loopback from an output pin
+example spi_cpha0          the device model of an example</pre></details>
+    <div class="row">
+      <label>Clocks <input id="cycles" type="number" min="1" max="50000" value="600"></label>
+      <button type="button" id="run" class="primary" disabled>Translate and run</button>
+      <button type="button" id="stop" hidden>Stop</button>
+    </div>
+  </div>
+</section>
+
+<section id="results" hidden>
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <div id="wave-section" hidden>
+    <h2>Pins</h2>
+    <p id="verdict"></p>
+    <p id="verdict-text"></p>
+    <p id="first"></p>
+    <div class="row tools">
+      <button type="button" id="go-first">Go to first difference</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="fit">Show all</button>
+      <label id="align-box">Draw Kairos <select id="align"></select></label>
+      <span class="legend"><i class="k pio"></i>PIO (original)</span>
+      <span class="legend" id="legend-kairos"><i class="k kairos"></i>Kairos (translation)</span>
+      <span class="legend" id="legend-differs"><i class="k differs"></i>differs</span>
+      <span class="legend" id="legend-init"><i class="k init"></i>start-up, not compared</span>
+    </div>
+    <p id="readout" class="readout">Point at the waveform to read values.</p>
+    <div id="wave"></div>
+    <input type="range" id="scroll" min="0" step="1" aria-label="Scroll through the waveform">
+    <details id="tables"><summary>Differences and RX words as tables</summary><div></div></details>
+  </div>
+
+  <div id="report"></div>
+</section>
+</main>
+
+<footer id="footer"></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

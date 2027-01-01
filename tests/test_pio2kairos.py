@@ -56,6 +56,38 @@ def test_ref_encoding_known_vectors():
     assert R.assemble(src, "squarewave").words == [0xE081, 0xE101, 0xE000, 0x0001]
 
 
+def test_ref_assembler_pioasm_grammar_and_quirks():
+    # expected words from the official pioasm 2.3.1 (`pioasm -v 1 -o json`, 17th JSON bit dropped)
+    src = """
+.define public K (1 + 2 & 3)   ; pioasm precedence: & binds tighter than +, so K = 3
+.program quirks
+    SET X 7                    /* no comma, upper case
+                                  multi-line comment */
+    jmp x != y, later
+    set y, K [1]
+    wait 1 irq 1 side 0 [9]    // side without .side_set: pioasm sets bit 12 (= delay 25)
+    mov x, ~ null
+    .wrap_target
+later:
+    set pindirs, ((::0x7FFFFFFE - 1) & 31)
+    jmp (end_ & 7 * 2 - 7 / -2 + -10)
+end_:
+    in pins 1
+    .wrap
+.program gpio_hi
+.pio_version 1
+    wait 0 gpio 40
+    wait 1 jmppin + 2
+    irq next set 3
+    wait 1 irq prev, 2
+"""
+    p = R.assemble(src, "quirks")
+    assert p.words == [0xE027, 0x00A5, 0xE143, 0x39C1, 0xA02B, 0xE09E, 0x0007, 0x4001]
+    assert (p.wrap_target, p.wrap, p.defines["K"], p.side_bits, p.side_opt) == (5, 7, 3, 0, False)
+    p = R.assemble(src, "gpio_hi")
+    assert p.words == [0x2008, 0x20E2, 0xC01B, 0x20CA] and p.used_gpio_ranges == 4
+
+
 def _ref_run(src, cfg, cycles, tx=(), pre=()):
     blk = R.PioBlock()
     prog = R.assemble(src)

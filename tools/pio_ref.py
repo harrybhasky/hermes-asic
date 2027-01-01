@@ -1,4 +1,4 @@
-"""Independent RP2040 PIO reference interpreter (with its own pioasm subset assembler).
+"""Independent RP2040 PIO reference interpreter (with its own assembler for the pioasm language).
 
 This file deliberately shares no code with tools/kairos/* or tools/pio2kairos.py: it assembles pioasm text to
 real 16-bit PIO machine code and executes that machine code, so a translator bug and a reference bug are
@@ -38,13 +38,24 @@ class PioAsmError(Exception):
 
 
 # --------------------------------------------------------------------------------------------- assembler
-OPS = {"jmp": 0, "wait": 1, "in": 2, "out": 3, "push": 4, "pull": 4, "mov": 5, "irq": 6, "set": 7}
-JMP_COND = {"": 0, "!x": 1, "x--": 2, "!y": 3, "y--": 4, "x!=y": 5, "pin": 6, "!osre": 7}
-IN_SRC = {"pins": 0, "x": 1, "y": 2, "null": 3, "isr": 6, "osr": 7}
-OUT_DST = {"pins": 0, "x": 1, "y": 2, "null": 3, "pindirs": 4, "pc": 5, "isr": 6, "exec": 7}
-MOV_DST = {"pins": 0, "x": 1, "y": 2, "pindirs": 3, "exec": 4, "pc": 5, "isr": 6, "osr": 7}
-MOV_SRC = {"pins": 0, "x": 1, "y": 2, "null": 3, "status": 5, "isr": 6, "osr": 7}
-SET_DST = {"pins": 0, "x": 1, "y": 2, "pindirs": 4}
+# A transcription of the pioasm grammar (pico-sdk tools/pioasm lexer.ll / parser.yy / pio_assembler.cpp, SDK
+# 2.3.1), written from those sources and cross-checked against the official binary on every public program
+# (tools/pio_census.py refasm, docs/pio-census.md). Lexing is pioasm's: keywords are case-insensitive, commas
+# between operands are optional, `;`, `//` and `/* */` comments, `%` code blocks. Expressions use pioasm's
+# (bison) operator precedence, which is not C's: `& | ^` bind tightest, then `* /`, `+ -`, `<< >>`, and `::`
+# loosest; values are 32-bit C ints. Symbols (.define and labels) resolve lazily, global defines first.
+# Encoding quirks kept on purpose, because the machine code pioasm emits is what runs on real chips:
+#   * `side N` in a program without `.side_set` sets bit 12 (pioasm's side-set state defaults to
+#     "optional", so the enable bit is ORed in); with no side-set configured the hardware reads that bit as
+#     delay bit 4, i.e. 16 extra delay cycles.
+#   * `wait gpio N` with N >= 32 (RP2350B): the 16-bit word holds N & 31 (the SDK loader rebases it by
+#     flipping bit 4 when GPIOBASE = 16). pioasm's JSON output prints a 17th bit for N >= 32; the C header,
+#     and these words, do not. used_gpio_ranges (bit per 16 GPIOs) is kept for comparison with pioasm.
+# PIO version 1 features are accepted regardless of `.pio_version` (the census tries pioasm -v 0, then -v 1).
+# Lenient where it does not change the code: only the selected program is encoded, and the SM-configuration
+# directives (.in .out .set .fifo .mov_status .clock_div .lang_opt) are not checked. The assembler encodes
+# `irq prev/next`, `mov rxfifo[]` and `in status`; the interpreter below does not execute them.
+M16 = 0xFFFF
 
 
 @dataclass
@@ -60,248 +71,575 @@ class PioProgram:
     has_origin: bool = False
     labels: dict = field(default_factory=dict)
     defines: dict = field(default_factory=dict)
+    used_gpio_ranges: int = 0   # pioasm's usedGPIORanges: bit k set = a `wait gpio` in 16k..16k+15
+    pio_version: int = 0
+    _asm: object = field(default=None, repr=False, compare=False)
 
 
-def _strip(line):
-    line = re.sub(r"//.*", "", line)
-    return line.split(";", 1)[0].strip()
+_KEYWORDS = {k: k for k in (
+    "jmp wait in out push pull mov irq set nop public side pin gpio osre pins null pindirs x y pc exec isr "
+    "osr status block noblock iffull ifempty rel clear nowait jmppin next prev txrx tx rx txput txget putget "
+    "rp2040 rp2350 rxfifo txfifo left right auto manual").split()}
+_KEYWORDS.update({"optional": "opt", "opt": "opt", "sideset": "side", "side_set": "side"})
+_DIRECTIVES = {".program", ".wrap_target", ".wrap", ".word", ".define", ".side_set", ".origin", ".lang_opt",
+               ".pio_version", ".clock_div", ".fifo", ".mov_status", ".set", ".out", ".in"}
+_PUNCT = ["::", "--", "−−", "!=", ">>", "<<", ",", ":", "[", "]", "(", ")", "+", "-", "*", "/", "|",
+          "&", "^", "!", "~", "<"]
+_NUM = [("int", re.compile(r"[0-9]+")), ("float", re.compile(r"[0-9]*\.[0-9]+")),
+        ("hex", re.compile(r"0[xX][0-9a-fA-F]+")), ("bin", re.compile(r"0[bB][01]+"))]
+_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_DIR = re.compile(r"\.[A-Za-z_][A-Za-z0-9_]*")
+_CODE_START = re.compile(r"%[^%\n]*\{")
+_CODE_END = re.compile(r"%\}[ \t\r]*$")
 
 
-def _eval(expr, sym):
-    expr = expr.strip()
-    toks = re.findall(r"0x[0-9a-fA-F]+|0b[01]+|\d+|[A-Za-z_][A-Za-z0-9_]*|<<|>>|::|[-+*/()|&^~]", expr)
-    if "".join(toks).replace(" ", "") != expr.replace(" ", ""):
-        raise PioAsmError(f"bad expression {expr!r}")
-    pos = [0]
+def _lex(src):
+    """pioasm's lexer. Returns a list of lines (pioasm NEWLINE-separated); each line is a list of tokens
+    (kind, value). Kinds: 'int', 'float', 'id', 'kw' (lower-case keyword), 'dir' (lower-case directive),
+    'code' (a % code block), or the punctuation itself ('!' also stands for '~', '--' for the Unicode '−−')."""
+    lines, cur, i, n = [], [], 0, len(src)
+    while i < n:
+        c = src[i]
+        if c in " \t\r":
+            i += 1
+        elif c == "\n":
+            lines.append(cur)
+            cur = []
+            i += 1
+        elif c == ";" or src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif src.startswith("/*", i):           # newlines inside a C comment do not end the line
+            j = src.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        elif c == "%" and _CODE_START.match(src, i) and len(_CODE_START.match(src, i).group(0)) > 2:
+            j = src.find("\n", i)              # the block ends at a line that is exactly `%}` (+ blanks)
+            while True:
+                if j < 0:
+                    raise PioAsmError("unterminated % code block")
+                k = src.find("\n", j + 1)
+                end = n if k < 0 else k
+                if _CODE_END.match(src[j + 1:end]):
+                    i = end
+                    break
+                j = k
+            cur.append(("code", None))
+        elif c == ".":
+            m = _DIR.match(src, i)
+            f = _NUM[1][1].match(src, i)
+            if m:
+                d = m.group(0).lower()
+                cur.append(("dir", d if d in _DIRECTIVES else "unknown:" + m.group(0)))
+                i = m.end()
+                if d == ".lang_opt":            # its own lexer state: the rest of the line is not ours
+                    j = src.find("\n", i)
+                    i = n if j < 0 else j
+            elif f:
+                cur.append(("float", float(f.group(0))))
+                i = f.end()
+            else:
+                raise PioAsmError(f"invalid character {c!r}")
+        elif "0" <= c <= "9":
+            best = max(((m.end(), -k, kind, m.group(0)) for k, (kind, rx) in enumerate(_NUM)
+                        for m in [rx.match(src, i)] if m))
+            end, _, kind, t = best
+            if kind == "float":
+                cur.append(("float", float(t)))
+            else:
+                v = int(t, 10) if kind == "int" else int(t[2:], 16 if kind == "hex" else 2)
+                if v > 0x7FFFFFFF:
+                    raise PioAsmError(f"integer is out of range: {t}")
+                cur.append(("int", v))
+            i = end
+        elif _ID.match(src, i):
+            m = _ID.match(src, i)
+            w = m.group(0)
+            lw = w.lower()
+            if lw in ("one", "zero"):
+                cur.append(("int", int(lw == "one")))
+            elif lw in _KEYWORDS:
+                cur.append(("kw", _KEYWORDS[lw]))
+            else:
+                cur.append(("id", w))
+            i = m.end()
+        else:
+            for p in _PUNCT:
+                if src.startswith(p, i):
+                    cur.append(({"~": "!", "−−": "--"}.get(p, p), None))
+                    i += len(p)
+                    break
+            else:
+                raise PioAsmError(f"invalid character {c!r}")
+    lines.append(cur)
+    return lines
 
-    def peek():
-        return toks[pos[0]] if pos[0] < len(toks) else None
 
-    def take():
-        pos[0] += 1
-        return toks[pos[0] - 1]
+def _i32(v):
+    v &= M32
+    return v - (1 << 32) if v & 0x80000000 else v
 
-    def atom():
-        t = take()
-        if t == "(":
-            v = bop(0)
-            take()
+
+class _Toks:
+    def __init__(self, toks):
+        self.t, self.i = toks, 0
+
+    def peek(self, k=0):
+        return self.t[self.i + k] if self.i + k < len(self.t) else (None, None)
+
+    def kind(self, k=0):
+        return self.peek(k)[0]
+
+    def at_kw(self, *kws):
+        return self.kind() == "kw" and self.peek()[1] in kws
+
+    def take(self):
+        self.i += 1
+        return self.t[self.i - 1]
+
+    def opt(self, kind, val=None):
+        tk = self.peek()
+        if tk[0] == kind and (val is None or tk[1] == val):
+            self.i += 1
+            return True
+        return False
+
+    def kw(self, *kws):
+        if not self.at_kw(*kws):
+            raise PioAsmError(f"expected {'/'.join(kws)}, got {self.peek()}")
+        return self.take()[1]
+
+    def comma(self):                           # pioasm: `comma: COMMA | %empty`
+        self.opt(",")
+
+    def end(self):
+        if self.i != len(self.t):
+            raise PioAsmError(f"syntax error at {self.peek()}")
+
+
+# pioasm operator precedence (parser.yy %left lines, later = tighter)
+_PREC = {"::": 1, "<<": 2, ">>": 2, "+": 3, "-": 3, "*": 4, "/": 4, "&": 5, "|": 5, "^": 5}
+
+
+def _value(tk):
+    """pioasm `value`: INT | ID | ( expression )."""
+    k, v = tk.peek()
+    if k == "int":
+        tk.take()
+        return ("int", v)
+    if k == "id":
+        tk.take()
+        return ("name", v)
+    if k == "(":
+        tk.take()
+        e = _expr(tk)
+        if not tk.opt(")"):
+            raise PioAsmError("expected )")
+        return e
+    raise PioAsmError(f"expected a value, got {tk.peek()}")
+
+
+def _expr(tk, minp=1):
+    k = tk.kind()
+    if k == "-":                               # `MINUS expression` has MINUS's precedence
+        tk.take()
+        e = ("neg", _expr(tk, _PREC["-"] + 1))
+    elif k == "::":
+        tk.take()
+        e = ("rev", _expr(tk, _PREC["::"] + 1))
+    else:
+        e = _value(tk)
+    while tk.kind() in _PREC and tk.kind() != "::" and _PREC[tk.kind()] >= minp:
+        op = tk.take()[0]
+        e = ("bin", op, e, _expr(tk, _PREC[op] + 1))
+    return e
+
+
+class _AsmProg:
+    def __init__(self, name):
+        self.name = name
+        self.instrs = []                       # parsed instructions (dicts)
+        self.symbols = {}                      # name -> (is_label, ast)
+        self.labels = {}
+        self.side_set = None                   # ast of `.side_set N`
+        self.side_opt, self.side_pindirs = True, False   # pioasm's defaults (see the note above)
+        self.origin = self.wrap = self.wrap_target = None
+        self.pio_version = None
+        self.used_gpio_ranges = 0
+
+
+class _Asm:
+    def __init__(self, src):
+        self.glob = _AsmProg(None)
+        self.progs = {}
+        self.order = []
+        cur = None
+        for ln, toks in enumerate(_lex(src), 1):
+            try:
+                cur = self._line(_Toks(toks), cur)
+            except PioAsmError as e:
+                raise PioAsmError(f"line {ln}: {e}") from None
+
+    # ---- symbols
+    def lookup(self, name, prog):
+        for p in (self.glob, prog):
+            if p is not None and name in p.symbols:
+                return p.symbols[name]
+        raise PioAsmError(f"undefined symbol {name!r}")
+
+    def resolve(self, e, prog, busy=()):
+        k = e[0]
+        if k == "int":
+            return e[1]
+        if k == "name":
+            if e[1] in busy:
+                raise PioAsmError(f"circular dependency in definition of {e[1]!r}")
+            return self.resolve(self.lookup(e[1], prog)[1], prog, busy + (e[1],))
+        if k == "neg":
+            return _i32(-self.resolve(e[1], prog, busy))
+        if k == "rev":
+            return _i32(int(f"{self.resolve(e[1], prog, busy) & M32:032b}"[::-1], 2))
+        a, b = self.resolve(e[2], prog, busy), self.resolve(e[3], prog, busy)
+        op = e[1]
+        if op == "/":
+            if b == 0:
+                raise PioAsmError("division by zero")
+            q = abs(a) // abs(b)                # C: truncate toward zero
+            return _i32(q if (a < 0) == (b < 0) else -q)
+        if op == "<<":
+            return _i32(a << (b & 31))          # what the host C compiler's shift does (x86)
+        if op == ">>":
+            return _i32(a >> (b & 31))
+        return _i32({"+": a + b, "-": a - b, "*": a * b, "&": a & b, "|": a | b, "^": a ^ b}[op])
+
+    def _add_symbol(self, prog, name, is_label, ast):
+        if self.glob.symbols.get(name) or name in prog.symbols:
+            raise PioAsmError(f"{name!r} already defined")
+        prog.symbols[name] = (is_label, ast)
+
+    # ---- lines
+    def _need(self, cur, what, before_instrs=False):
+        if cur is None:
+            raise PioAsmError(f"{what} is invalid outside of a program")
+        if before_instrs and cur.instrs:
+            raise PioAsmError(f"{what} must precede any program instructions")
+        return cur
+
+    def _symbol_def(self, tk):
+        tk.opt("kw", "public") or tk.opt("*")   # public marker (`public NAME` or `*NAME`)
+        if tk.kind() != "id":
+            raise PioAsmError(f"expected a symbol name, got {tk.peek()}")
+        return tk.take()[1]
+
+    def _line(self, tk, cur):
+        k, v = tk.peek()
+        if k is None or k == "code":
+            return cur
+        if k == "dir":
+            tk.take()
+            if v == ".program":
+                if tk.kind() != "id":
+                    raise PioAsmError("expected a program name")
+                name = tk.take()[1]
+                tk.end()
+                if name in self.progs:
+                    raise PioAsmError(f"program {name} already exists")
+                cur = self.progs[name] = _AsmProg(name)
+                self.order.append(name)
+                return cur
+            self._directive(tk, v, cur)
+            return cur
+        if (k == "id" and tk.kind(1) == ":") or (
+                (tk.at_kw("public") or k == "*") and tk.kind(1) == "id" and tk.kind(2) == ":"):
+            name = self._symbol_def(tk)
+            tk.take()
+            p = self._need(cur, "label")
+            self._add_symbol(p, name, True, ("int", len(p.instrs)))
+            p.labels[name] = len(p.instrs)
+            if tk.kind() is None:
+                return cur
+        p = self._need(cur, "instruction")
+        ins = self._instruction(tk)
+        if len(p.instrs) >= 32:
+            raise PioAsmError("program instruction limit of 32 instruction(s) exceeded")
+        if not p.side_opt and ins.get("side") is None:
+            raise PioAsmError("instruction requires 'side' (non-optional side-set)")
+        p.instrs.append(ins)
+        return cur
+
+    def _directive(self, tk, d, cur):
+        if d.startswith("unknown:"):
+            raise PioAsmError(f"unknown directive {d[8:]}")
+        if d == ".define":
+            name = self._symbol_def(tk)
+            e = _expr(tk)
+            tk.end()
+            self._add_symbol(cur if cur is not None else self.glob, name, False, e)
+        elif d == ".origin":
+            self._need(cur, d, True).origin = _value(tk)
+            tk.end()
+        elif d == ".side_set":
+            p = self._need(cur, d, True)
+            p.side_set = _value(tk)
+            p.side_opt = tk.opt("kw", "opt")
+            p.side_pindirs = tk.opt("kw", "pindirs")
+            tk.end()
+        elif d == ".wrap_target":
+            p = self._need(cur, d)
+            if p.wrap_target is not None:
+                raise PioAsmError(".wrap_target was already specified")
+            p.wrap_target = len(p.instrs)
+            tk.end()
+        elif d == ".wrap":
+            p = self._need(cur, d)
+            if p.wrap is not None:
+                raise PioAsmError(".wrap was already specified")
+            if not p.instrs:
+                raise PioAsmError(".wrap cannot be placed before the first program instruction")
+            p.wrap = len(p.instrs) - 1
+            tk.end()
+        elif d == ".word":
+            p = self._need(cur, "instruction")
+            if not p.side_opt:                  # pioasm checks this for .word too
+                raise PioAsmError("instruction requires 'side' (non-optional side-set)")
+            p.instrs.append({"op": "word", "value": _value(tk)})
+            tk.end()
+        elif d == ".pio_version":
+            k, v = tk.take()
+            ver = {"rp2040": 0, "rp2350": 1}.get(v) if k == "kw" else v if k == "int" else None
+            if ver not in (0, 1):
+                raise PioAsmError("only PIO versions 0 (rp2040) and 1 (rp2350) are supported")
+            (cur if cur is not None else self.glob).pio_version = ver
+        # .lang_opt .clock_div .fifo .mov_status .in .out .set: SM configuration, read by the harness
+
+    def _instruction(self, tk):
+        op = tk.kw("nop", "jmp", "wait", "in", "out", "push", "pull", "mov", "irq", "set")
+        ins = {"op": op}
+        if op == "jmp":
+            cond = 0
+            if tk.opt("!"):
+                cond = {"x": 1, "y": 3, "osre": 7}[tk.kw("x", "y", "osre")]
+            elif tk.at_kw("x", "y"):
+                r = tk.take()[1]
+                if tk.opt("--"):
+                    cond = 2 if r == "x" else 4
+                elif r == "x" and tk.opt("!="):
+                    tk.kw("y")
+                    cond = 5
+                else:
+                    raise PioAsmError("bad jmp condition")
+            elif tk.opt("kw", "pin"):
+                cond = 6
+            tk.comma()
+            ins.update(cond=cond, target=_expr(tk))
+        elif op == "wait":
+            pol = ("int", 1) if tk.at_kw("irq", "gpio", "pin", "jmppin") else _value(tk)
+            src = tk.kw("irq", "gpio", "pin", "jmppin")
+            irq_type = 0
+            if src == "jmppin":
+                idx = _value(tk) if tk.opt("+") else ("int", 0)
+            else:
+                if src == "irq" and tk.at_kw("prev", "next"):
+                    irq_type = 1 if tk.take()[1] == "prev" else 3
+                tk.comma()
+                idx = _value(tk)
+                if src == "irq" and irq_type == 0 and tk.opt("kw", "rel"):
+                    irq_type = 2
+            ins.update(pol=pol, src={"gpio": 0, "pin": 1, "irq": 2, "jmppin": 3}[src], idx=idx, irq_type=irq_type)
+        elif op in ("in", "out"):
+            tbl = ({"pins": 0, "x": 1, "y": 2, "null": 3, "isr": 6, "osr": 7, "status": 5} if op == "in" else
+                   {"pins": 0, "x": 1, "y": 2, "null": 3, "pindirs": 4, "isr": 6, "pc": 5, "exec": 7})
+            ins["dst"] = tbl[tk.kw(*tbl)]
+            tk.comma()
+            ins["count"] = _value(tk)
+        elif op in ("push", "pull"):
+            cond = tk.opt("kw", "iffull" if op == "push" else "ifempty")
+            blk = not tk.opt("kw", "noblock")
+            if blk:
+                tk.opt("kw", "block")
+            ins["arg1"] = int(blk) | (2 if cond else 0) | (4 if op == "pull" else 0)
+        elif op == "mov":
+            ins["dst"] = self._mov_loc(tk, {"pins": 0, "x": 1, "y": 2, "exec": 4, "pc": 5, "isr": 6, "osr": 7,
+                                            "pindirs": 3})
+            tk.comma()
+            ins["mop"] = 1 if tk.opt("!") else 2 if tk.opt("::") else 0
+            ins["src"] = self._mov_loc(tk, {"pins": 0, "x": 1, "y": 2, "null": 3, "status": 5, "isr": 6, "osr": 7})
+        elif op == "irq":
+            irq_type = 0
+            if tk.at_kw("prev", "next"):
+                irq_type = 1 if tk.take()[1] == "prev" else 3
+            mod = {"clear": 2, "wait": 1, "nowait": 0, "set": 0}[tk.take()[1]] \
+                if tk.at_kw("clear", "wait", "nowait", "set") else 0
+            ins["num"] = _value(tk)
+            if tk.opt("kw", "rel"):
+                if irq_type:
+                    raise PioAsmError("'rel' is not supported for 'irq prev/next'")
+                irq_type = 2
+            ins.update(mod=mod, irq_type=irq_type)
+        elif op == "set":
+            tbl = {"pins": 0, "x": 1, "y": 2, "pindirs": 4}
+            ins["dst"] = tbl[tk.kw(*tbl)]
+            tk.comma()
+            ins["value"] = _value(tk)
+        # `side value` and `[expression]`, in either order, each at most once
+        for _ in range(2):
+            if "side" not in ins and tk.opt("kw", "side"):
+                ins["side"] = _value(tk)
+            elif "delay" not in ins and tk.opt("["):
+                ins["delay"] = _expr(tk)
+                if not tk.opt("]"):
+                    raise PioAsmError("expected ]")
+        tk.end()
+        return ins
+
+    def _mov_loc(self, tk, tbl):
+        if tk.opt("kw", "rxfifo"):              # RP2350 FIFO-as-RAM: rxfifo[y] / rxfifo[index]
+            if not tk.opt("["):
+                raise PioAsmError("expected [")
+            loc = ("fifo_y",) if tk.opt("kw", "y") else ("fifo", _value(tk))
+            if not tk.opt("]"):
+                raise PioAsmError("expected ]")
+            return loc
+        return tbl[tk.kw(*tbl)]
+
+    # ---- encoding (pio_assembler.cpp instruction::encode / raw_encode)
+    def encode(self, p, ins):
+        r = lambda e: self.resolve(e, p)      # noqa: E731
+        op = ins["op"]
+        if op == "word":
+            v = r(ins["value"])
+            if not 0 <= v <= M16:
+                raise PioAsmError(".word value must be a positive 16 bit value")
             return v
-        if t == "-":
-            return -atom()
-        if t == "~":
-            return ~atom() & M32
-        if t == "::":
-            v = atom() & M32
-            return int(f"{v:032b}"[::-1], 2)
-        if t[0].isdigit():
-            return int(t, 0)
-        if t in sym:
-            return sym[t]
-        raise PioAsmError(f"unknown symbol {t!r}")
-
-    prec = {"|": 1, "^": 2, "&": 3, "<<": 4, ">>": 4, "+": 5, "-": 5, "*": 6, "/": 6}
-
-    def bop(minp):
-        v = atom()
-        while peek() in prec and prec[peek()] >= minp:
-            op = take()
-            r = bop(prec[op] + 1)
-            v = {"|": v | r, "^": v ^ r, "&": v & r, "<<": v << r, ">>": v >> r, "+": v + r, "-": v - r,
-                 "*": v * r, "/": v // r}[op]
-        return v
-
-    v = bop(0)
-    if pos[0] != len(toks):
-        raise PioAsmError(f"trailing tokens in {expr!r}")
-    return v
+        arg1 = arg2 = 0
+        if op == "nop":
+            t, arg1, arg2 = 5, 2, 2
+        elif op == "jmp":
+            t, arg1, arg2 = 0, ins["cond"], r(ins["target"])
+            if not 0 <= arg2 < len(p.instrs):
+                raise PioAsmError(f"jmp target address {arg2} is outside the program")
+        elif op == "wait":
+            t, pol, src, v = 1, r(ins["pol"]), ins["src"], r(ins["idx"])
+            if pol not in (0, 1):
+                raise PioAsmError("'wait' polarity must be 0 or 1")
+            lim = {0: 47, 1: 31, 2: 7, 3: 3}[src]
+            if not 0 <= v <= lim:
+                raise PioAsmError(f"wait index {v} out of range")
+            if src == 0:
+                bitmap = 1 << (v >> 4)
+                if (bitmap == 4 and p.used_gpio_ranges & 1) or (bitmap == 1 and p.used_gpio_ranges & 4):
+                    raise PioAsmError("absolute GPIO numbers < 16 and >= 32 in one program")
+                p.used_gpio_ranges |= bitmap
+            arg1, arg2 = (pol << 2) | src, v | (ins["irq_type"] << 3)
+        elif op in ("in", "out"):
+            t, arg1, n = (2 if op == "in" else 3), ins["dst"], r(ins["count"])
+            if not 1 <= n <= 32:
+                raise PioAsmError(f"'{op}' bit count must be >= 1 and <= 32")
+            arg2 = n & 31
+        elif op in ("push", "pull"):
+            t, arg1 = 4, ins["arg1"]
+        elif op == "mov":
+            d, s = ins["dst"], ins["src"]
+            if isinstance(d, tuple) or isinstance(s, tuple):
+                f = d if isinstance(d, tuple) else s
+                idx = 0 if f[0] == "fifo_y" else r(f[1])
+                if not 0 <= idx <= 7:
+                    raise PioAsmError("FIFO index must be between 0 and 7")
+                t, arg1, arg2 = 4, (0 if isinstance(d, tuple) else 4), 0x10 | (idx | 8 if f[0] == "fifo" else 0)
+            else:
+                t, arg1, arg2 = 5, d, s | (ins["mop"] << 3)
+        elif op == "irq":
+            n = r(ins["num"])
+            if not 0 <= n <= 7:
+                raise PioAsmError("irq number must be >= 0 and <= 7")
+            t, arg1, arg2 = 6, ins["mod"], n | (ins["irq_type"] << 3)
+        else:
+            v = r(ins["value"])
+            if not 0 <= v <= 31:
+                raise PioAsmError("'set' value must be >= 0 and <= 31")
+            t, arg1, arg2 = 7, ins["dst"], v
+        if p.side_set is not None:
+            bits = r(p.side_set)
+            side_max = (1 << bits) - 1
+            bits += int(p.side_opt)
+            if bits > 5:
+                raise PioAsmError("too many side-set bits")
+        else:
+            bits, side_max = 0, 0
+        delay = r(ins["delay"]) if "delay" in ins else 0
+        if not 0 <= delay <= (1 << (5 - bits)) - 1:
+            raise PioAsmError(f"instruction delay {delay} out of range")
+        side = 0
+        if "side" in ins:
+            side = r(ins["side"])
+            if not 0 <= side <= side_max:
+                raise PioAsmError(f"side-set value {side} out of range")
+            side <<= 5 - bits
+            if p.side_opt:                      # true by default: also without .side_set (see above)
+                side |= 0x10
+        return (t << 13) | ((delay | side) << 8) | (arg1 << 5) | (arg2 & 31)
 
 
 def list_programs(src):
-    return re.findall(r"^\s*\.program\s+(\S+)", src, re.M)
+    return _Asm(src).order
 
 
 def assemble(src, program=None):
     """Assemble one `.program` from pioasm source text to 16-bit words."""
-    lines, in_block = [], False
-    for raw in src.splitlines():
-        s = raw.strip()
-        if s.startswith("%") and "{" in s:
-            in_block = True
-            continue
-        if in_block:
-            if s.startswith("%}"):
-                in_block = False
-            continue
-        lines.append(_strip(raw))
-    # split into programs; global defines (before the first .program) apply to all
-    glob, progs, cur = [], {}, None
-    for s in lines:
-        if s.startswith(".program"):
-            cur = s.split()[1]
-            progs[cur] = []
-        elif cur is None:
-            glob.append(s)
-        else:
-            progs[cur].append(s)
+    a = _Asm(src)
     if program is None:
-        program = next(iter(progs))
-    if program not in progs:
+        if not a.order:
+            raise PioAsmError("no program")
+        program = a.order[0]
+    if program not in a.progs:
         raise PioAsmError(f"no program {program!r}")
-    body = glob + progs[program]
-    p = PioProgram(program, [])
-    sym = {}
-    # pass 1: defines, labels, side-set config
-    pc, items = 0, []
-    for s in body:
-        if not s:
-            continue
-        low = s.lower()
-        if low.startswith(".define"):
-            parts = s.split(None, 1)[1].split()
-            if parts[0].lower() == "public":
-                parts = parts[1:]
-            sym[parts[0]] = _eval(" ".join(parts[1:]), sym)
-            continue
-        m = re.match(r"^(?:public\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*:(.*)$", s, re.I)
-        if m and not low.startswith("."):
-            sym[m.group(1)] = pc
-            p.labels[m.group(1)] = pc
-            s = m.group(2).strip()
-            low = s.lower()
-            if not s:
-                continue
-        if low.startswith("."):
-            d = low.split()
-            if d[0] == ".side_set":
-                p.side_bits = _eval(s.split()[1], sym)
-                p.side_opt = "opt" in d[2:]
-                p.side_pindirs = "pindirs" in d[2:]
-            elif d[0] == ".origin":
-                p.origin = _eval(s.split(None, 1)[1], sym)
-                p.has_origin = True
-            elif d[0] == ".wrap_target":
-                items.append(("wrap_target", pc))
-            elif d[0] == ".wrap":
-                items.append(("wrap", pc - 1))
-            elif d[0] == ".word":
-                items.append(("word", s.split(None, 1)[1]))
-                pc += 1
-            elif d[0] in (".pio_version", ".lang_opt", ".clock_div", ".fifo", ".mov_status", ".in", ".out",
-                          ".set"):
-                pass                       # configuration hints, handled by the harness
-            else:
-                raise PioAsmError(f"unknown directive {s}")
-            continue
-        items.append(("ins", s))
-        pc += 1
-    p.defines = dict(sym)
-    p.wrap_target, p.wrap = 0, pc - 1
-    for kind, val in items:
-        if kind == "wrap_target":
-            p.wrap_target = val
-        elif kind == "wrap":
-            p.wrap = val
-        elif kind == "word":
-            p.words.append(_eval(val, sym) & 0xFFFF)
-        else:
-            p.words.append(_encode(val, sym, p))
-    if len(p.words) > 32:
-        raise PioAsmError("program longer than 32 instructions")
+    q = a.progs[program]
+    words = [a.encode(q, ins) for ins in q.instrs]
+    wrap_target = q.wrap_target or 0
+    if q.wrap_target is not None and wrap_target >= len(words):
+        raise PioAsmError(".wrap_target cannot be placed after the last program instruction")
+    has_side = q.side_set is not None
+    p = PioProgram(program, words, wrap_target=wrap_target,
+                   wrap=q.wrap if q.wrap is not None else max(len(words) - 1, 0),
+                   side_bits=a.resolve(q.side_set, q) if has_side else 0, side_opt=has_side and q.side_opt,
+                   side_pindirs=has_side and q.side_pindirs, labels=dict(q.labels))
+    if q.origin is not None:
+        p.origin, p.has_origin = a.resolve(q.origin, q), True
+    p.used_gpio_ranges = q.used_gpio_ranges
+    ver = q.pio_version if q.pio_version is not None else a.glob.pio_version
+    p.pio_version = ver or 0
+    p._asm = (a, q)
+    for scope in (q, a.glob):
+        for name in scope.symbols:
+            if name not in p.defines:
+                try:
+                    p.defines[name] = a.resolve(("name", name), q)
+                except PioAsmError:
+                    pass                        # pioasm only resolves a symbol where it is used
     return p
 
 
 def assemble_instr(text, prog):
     """Encode one instruction (e.g. a pio_sm_exec argument) in the side-set context of `prog`."""
-    if prog.side_bits and not prog.side_opt and not re.search(r"\bside\b", text):
+    if prog.side_bits and not prog.side_opt and not re.search(r"\bside\b", text, re.I):
         text += " side 0"           # pio_encode_* leaves the side-set bits at 0
-    return _encode(text, dict(prog.defines), prog)
-
-
-def _encode(s, sym, p):
-    # suffixes: `side <expr>` and `[<expr>]`, in either order
-    delay, side = 0, None
-    m = re.search(r"\[([^\]]*)\]", s)
-    if m:
-        delay = _eval(m.group(1), sym)
-        s = (s[:m.start()] + " " + s[m.end():]).strip()
-    m = re.search(r"\bside\b\s*(.+)$", s, re.I)
-    if m:
-        side = _eval(m.group(1), sym)
-        s = s[:m.start()].strip()
-    total = p.side_bits + (1 if p.side_opt else 0)
-    if delay >= (1 << (5 - total)):
-        raise PioAsmError(f"delay {delay} too large with {total} side-set bits")
-    if side is None and p.side_bits and not p.side_opt:
-        raise PioAsmError(f"side-set required: {s}")
-    field5 = delay
-    if side is not None:
-        if side >= (1 << p.side_bits):
-            raise PioAsmError("side-set value too large")
-        field5 |= side << (5 - total)
-        if p.side_opt:
-            field5 |= 1 << 4
-    op, _, rest = s.partition(" ")
-    op = op.lower()
-    rest = rest.strip()
-    args = [a.strip() for a in rest.split(",")] if rest else []
-    if op == "nop":
-        return (5 << 13) | (field5 << 8) | (2 << 5) | 2           # mov y, y
-    if op not in OPS:
-        raise PioAsmError(f"unknown instruction {op}")
-    hdr = (OPS[op] << 13) | (field5 << 8)
-    if op == "jmp":
-        words = rest.replace(",", " ").split()
-        if len(words) == 1:
-            cond, tgt = "", words[0]
-        else:
-            cond, tgt = words[0].lower(), words[1]
-        return hdr | (JMP_COND[cond] << 5) | (_eval(tgt, sym) & 31)
-    if op == "wait":
-        w = rest.replace(",", " ").split()
-        pol = 1
-        if w[0][0].isdigit():
-            pol = int(w[0])
-            w = w[1:]
-        src = w[0].lower()
-        if src == "gpio":
-            return hdr | (pol << 7) | (0 << 5) | (_eval(w[1], sym) & 31)
-        if src == "pin":
-            return hdr | (pol << 7) | (1 << 5) | (_eval(w[1], sym) & 31)
-        if src == "irq":
-            idx = _eval(w[1], sym)
-            rel = 0x10 if len(w) > 2 and w[2].lower() == "rel" else 0
-            return hdr | (pol << 7) | (2 << 5) | rel | (idx & 7)
-        raise PioAsmError(f"unsupported wait source {src}")
-    if op in ("in", "out"):
-        tbl = IN_SRC if op == "in" else OUT_DST
-        n = _eval(args[1], sym)
-        return hdr | (tbl[args[0].lower()] << 5) | (n & 31)
-    if op in ("push", "pull"):
-        f = rest.lower().split()
-        cond = ("iffull" if op == "push" else "ifempty") in f
-        blk = "noblock" not in f
-        return hdr | ((op == "pull") << 7) | (cond << 6) | (blk << 5)
-    if op == "mov":
-        dst, src = args[0].lower(), args[1].lower().replace(" ", "")
-        mop = 0
-        if src.startswith("!") or src.startswith("~"):
-            mop, src = 1, src[1:]
-        elif src.startswith("::"):
-            mop, src = 2, src[2:]
-        return hdr | (MOV_DST[dst] << 5) | (mop << 3) | MOV_SRC[src]
-    if op == "irq":
-        w = rest.split()
-        mode = "set"
-        if w[0].lower() in ("set", "nowait", "wait", "clear"):
-            mode = w[0].lower()
-            w = w[1:]
-        idx = _eval(w[0], sym)
-        rel = 0x10 if len(w) > 1 and w[1].lower() == "rel" else 0
-        return hdr | ((mode == "clear") << 6) | ((mode == "wait") << 5) | rel | (idx & 7)
-    if op == "set":
-        return hdr | (SET_DST[args[0].lower()] << 5) | (_eval(args[1], sym) & 31)
-    raise PioAsmError(op)
+    lines = [ln for ln in _lex(text) if ln]
+    if len(lines) != 1:
+        raise PioAsmError(f"expected one instruction: {text!r}")
+    a, q = getattr(prog, "_asm", (None, None))
+    if a is None:
+        a, q = _Asm(""), _AsmProg(prog.name)
+        q.symbols = {k: (k in prog.labels, ("int", v)) for k, v in {**prog.defines, **prog.labels}.items()}
+        if prog.side_bits or prog.side_opt:
+            q.side_set, q.side_opt, q.side_pindirs = ("int", prog.side_bits), prog.side_opt, prog.side_pindirs
+    ins = a._instruction(_Toks(lines[0]))
+    if ins["op"] == "jmp":                      # a jmp target may be any address of the loaded program
+        n = len(q.instrs)
+        q.instrs.extend([None] * 32)
+        try:
+            return a.encode(q, ins)
+        finally:
+            del q.instrs[n:]
+    return a.encode(q, ins)
 
 
 # --------------------------------------------------------------------------------------------- execution

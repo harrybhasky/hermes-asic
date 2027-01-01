@@ -5,6 +5,7 @@
     python tools/pio_census.py fetch    [--data DIR]          # re-download the files listed in the manifest
     python tools/pio_census.py evaluate [--data DIR] [-j N]   # Tier A (translate) + Tier B (co-simulate)
     python tools/pio_census.py report                         # census/results.json -> text summary
+    python tools/pio_census.py refasm                         # pio_ref's assembler vs pioasm, all valid
 
 `collect` enumerates every file GitHub code search returns for `extension:pio` (split into size ranges so each
 query stays under the 1000-result cap), downloads each file's raw text at the commit the search indexed, keeps
@@ -949,18 +950,82 @@ def _compare_split(ref, kai, start, t0, d, n):
     return kp == rp
 
 
-def tier_b(key, src, name, tr, setup, info, pj, cycles=CYCLES, a_notes=()):
+def ref_asm_check(src, name, pj):
+    """Cross-check pio_ref's own assembler against pioasm on one program. Returns (agrees, error, program):
+    agrees is None if pio_ref raised. Compared: the 16-bit words (pioasm's JSON prints `wait gpio N` for
+    N >= 32 with a 17th bit that the C header and the instruction word do not have, so the JSON value is
+    masked to 16 bits and usedGPIORanges is compared instead), wrap, wrap target, origin and side-set config."""
     import pio_ref as R
+    try:
+        p = R.assemble(src, name)
+    except Exception as e:  # noqa: BLE001
+        return None, f"{type(e).__name__}: {e}"[:200], None
+    sb = pj["sideset"] or {}
+    size, opt = int(sb.get("size") or 0), bool(sb.get("optional"))
+    ok = (p.words == [int(i["hex"], 16) & 0xFFFF for i in pj["instructions"]]
+          and p.used_gpio_ranges == pj.get("usedGPIORanges", 0)
+          and (p.wrap, p.wrap_target, p.origin if p.has_origin else -1) == (pj["wrap"], pj["wrapTarget"],
+                                                                            pj["origin"])
+          and (p.side_bits + p.side_opt, p.side_opt, p.side_pindirs) == (size, opt and size > 0,
+                                                                         bool(sb.get("pindirs"))))
+    return ok, None, p
+
+
+def _refasm_job(args):
+    sha, data, pioasm, names = args
+    ok, _, pj = run_pioasm(pioasm, blob_path(data, sha))
+    src = open(blob_path(data, sha), encoding="utf-8", errors="replace").read()
+    out = {}
+    for name in names:
+        prog = next((q for q in pj["programs"] if q["name"] == name), None) if ok else None
+        out[name] = ref_asm_check(src, name, prog)[:2] if prog else (None, "pioasm: program not in output")
+    return sha, out
+
+
+def cmd_refasm(args):
+    """Cross-check tools/pio_ref.py's assembler against pioasm on every valid program and update
+    results.json in place (per program `ref_asm_agrees`, summary `ref_asm_agrees` over Tier B programs as
+    before, and `ref_asm_agrees_valid` over all valid programs). Tier A/B results are not recomputed."""
+    from multiprocessing import Pool
+    d = json.load(open(args.results))
+    valid = [p for p in d["programs"] if p.get("valid")]
+    by_sha = collections.defaultdict(list)
+    for p in valid:
+        by_sha[p["rep_sha256"]].append(p["name"])
+    with Pool(args.jobs) as pool:
+        res = dict(pool.map(_refasm_job, [(s, args.data, args.pioasm, n) for s, n in sorted(by_sha.items())],
+                            chunksize=8))
+    for p in valid:
+        agrees, err = res[p["rep_sha256"]][p["name"]]
+        for o in [p] + ([p["tier_b"]] if "tier_b" in p else []):
+            o["ref_asm_agrees"] = agrees
+            o.pop("ref_asm_error", None)
+            if agrees is None:
+                o["ref_asm_error"] = err
+    s = d["summary"]
+    s["ref_asm_agrees"] = collections.Counter(str(p["tier_b"].get("ref_asm_agrees")) for p in valid
+                                              if "tier_b" in p).most_common()
+    s["ref_asm_agrees_valid"] = collections.Counter(str(p["ref_asm_agrees"]) for p in valid).most_common()
+    with open(args.results, "w") as f:
+        json.dump(d, f, indent=0, sort_keys=True, separators=(",", ":"))
+    print(f"pio_ref assembler vs pioasm, Tier B programs: {s['ref_asm_agrees']}; "
+          f"all valid programs: {s['ref_asm_agrees_valid']}")
+    for p in valid:
+        if p["ref_asm_agrees"] is not True:
+            print(f"  {p['ref_asm_agrees']}: {p['rep']['repo']} {p['rep']['path']} {p['name']} "
+                  f"{p.get('ref_asm_error') or ''}")
+
+
+def tier_b(key, src, name, tr, setup, info, pj, cycles=CYCLES, a_notes=()):
     import pio_cosim as C
     out = {"seeds": {}}
-    try:
-        labels = R.assemble(src, name).labels
-        out["ref_asm_agrees"] = R.assemble(src, name).words == [int(i["hex"], 16) for i in pj["instructions"]]
-    except Exception as e:  # noqa: BLE001
+    out["ref_asm_agrees"], err, rp = ref_asm_check(src, name, pj)
+    if rp is not None:
+        labels = rp.labels
+    else:
         from pio2kairos import parse
         labels = parse(src, name).labels
-        out["ref_asm_agrees"] = None
-        out["ref_asm_error"] = f"{type(e).__name__}: {e}"[:200]
+        out["ref_asm_error"] = err
     prog = ref_program(pj, labels, setup.gpio_map)
     # `.clock_div` (pio_version 1) is read by the translator itself; the reference gets the same integer divider
     import dataclasses
@@ -1105,6 +1170,9 @@ def _prog_job(args):
             res["pioasm_words"] = len(pj["instructions"])
             mc = [[i["hex"] for i in pj["instructions"]], pj["wrapTarget"], pj["wrap"], pj["origin"], pj["sideset"]]
             res["mc_key"] = hashlib.sha256(json.dumps(mc, sort_keys=True).encode()).hexdigest()[:20]
+            res["ref_asm_agrees"], err, _ = ref_asm_check(src, name, pj)
+            if err:
+                res["ref_asm_error"] = err
         if a["ok"] and res["valid"] and not os.environ.get("CENSUS_TIER_A_ONLY"):
             b = tier_b(key, src, name, tr, setup, a["setup_info"], pj, a_notes=a.get("timing_notes", []))
             b["class"] = classify_b(b, a)
@@ -1227,6 +1295,7 @@ def summarize(rows, files, progs, key_repos=None):
         v.get("activity") for v in p["tier_b"]["seeds"].values()))
     s["tier_b_no_activity"] = sum(1 for p in tb if not any(v.get("activity") for v in p["tier_b"]["seeds"].values()))
     s["ref_asm_agrees"] = collections.Counter(str(p["tier_b"].get("ref_asm_agrees")) for p in tb).most_common()
+    s["ref_asm_agrees_valid"] = collections.Counter(str(p.get("ref_asm_agrees")) for p in valid).most_common()
     per_seed = {}
     for n, *_ in SEEDS:
         per_seed[n] = collections.Counter(p["tier_b"]["seeds"].get(n, {}).get("result", "-") for p in tb).most_common()
@@ -1398,11 +1467,16 @@ def main(argv=None):
     t.add_argument("-n", type=int, default=30)
     t.add_argument("--all", action="store_true", help="every translatable program instead of a sample")
     t.add_argument("--cycles", type=int, default=3000)
+    x = sub.add_parser("refasm", help="cross-check pio_ref's assembler against pioasm on every valid program")
+    x.add_argument("--data", default=DEFAULT_DATA)
+    x.add_argument("--results", default=RESULTS)
+    x.add_argument("--pioasm", default=os.environ.get("PIOASM", DEFAULT_PIOASM))
+    x.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 8))
     r = sub.add_parser("report")
     r.add_argument("--results", default=RESULTS)
     args = ap.parse_args(argv)
     {"collect": cmd_collect, "fetch": cmd_fetch, "evaluate": cmd_evaluate, "report": cmd_report,
-     "rtl": cmd_rtl}[args.cmd](args)
+     "rtl": cmd_rtl, "refasm": cmd_refasm}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -289,6 +289,59 @@ deterministic per (program, seed):
 A program's class combines its four seeds (section 3). Each program has a 600 s wall-clock limit; none hit
 it.
 
+### Reference-assembler cross-check (`refasm`)
+
+Tier B runs pioasm's machine code, so it does not depend on pio_ref's own assembler. That assembler is still
+checked against pioasm, because Tier C and `pio_cosim.py` use it. `python tools/pio_census.py refasm` assembles
+every valid program with both and compares: the 16-bit words, wrap, wrap target, origin, side-set config and
+`usedGPIORanges`. `evaluate` records the same check per program (`ref_asm_agrees`).
+
+| | agree | differ | pio_ref raised |
+|---|---|---|---|
+| before, Tier B programs only (as first reported) | 4,545 | 19 | 1,730 |
+| after, Tier B programs | 6,294 | 0 | 0 |
+| after, all 7,321 valid programs | 7,321 | 0 | 0 |
+
+The 19 differences had two root causes:
+- **16: RP2350 `wait gpio N` with N ≥ 32.** pioasm's JSON output puts bit 5 of N in a 17th bit
+  (`0x12000` for `wait 0 gpio 32`). The C header stores only 16 bits, and the SDK loader rebases the index
+  for GPIOBASE = 16. pio_ref's 16-bit word was already right. **Comparison quirk, not a pio_ref bug.** The
+  check now masks the JSON value to 16 bits and compares `usedGPIORanges` instead, which pio_ref now reports.
+- **3: `side N` in a program without `.side_set`** (`rgb_x4_1bpp_4x`, `VRAM_VGA154`, `netmon_hdlc`).
+  pioasm's side-set state defaults to "optional", so it ORs in the enable bit, bit 12. With no side-set
+  configured, the SM reads that bit as delay bit 4, so the instruction runs 16 cycles longer. **A pioasm quirk
+  that pio_ref now matches**, because it is what runs on real chips. pio2kairos still drops the side value and
+  keeps the written delay. That explains the one unexplained Tier B mismatch (section 3). It probably also
+  explains part of `VRAM_VGA154`'s mismatch, which Tier B files under "translator-flagged timing".
+
+The 1,730 "None" were programs where pio_ref's old subset parser raised, so no comparison was made. Each is
+counted once, by the first construct that failed:
+
+| Construct the old parser lacked | Programs |
+|---|---|
+| operands without a comma (`set y 2`, `in pins 1`) | 1,344 |
+| `/* */` comments | 254 |
+| a tab after the mnemonic | 39 |
+| RP2350 syntax: `wait jmppin`, `irq prev/next`, `mov rxfifo[]`, `in status` | 26 |
+| blanks in `x != y` | 20 |
+| symbolic WAIT polarity (`wait LOW pin 0`) | 19 |
+| `sideset` / `side_set` / `.side_set n optional` spellings, `jmp, target` | 13 |
+| eager expression evaluation (an unused operator divided by zero or shifted by a negative count) | 11 |
+| upper-case mnemonics or `.PROGRAM` | 4 |
+
+The valid programs outside Tier B also had empty programs and `.define`s that use a symbol defined later.
+
+pio_ref's assembler is now a transcription of pioasm's lexer, grammar and encoder (pico-sdk 2.3.1
+`lexer.ll`, `parser.yy`, `pio_assembler.cpp`). It still shares no code with the translator. One difference
+could have been silent and was fixed too: operator precedence. In pioasm, `& | ^` bind tightest and `::`
+binds loosest; the old evaluator used C's order (no census program hit it). No curated-corpus result depended on any of this. Every
+program and `pio_sm_exec` instruction that `pio_corpus.py` assembles encodes to the same words as before, and
+its output is byte-identical.
+
+pio_ref is lenient where the code is not affected. It encodes only the selected program, and it does not
+validate `.pio_version` gating or the SM-configuration directives. So it also accepts 24 of the 368
+programs that pioasm rejects.
+
 ## 5. Translator changes made for the census (Step 3)
 
 Every change makes pio2kairos accept syntax that the official pioasm accepts, or fixes a bug. None
@@ -355,12 +408,8 @@ fuzz stimulus, not the Tier B seeds.
   - Mitigations:
     - pio_ref shares no code with the translator or the model.
     - Tier B feeds it pioasm's machine code.
-    - Where pio_ref's own assembler handles the source, it agrees with pioasm on 4,545 programs and disagrees
-      on 19:
-      - 16 are RP2350 `wait gpio` ≥ 32, which pioasm prints with a 17th bit.
-      - 3 are side-set/delay field encodings, including the side-without-`.side_set` program above.
-    - pio_ref's assembler cannot handle 1,730 programs, mostly because of syntax its subset lacks (operands
-      without commas, block comments). Tier B does not depend on it.
+    - pio_ref's own assembler produces the same machine code as pioasm on all 7,321 valid programs (section
+      4, `refasm`). Tier B does not depend on it.
     - Tier C's protocol checks validate the reference itself on 43 programs.
   - The `[ASSUME]` points in pio_ref.py (sync pipeline, clkdiv phase, host FIFO timing, OSR empty after
     restart) still apply. No silicon comparison has been made.
@@ -391,7 +440,7 @@ fuzz stimulus, not the Tier B seeds.
 
 ## 8. Files
 
-- `tools/pio_census.py`: collect / fetch / evaluate / report / rtl
+- `tools/pio_census.py`: collect / fetch / evaluate / report / rtl / refasm
 - `census/manifest.jsonl`: 14,230 rows (repo, commit, path, license, sha256, size, fork)
 - `census/results.json`: summary plus per-file pioasm status and per-program Tier A/B results, with the
   representative occurrence, setup, categories and per-seed outcomes

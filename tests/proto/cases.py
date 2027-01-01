@@ -555,6 +555,8 @@ CASES["can_tx_fast"] = Case("can_tx_fast", *_can_case(13, CAN_FRAMES))
 # back to back by another frame, so a missing stuff 1 shows up as a short intermission before the next SOF.
 CAN_CRC_STUFF_FRAMES = [(0x009, []), (0x123, [0x11]), (0x017, []), (0x123, [0x11])]
 CASES["can_tx_crc_stuff"] = Case("can_tx_crc_stuff", *_can_case(25, CAN_CRC_STUFF_FRAMES))
+# The fastest BIT that works with the tx_empty status bit (9 fails: the CRC is pushed too late)
+CASES["can_tx_bit10"] = Case("can_tx_bit10", *_can_case(10, CAN_FRAMES + CAN_CRC_STUFF_FRAMES))
 
 
 # ============================================================================ Manchester
@@ -820,16 +822,19 @@ USB_PACKETS = [(0xC3, [0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x40, 0x00]), (0xD2, 
                (0x4B, []), (0x4B, [0xFF, 0xFF, 0xFF, 0x7F]), (0x5A, None)]               # ZLP, stuffing, NAK
 
 
-def _usb_case(bit):
+def _usb_case(bit, two_engines=False):
     def build():
-        dm = example("usb_ls_tx", BIT=bit, ROLE=0, LINE="uo1")
-        dp = example("usb_ls_tx", BIT=bit, ROLE=1, LINE="uo2")
-        b = Bench([dm, dp])
+        if two_engines:     # usb_ls_tx_2eng: one engine per data line, same words to both
+            progs = [example("usb_ls_tx_2eng", BIT=bit, ROLE=0, LINE="uo1"),
+                     example("usb_ls_tx_2eng", BIT=bit, ROLE=1, LINE="uo2")]
+        else:               # usb_ls_tx: one engine, D+ on line_out and D- on line_comp
+            progs = [example("usb_ls_tx", BIT=bit)]
+        b = Bench(progs)
         t = b.start + 5
         for pid, data in USB_PACKETS:
             ws = usb_words(pid, data, handshake=data is None)
-            b.host.push(0, *ws, at=t)
-            b.host.push(1, *ws, at=t)
+            for e in range(len(progs)):
+                b.host.push(e, *ws, at=t)
             t += bit * 120
         return b.run(t - b.start + bit * 40)
 
@@ -848,4 +853,7 @@ def _usb_case(bit):
 # chip would put on the wire; it is not a run at 24 MHz.
 CASES["usb_ls_tx_bit16_24mhz_timing"] = Case("usb_ls_tx_bit16_24mhz_timing", *_usb_case(16))
 CASES["usb_ls_tx_bit17_25mhz"] = Case("usb_ls_tx_bit17_25mhz", *_usb_case(17))    # -1.96 % at 25 MHz
-CASES["usb_ls_tx_bit13"] = Case("usb_ls_tx_bit13", *_usb_case(13))       # the fastest BIT that works
+CASES["usb_ls_tx_bit13"] = Case("usb_ls_tx_bit13", *_usb_case(13))
+CASES["usb_ls_tx_bit12"] = Case("usb_ls_tx_bit12", *_usb_case(12))       # the fastest BIT that works (11 fails)
+CASES["usb_ls_tx_2eng_bit16"] = Case("usb_ls_tx_2eng_bit16", *_usb_case(16, two_engines=True))
+CASES["usb_ls_tx_2eng_bit13"] = Case("usb_ls_tx_2eng_bit13", *_usb_case(13, two_engines=True))  # its fastest BIT

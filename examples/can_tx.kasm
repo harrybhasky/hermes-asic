@@ -1,27 +1,25 @@
 ; CAN 2.0 frame transmitter (standard or extended frames; arbitration/ACK monitoring not included).
 ; The line unit does the NRZ timing, the bit stuffing (complement after 5 equal bits) and the CRC-15.
-; The CRC must be appended exactly when the last data bit has left the queue: the program finds that moment
-; by reading its own pin back through the line receiver (same stuffing rules, so stuff bits are dropped)
-; and counting frame bits, then reads the CRC register in the second half of the last data bit.
+; The CRC must be appended exactly when the last data bit has left the queue, and stuffing must stop exactly
+; after the last CRC bit: the program waits for the STATUS tx_empty bit for both (the queue has handed its
+; last bit to the wire, so that bit is already in the CRC and its stuff bit, if owed, is already decided).
 ;
-; Pins    TX = uo0 (to a CAN transceiver's TXD). The line receiver reads uo0 back internally (.line_in);
-;         on a real bus it could read the transceiver's RXD instead.
+; Pins    TX = uo0 (to a CAN transceiver's TXD). The line receiver is not used.
 ; Host    word 0: K - 1, K = number of bits from SOF to the end of the data field (19 + 8*DLC for a standard
 ;         frame, 39 + 8*DLC extended). Then ceil(K/32) words with those bits in wire order, LSB first
 ;         (SOF = bit 0 of the first word). Push a frame in one loader PUSH (<= 4 words: K <= 96).
 ; Wire    SOF..data (stuffed) + CRC-15 (stuffed) + CRC delimiter, ACK slot, ACK delimiter, 7 EOF bits and
 ;         3 intermission bits, all recessive (the ACK slot is left for receivers to overwrite).
-; Timing  BIT = 25 clocks = 1 Mbit/s. The CRC is pushed ~BIT/2 + 6 clocks into the last data bit, so
-;         BIT >= 13 works (1.92 Mbit/s; 12 fails); tested at BIT = 25 and 13.
-; Budget  29 words.
+; Timing  BIT = 25 clocks = 1 Mbit/s. The CRC is pushed a few clocks after tx_empty rises, early in the last
+;         data bit, so BIT >= 10 works (2.5 Mbit/s; 9 fails); tested at BIT = 25, 13 and 10. (Before the
+;         tx_empty bit the program read its own pin back through the line receiver and needed BIT >= 13.)
+; Budget  31 words.
 .program can_tx
 .define BIT 25
 .define TX uo0
 .set_base TX 1
 .line_out TX
-.line_in TX
 .shift out right auto 32
-.shift in right
     set pins, 1                 ; recessive
     cfg crc_poly, 0x4599
     cfg crc_width, 15
@@ -33,23 +31,25 @@
     pull block
     mov x, osr                  ; bit count - 1
     out null, 32                ; empty the OSR so the first OUT LINE autopulls the frame bits
-    cfg line_reset, 1           ; fresh stuffing/receiver state (the line is idle here)
+    cfg line_reset, 1           ; fresh stuffing state (the line is idle here)
     cfg crc_init, 0
     cfg stuff_len, 5
 bit:
-    out line, 1                 ; next frame bit (autopull every 32)
-    in line, 1                  ; wait until the receiver has decoded it back from the pin
+    out line, 1                 ; next frame bit (autopull every 32; stalls while the queue is full)
     jmp x--, bit
-    mov osr, ::crc              ; last data bit is on the wire and already in the CRC
+    call txe                    ; the last data bit is on the wire and already in the CRC
+    mov osr, ::crc
     out null, 17
     out line, 15                ; CRC-15, MSB first
-    set x, 14
-crc:
-    in line, 1
-    jmp x--, crc
+    call txe                    ; the last CRC bit is on the wire
     cfg stuff_len, 0            ; from here on no stuffing (a stuff bit due after the CRC is still sent)
     mov osr, ~null
     out line, 13                ; recessive tail: CRC delim, ACK, ACK delim, EOF x7, intermission x3
 drain:
     jmp line_busy, drain
 .wrap
+txe:                            ; return once the TX queue is empty (its last bit has started on the wire)
+    mov y, status
+    and y, status_tx_empty
+    jmp !y, txe
+    ret

@@ -8,7 +8,9 @@ can be read and re-assembled), with these constraints so they do not trivially h
   - WAIT on a pin/IRQ usually carries a timeout with a small Y loaded just before it;
   - WAITT is always armed (`set y, n` / `mov p, y` / `mov t, now` / `waitt` / `waitt`);
   - line ops are only used after the prologue configured a non-zero bit period, with the line RX looped back
-    to the line TX pin by default, so OUT LINE drains and IN LINE eventually gets bits;
+    to the line TX pin by default, so OUT LINE drains and IN LINE eventually gets bits; line ops include
+    STATUS tests (tx_empty, line_busy, rx_avail), nrzi_idle and line_reset writes, and about a third of the
+    programs drive a complementary pin (.line_comp, sometimes the line_out pin itself);
   - MOV PC / OUT PC (computed jumps) and BRK are rare and can be switched off through the op mix.
 
 A case (`gen_case`) holds one program per engine plus per-clock stimulus: pad inputs and host FIFO operations.
@@ -181,15 +183,30 @@ class _Gen:
             self.emit(f"mov peer, {r.choice(MOV_SRCS)}")
         elif c == "line":
             k = r.random()
-            if k < 0.35:
+            if k < 0.30:
                 self.emit(f"out line, {r.randrange(1, 17)}")
-            elif k < 0.55:
+            elif k < 0.48:
                 self.emit(f"in line, {r.randrange(1, 9)}")
-            elif k < 0.75 and fwd_label is not None:
+            elif k < 0.63 and fwd_label is not None:
                 self.emit(f"jmp {r.choice(['line_busy', 'rx_avail'])}, {fwd_label}")
-            elif k < 0.85:
+            elif k < 0.72:
                 self.emit(f"mov {r.choice([x for x in ('x', 'y', 'isr') if x not in avoid] or ['isr'])}, "
                           f"{r.choice(['crc', '::crc', '~crc'])}")
+            elif k < 0.87:
+                # test a STATUS line bit (tx_empty most often): mov / and mask / forward jmp
+                reg = r.choice([x for x in ("x", "y") if x not in avoid] or [None])
+                bit = r.choice(["tx_empty", "tx_empty", "line_busy", "rx_avail"])
+                if reg is None:
+                    self.emit("mov isr, status")
+                else:
+                    self.emit(f"mov {reg}, status", suffix=False)
+                    self.emit(f"and {reg}, status_{bit}", suffix=fwd_label is None)
+                    if fwd_label is not None:
+                        self.emit(f"jmp !{reg}, {fwd_label}")
+            elif k < 0.92:
+                self.emit(f"cfg nrzi_idle, {r.randrange(2)}")
+            elif k < 0.95:
+                self.emit("cfg line_reset, 0")
             else:
                 self.emit(f"cfg crc_init, {r.randrange(2)}")
         elif c == "pc":
@@ -227,10 +244,14 @@ def gen_program(rng, engine=0, n_engines=2, mix=None, line=None, max_words=56):
     lin = lout if r.random() < 0.8 else r.randrange(32)
     hdr.append(f".line_out {lout}")
     hdr.append(f".line_in {lin}")
+    if r.random() < 0.35:                         # differential output on a random second pin (may equal lout)
+        hdr.append(f".line_comp {lout if r.random() < 0.1 else r.randrange(32)}")
 
     if line:
         g.emit(f"cfg bit_period, {r.randrange(2, 12)}", suffix=False, words=2)
         g.emit(f"cfg enc_mode, {r.choice(['nrz', 'nrzi', 'manchester', 'manchester_inv'])}", suffix=False)
+        if r.random() < 0.4:
+            g.emit(f"cfg nrzi_idle, {r.randrange(2)}", suffix=False)
         if r.random() < 0.5:
             g.emit(f"cfg stuff_len, {r.randrange(0, 7)}", suffix=False)
             g.emit(f"cfg stuff_mode, {r.randrange(2)}", suffix=False)

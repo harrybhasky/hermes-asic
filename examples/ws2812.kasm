@@ -4,15 +4,16 @@
 ; Pins    DOUT = uo0 (side-set).
 ; Host    one TX word per LED: 0xGGRRBB00 (green, red, blue, sent MSB first). When the FIFO runs dry the line
 ;         stays low, which the LEDs take as the latch/reset once it lasts > 50 us (> 280 us for newer parts).
-; Timing  BIT = 31 clocks = 1.24 us (806 kHz); T0H = 10 clocks (0.40 us), T1H = 20 clocks (0.80 us), so
-;         T0L = 0.84 us and T1L = 0.44 us: all within the datasheet's +-150 ns.
+; Timing  at 45 MHz: BIT = 56 clocks = 1.244 us (804 kHz; 1.25 us would be 56.25 clocks); T0H = 18 clocks
+;         (0.400 us), T1H = 36 clocks (0.800 us), so T0L = 0.844 us and T1L = 0.444 us: all within the
+;         datasheet's +-150 ns (T0H 0.4, T1H 0.8, T0L 0.85, T1L 0.45 us).
 ; Limits  the loader delivers roughly 7000 words/s, but 4 queued pixels last only 120 us, so a strip longer
 ;         than 4 LEDs needs a local data source (e.g. the other engine) rather than the host link.
 ; Budget  13 words.
 .program ws2812
-.define BIT 31
-.define T0H 10
-.define T1H 20
+.define BIT 56
+.define T0H 18
+.define T1H 36
 .side_set 1
 .side_base uo0
 .shift out left 24

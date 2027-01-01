@@ -135,7 +135,7 @@ The top zero-extends `halted` to the loader's 4-bit input.
 ## kairos_loader — designs its own packet protocol (documented in `docs/loader-protocol.md`)
 
 ```verilog
-module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // 25 MHz / 50 = 500 kbaud default
+module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // module default; project.v uses 90 (45 MHz / 90 = 500 kbaud)
     input  wire        clk, rst_n,
     input  wire        rx,                     // ui_in[3], raw (loader synchronizes it)
     output wire        tx,                     // uo_out[4], idle high

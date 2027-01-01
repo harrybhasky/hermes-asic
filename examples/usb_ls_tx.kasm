@@ -8,14 +8,13 @@
 ; Pins    D- = uo1, D+ = uo2 (SET covers both: bit 0 = D-, bit 1 = D+, so DP must be DM + 1).
 ; Host    header = PID byte [7:0] | N << 8 (data bytes, 0-8) | 1 << 12 for a handshake packet (ACK/NAK/STALL:
 ;         SYNC + PID only); then ceil(N/4) data words, LSB byte first.
-; Timing  BIT = 16 clocks: 1.5 Mbit/s exactly with a 24 MHz project clock. At the nominal 25 MHz the nearest
-;         is BIT = 17 (1.471 Mbit/s, -1.96 %), outside USB's +-1.5 % low-speed tolerance: the TT clock must be
-;         set to 24 MHz (or 12/48/...) for USB. The CRC preset and the CRC push must land within the PID's /
-;         the last data bit, a few clocks after tx_empty rises: BIT >= 12 works, 11 fails (tested at 16, 17,
-;         13 and 12). The two-engine version (usb_ls_tx_2eng) needs BIT >= 13.
+; Timing  BIT = 30 clocks: 1.5 Mbit/s exactly at the 45 MHz project clock (0 % against USB's +-1.5 %
+;         low-speed tolerance; the error is the clock's own). The CRC preset and the CRC push must land within
+;         the PID's / the last data bit, a few clocks after tx_empty rises: BIT >= 12 works, 11 fails (tested
+;         at 30, 16, 13 and 12). The two-engine version (usb_ls_tx_2eng) needs BIT >= 13.
 ; Budget  45 words.
 .program usb_ls_tx
-.define BIT 16
+.define BIT 30
 .define DM uo1
 .define DP uo2
 .set_base DM 2

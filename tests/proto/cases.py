@@ -52,8 +52,8 @@ def ui_bit(i, v):
 class SpiTargetWorld(World):
     """Chip = SPI controller on uo0 (SCK), uo1 (CS_n), uo2 (MOSI); reference target answers on ui0."""
 
-    def __init__(self, cpol, cpha, replies):
-        self.t = P.SpiTarget(cpol, cpha, replies)
+    def __init__(self, cpol, cpha, replies, latency=2):
+        self.t = P.SpiTarget(cpol, cpha, replies, latency)
         self.idle = (1, 0)
 
     def pads(self, k, uo, uio_out, uio_oe):
@@ -84,10 +84,11 @@ def _spi_ctrl_case(cpol, cpha):
         assert len(frames) == 2
         assert r.world.t.got == SPI_TX
         assert [w & 0xFF for w in r.words(0)] == SPI_RX
-        # every SCK half period inside a byte is exactly 1 + D = 4 clocks
+        # every SCK half period inside a byte is exactly 1 + D = 5 clocks (D = 4: 4.5 MHz at 45 MHz, against a
+        # target with 2 clocks = 44 ns of clock-to-out)
         e = [x for x in P.edges(sck)]
-        gaps = {b - a for a, b in zip(e, e[1:]) if b - a < 8}
-        assert gaps == {4}, gaps
+        gaps = {b - a for a, b in zip(e, e[1:]) if b - a < 9}     # gaps between bytes/frames are >= 9
+        assert gaps == {5}, gaps
     return build, check, world
 
 
@@ -235,8 +236,9 @@ def _i2c_ctrl_case(clkdiv, timing, stretch):
     return build, check, world
 
 
-for _n, _cd, _tm, _st in (("i2c_ctrl_100k", 16, P.I2C_STD, 0), ("i2c_ctrl_100k_stretch", 16, P.I2C_STD, 300),
-                          ("i2c_ctrl_300k", 5, P.I2C_FAST, 0), ("i2c_ctrl_300k_stretch", 5, P.I2C_FAST, 100)):
+# 45 MHz: clkdiv 27 = 98.0 kHz Standard-mode, clkdiv 8 = 331 kHz Fast-mode (both at the UM10204 minimums)
+for _n, _cd, _tm, _st in (("i2c_ctrl_100k", 27, P.I2C_STD, 0), ("i2c_ctrl_100k_stretch", 27, P.I2C_STD, 540),
+                          ("i2c_ctrl_330k", 8, P.I2C_FAST, 0), ("i2c_ctrl_330k_stretch", 8, P.I2C_FAST, 180)):
     _b, _c, _w = _i2c_ctrl_case(_cd, _tm, _st)
     CASES[_n] = Case(_n, _b, _c, _w)
 
@@ -269,7 +271,10 @@ def _i2c_target_case(tq):
     return build, check, world
 
 
-for _n, _tq in (("i2c_target_100k", 62), ("i2c_target_400k", 16), ("i2c_target_1m", 6)):
+# 45 MHz: tq 113 = 99.6 kHz (tLOW 5.02 us), 30 = 375 kHz (tLOW 1.33 us), 12 = 937.5 kHz (tLOW 0.53 us);
+# tq 6 (24 clocks per bit, 1.9 MHz) is the target's limit in clocks (5 fails)
+for _n, _tq in (("i2c_target_100k", 113), ("i2c_target_400k", 30), ("i2c_target_1m", 12),
+                ("i2c_target_tq6", 6)):
     _b, _c, _w = _i2c_target_case(_tq)
     CASES[_n] = Case(_n, _b, _c, _w)
 
@@ -287,12 +292,12 @@ def _i2c_e2e_case():
         return I2cBusWorld(pins=((0, 1), (2, 3)))
 
     def build():
-        ctrl = with_clkdiv("i2c_ctrl", 5)
+        ctrl = with_clkdiv("i2c_ctrl", 8)
         tgt = example("i2c_target", SCL="uio2", SDA="uio3")
         b = Bench([ctrl, tgt], world())
         b.host.push(1, 0x31, 0x32)
         b.host.push(0, *words)
-        return b.run(20000, until=lambda b: len(b.host.rx[0]) == len(words) and b.pads[-1][1] & 3 == 3
+        return b.run(32000, until=lambda b: len(b.host.rx[0]) == len(words) and b.pads[-1][1] & 3 == 3
                      and not b.chip.engines[0].txf and b.chip.engines[0].pc == 1)
 
     def check(r):
@@ -386,13 +391,13 @@ def _ws2812_case():
     def build():
         b = Bench([example("ws2812")])
         b.host.push(0, *[v << 8 for v in frame1])
-        b.host.push(0, *[v << 8 for v in frame2], at=b.start + 31 * 24 * 4 + 2000)   # after a > 50 us gap
-        return b.run(31 * 24 * 6 + 5000)
+        b.host.push(0, *[v << 8 for v in frame2], at=b.start + 56 * 24 * 4 + 80 * P.US)   # after a > 50 us gap
+        return b.run(56 * 24 * 6 + 200 * P.US)
 
     def check(r):
         frames, periods = P.ws2812_decode(r.trace(8), r.start + 1)
         assert frames == [frame1, frame2], frames
-        assert set(periods) == {31}, set(periods)        # 1.24 us, also across pixel boundaries
+        assert set(periods) == {56}, set(periods)        # 1.244 us at 45 MHz, also across pixel boundaries
     return build, check, None
 
 
@@ -429,7 +434,7 @@ def _uart9_tx_case(mode, bit):
 
 
 for _m in MODES:
-    CASES[f"uart9_tx_{_m}"] = Case(f"uart9_tx_{_m}", *_uart9_tx_case(_m, 217))
+    CASES[f"uart9_tx_{_m}"] = Case(f"uart9_tx_{_m}", *_uart9_tx_case(_m, 391))      # 115200 baud -0.096 %
 CASES["uart9_tx_8e1_fast"] = Case("uart9_tx_8e1_fast", *_uart9_tx_case("8e1", 4))
 
 
@@ -472,9 +477,9 @@ def _uart9_rx_case(mode, bit, skew=1.0):
 
 
 for _m in MODES:
-    CASES[f"uart9_rx_{_m}"] = Case(f"uart9_rx_{_m}", *_uart9_rx_case(_m, 217))
+    CASES[f"uart9_rx_{_m}"] = Case(f"uart9_rx_{_m}", *_uart9_rx_case(_m, 391))
 CASES["uart9_rx_8o1_fast_skewed"] = Case("uart9_rx_8o1_fast_skewed", *_uart9_rx_case("8o1", 8, skew=1.03))
-CASES["uart9_rx_8e1_slow_sender"] = Case("uart9_rx_8e1_slow_sender", *_uart9_rx_case("8e1", 217, skew=0.97))
+CASES["uart9_rx_8e1_slow_sender"] = Case("uart9_rx_8e1_slow_sender", *_uart9_rx_case("8e1", 391, skew=0.97))
 
 
 def _uart9_e2e_case(mode, bit):
@@ -497,7 +502,7 @@ def _uart9_e2e_case(mode, bit):
 
 
 CASES["uart9_e2e_9n1_fast"] = Case("uart9_e2e_9n1_fast", *_uart9_e2e_case("9n1", 3))
-CASES["uart9_e2e_8o1"] = Case("uart9_e2e_8o1", *_uart9_e2e_case("8o1", 217))
+CASES["uart9_e2e_8o1"] = Case("uart9_e2e_8o1", *_uart9_e2e_case("8o1", 391))
 
 
 # ============================================================================ DMX512
@@ -508,7 +513,7 @@ def _dmx_case():
     def build():
         b = Bench([example("dmx512_tx")])
         b.host.push(0, 0x200 | p1[0], *p1[1:], 0x200 | p2[0], *p2[1:])
-        return b.run(2700 + 1100 * len(p1) + 2700 + 1100 * len(p2) + 500)
+        return b.run((108 + 44 * len(p1) + 108 + 44 * len(p2) + 20) * P.US)
 
     def check(r):
         pk = P.dmx_decode(r.trace(8), r.start + 1)
@@ -548,13 +553,13 @@ def _can_case(bit, frames):
     return build, check, None
 
 
-CASES["can_tx_1m"] = Case("can_tx_1m", *_can_case(25, CAN_FRAMES))
+CASES["can_tx_1m"] = Case("can_tx_1m", *_can_case(45, CAN_FRAMES))              # 1 Mbit/s at 45 MHz
 CASES["can_tx_fast"] = Case("can_tx_fast", *_can_case(13, CAN_FRAMES))
 # Remote-less data frames with DLC 0 whose CRC-15 ends in a run of 5 equal bits, so a stuff bit is owed after
 # the last CRC bit: id 0x009 ends in 00000 (stuff bit 1), id 0x017 in 11111 (stuff bit 0). Each is followed
 # back to back by another frame, so a missing stuff 1 shows up as a short intermission before the next SOF.
 CAN_CRC_STUFF_FRAMES = [(0x009, []), (0x123, [0x11]), (0x017, []), (0x123, [0x11])]
-CASES["can_tx_crc_stuff"] = Case("can_tx_crc_stuff", *_can_case(25, CAN_CRC_STUFF_FRAMES))
+CASES["can_tx_crc_stuff"] = Case("can_tx_crc_stuff", *_can_case(45, CAN_CRC_STUFF_FRAMES))
 # The fastest BIT that works with the tx_empty status bit (9 fails: the CRC is pushed too late)
 CASES["can_tx_bit10"] = Case("can_tx_bit10", *_can_case(10, CAN_FRAMES + CAN_CRC_STUFF_FRAMES))
 
@@ -595,8 +600,8 @@ def _man_tx_case(bit, enc):
     return build, check, None
 
 
-CASES["manchester_tx_ieee"] = Case("manchester_tx_ieee", *_man_tx_case(50, "enc_manchester"))
-CASES["manchester_tx_thomas"] = Case("manchester_tx_thomas", *_man_tx_case(50, "enc_manchester_inv"))
+CASES["manchester_tx_ieee"] = Case("manchester_tx_ieee", *_man_tx_case(90, "enc_manchester"))    # 500 kbit/s
+CASES["manchester_tx_thomas"] = Case("manchester_tx_thomas", *_man_tx_case(90, "enc_manchester_inv"))
 
 
 def _man_rx_case(bit, skew):
@@ -614,8 +619,8 @@ def _man_rx_case(bit, skew):
     return build, check, world
 
 
-CASES["manchester_rx_fast_sender"] = Case("manchester_rx_fast_sender", *_man_rx_case(50, 0.98))
-CASES["manchester_rx_slow_sender"] = Case("manchester_rx_slow_sender", *_man_rx_case(50, 1.02))
+CASES["manchester_rx_fast_sender"] = Case("manchester_rx_fast_sender", *_man_rx_case(90, 0.98))
+CASES["manchester_rx_slow_sender"] = Case("manchester_rx_slow_sender", *_man_rx_case(90, 1.02))
 
 
 def _man_e2e_case(bit, enc):
@@ -632,7 +637,7 @@ def _man_e2e_case(bit, enc):
 
 
 CASES["manchester_e2e_ieee_fast"] = Case("manchester_e2e_ieee_fast", *_man_e2e_case(4, "enc_manchester"))
-CASES["manchester_e2e_thomas"] = Case("manchester_e2e_thomas", *_man_e2e_case(50, "enc_manchester_inv"))
+CASES["manchester_e2e_thomas"] = Case("manchester_e2e_thomas", *_man_e2e_case(90, "enc_manchester_inv"))
 
 
 # ============================================================================ NEC IR
@@ -661,7 +666,7 @@ def _nec_case(carrier, unit):
     return build, check, None
 
 
-CASES["nec_tx"] = Case("nec_tx", *_nec_case(658, 14063), tags=["model-only"])
+CASES["nec_tx"] = Case("nec_tx", *_nec_case(1184, 25313), tags=["model-only"])   # 38.007 kHz, 562.51 us
 CASES["nec_tx_scaled"] = Case("nec_tx_scaled", *_nec_case(20, 440))
 
 
@@ -713,7 +718,7 @@ IDCODE = 0x4BA00477
 
 class JtagWorld(World):
     def __init__(self):
-        self.tap = P.JtagTap(IDCODE)
+        self.tap = P.JtagTap(IDCODE, latency=2)      # TDO 2 clocks (44 ns) after TCK falls
         self.idle = (0, 0)
 
     def pads(self, k, uo, uio_out, uio_oe):
@@ -737,7 +742,7 @@ def _jtag_case():
     def build():
         b = Bench([example("jtag")], world())
         b.host.push(0, *words)
-        return b.run(len(h.cycles) * 7 + len(words) * 10 + 200, until=lambda b: len(b.host.rx[0]) == len(words))
+        return b.run(len(h.cycles) * 9 + len(words) * 10 + 200, until=lambda b: len(b.host.rx[0]) == len(words))
 
     def check(r):
         res = h.results(r.words(0))
@@ -746,7 +751,7 @@ def _jtag_case():
         assert tap.setup_viol == 0 and tap.user == 0x00 and tap.state == "RTI"     # last shift wrote 0
         tck = r.trace(8)
         e = P.edges(tck)
-        assert {b - a for a, b in zip(e, e[1:]) if b - a < 6} == {3, 4}       # low 4, high 3 clocks
+        assert {b - a for a, b in zip(e, e[1:]) if b - a < 8} == {4, 5}       # low 5, high 4 clocks: 5 MHz
     return build, check, world
 
 
@@ -761,7 +766,7 @@ class SwdWorld(World):
     """SWDIO on uio0 with a pull-up: whoever drives sets the level; both driving is a test failure."""
 
     def __init__(self):
-        self.t = P.SwdTarget(SWD_IDCODE)
+        self.t = P.SwdTarget(SWD_IDCODE, latency=2)    # drives SWDIO 2 clocks (44 ns) after SWCLK rises
         self.t_drive = None
         self.idle = (0, 1)
         self.conflicts = 0
@@ -792,7 +797,7 @@ def _swd_case():
     def build():
         b = Bench([example("swd")], world())
         b.host.push(0, *h.words)
-        return b.run(4000, until=lambda b: len(b.host.rx[0]) == len(h.reads) and not b.host.txq[0]
+        return b.run(5000, until=lambda b: len(b.host.rx[0]) == len(h.reads) and not b.host.txq[0]
                      and b.chip.engines[0].pc == 0 and not b.chip.engines[0].txf)
 
     def check(r):
@@ -848,12 +853,11 @@ def _usb_case(bit, two_engines=False):
     return build, check, None
 
 
-# BIT = 16 clocks is exactly 1.5 Mbit/s only with a 24 MHz project clock. The simulation does not model the
-# clock frequency (it counts clocks), so this case checks the bit pattern and timing in clocks that a 24 MHz
-# chip would put on the wire; it is not a run at 24 MHz.
-CASES["usb_ls_tx_bit16_24mhz_timing"] = Case("usb_ls_tx_bit16_24mhz_timing", *_usb_case(16))
-CASES["usb_ls_tx_bit17_25mhz"] = Case("usb_ls_tx_bit17_25mhz", *_usb_case(17))    # -1.96 % at 25 MHz
+# BIT = 30 clocks is exactly 1.5 Mbit/s at the 45 MHz project clock. BIT 16, 13 and 12 check the same
+# program at shorter bit periods in clocks (12 is the fastest that works; 11 fails).
+CASES["usb_ls_tx_bit30_45mhz"] = Case("usb_ls_tx_bit30_45mhz", *_usb_case(30))
+CASES["usb_ls_tx_bit16"] = Case("usb_ls_tx_bit16", *_usb_case(16))
 CASES["usb_ls_tx_bit13"] = Case("usb_ls_tx_bit13", *_usb_case(13))
 CASES["usb_ls_tx_bit12"] = Case("usb_ls_tx_bit12", *_usb_case(12))       # the fastest BIT that works (11 fails)
-CASES["usb_ls_tx_2eng_bit16"] = Case("usb_ls_tx_2eng_bit16", *_usb_case(16, two_engines=True))
+CASES["usb_ls_tx_2eng_bit30"] = Case("usb_ls_tx_2eng_bit30", *_usb_case(30, two_engines=True))   # 1.5 Mbit/s
 CASES["usb_ls_tx_2eng_bit13"] = Case("usb_ls_tx_2eng_bit13", *_usb_case(13, two_engines=True))  # its fastest BIT

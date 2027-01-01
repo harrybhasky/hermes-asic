@@ -4,16 +4,17 @@
 ;         For engine-to-engine use, change the four pin .defines to virtual pins (v0..v3).
 ; Host    TX word: bits [7:0] = byte to send, bit 8 = 1 keeps CS_n asserted after this byte (more follow).
 ;         RX word: the byte read on MISO, in bits [7:0] (one RX word per TX word).
-; Timing  every half SCK period is 1 + D clocks: SCK = 25 MHz / (2 + 2*D).
+; Timing  every half SCK period is 1 + D clocks: SCK = 45 MHz / (2 + 2*D).
 ;         MISO is sampled on the clock of the sampling edge. Through the 2-flop input synchronizer that is
 ;         the pad level 2 clocks earlier, so a target must put its bit on the pad within D - 2 clocks of the
-;         shift edge. D = 3 (3.125 MHz) allows one clock (40 ns) of target clock-to-output delay.
-;         D = 2 (4.17 MHz) works with the Kairos spi_target on the other engine over v pins (no synchronizer).
+;         shift edge. D = 4 (4.5 MHz) allows two clocks (44 ns) of target clock-to-output delay; D = 3
+;         (5.625 MHz) allows one clock (22 ns).
+;         D = 2 (7.5 MHz) works with the Kairos spi_target on the other engine over v pins (no synchronizer).
 ; Budget  11 words. Per byte: 16 * (1 + D) clocks of SCK plus about 6 + 2*D clocks of gap.
 .program spi_ctrl
 .define CPOL 0
 .define CPHA 0
-.define D 3
+.define D 4
 .define SCK  uo0               ; CS_n must be SCK + 1 (side-set pins are consecutive)
 .define MOSI uo2
 .define MISO ui0

@@ -154,8 +154,8 @@ def test_uart_tx_pio_style():
             sent.append(1)
     c2 = Chip()
     c2.load(0, prog("uart_tx.kasm"))
-    trace = pin_trace(c2, 8 * 54 * 11 * (len(data) + 1), 8, feed)
-    assert uart_decode(trace, 8 * 54) == data
+    trace = pin_trace(c2, 8 * 49 * 11 * (len(data) + 1), 8, feed)
+    assert uart_decode(trace, 8 * 49) == data
 
 
 def test_uart_tx_deadline_has_exact_bit_period():
@@ -167,19 +167,19 @@ def test_uart_tx_deadline_has_exact_bit_period():
     def feed(chip, cyc):
         if queue and chip.host_push(0, queue[0]):
             queue.pop(0)
-    trace = pin_trace(c, 434 * 11 * (len(data) + 1), 8, feed)
+    trace = pin_trace(c, 391 * 11 * (len(data) + 1), 8, feed)
     starts = []
-    assert uart_decode(trace, 434, starts) == data
+    assert uart_decode(trace, 391, starts) == data
     assert len(starts) == len(data)
-    # every edge inside a frame is an exact multiple of 434 clocks after that frame's start edge
+    # every edge inside a frame is an exact multiple of 391 clocks after that frame's start edge
     e = edges(trace)
     for s in starts:
-        frame = [i for i in e if s <= i < s + 434 * 10]
-        assert all((i - s) % 434 == 0 for i in frame), frame
+        frame = [i for i in e if s <= i < s + 391 * 10]
+        assert all((i - s) % 391 == 0 for i in frame), frame
 
 
 def test_uart_rx():
-    bit = 8 * 54
+    bit = 8 * 49
     data = [0x48, 0x69, 0x00, 0xFF, 0x81]
     wave = [1] * 300
     for b in data:

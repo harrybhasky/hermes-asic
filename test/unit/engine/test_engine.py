@@ -226,7 +226,7 @@ async def test_uart_tx(dut):
         if queue and len(chip.engines[0].txf) < 4:
             return {"push": queue.pop(0)}
         return {}
-    chip = await lockstep(dut, words, cfg, 8 * 54 * 11 * (len(data) + 1), "uart_tx", feed)
+    chip = await lockstep(dut, words, cfg, 8 * 49 * 11 * (len(data) + 1), "uart_tx", feed)
     assert not queue and not chip.engines[0].txf
 
 
@@ -240,14 +240,14 @@ async def test_uart_tx_deadline(dut):
         if queue and len(chip.engines[0].txf) < 4:
             return {"push": queue.pop(0)}
         return {}
-    await lockstep(dut, words, cfg, 434 * 11 * 7, "uart_tx_deadline", feed)
+    await lockstep(dut, words, cfg, 391 * 11 * 7, "uart_tx_deadline", feed)
 
 
 @cocotb.test()
 async def test_uart_rx(dut):
     start_clock(dut)
     words, cfg = asm((REPO / "examples" / "uart_rx.kasm").read_text())
-    bit = 8 * 54
+    bit = 8 * 49
     data = [0x48, 0x69, 0x00, 0xFF, 0x81]
     wave = [1] * 300
     for b in data:

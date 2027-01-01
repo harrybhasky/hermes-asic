@@ -52,7 +52,7 @@ Last updated: 2026-12-30.
 | T7 | GitHub Actions job under 6 h (otherwise harden locally + `custom_gds@ttihp27a`) | CI run time | 🟡 placeholder took 54 min; full chip pending |
 | T8 | `uio_oe` active high; all outputs driven | `src/kairos_core.v`, chip test checks `uio_oe == 0` after reset | ✅ |
 | T9 | Design loses state when deselected → program must be reloadable by script | Loader + `tools/host/load_rp2350.py` | ✅ (board run pending) |
-| T10 | Clock target: 25 MHz signed off at the slow corner (50 MHz dropped 2026-12-31: engine loop ~31.5 ns) | CI `gds` slack at `nom_slow_1p08V_125C` | 🟡 full chip pending |
+| T10 | Clock target: 33.33 MHz (30 ns) signed off at the slow corner (25 MHz until 2027-01-01; flow-only timing repair, exp/f1) | CI `gds` slack at `nom_slow_1p08V_125C` | 🟡 full chip pending |
 
 ## What still has to happen before submission
 

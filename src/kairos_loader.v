@@ -20,8 +20,8 @@
 `default_nettype none
 
 module kairos_loader #(
-    parameter integer CLKS_PER_BIT = 50,  // 25 MHz / 50 = 500 kbaud default
-    parameter integer TO_BITS      = 17   // inter-byte timeout = 2^TO_BITS clocks (5.2 ms at 25 MHz)
+    parameter integer CLKS_PER_BIT = 50,  // module default; project.v uses 67 (33.33 MHz / 67 = 497.5 kbaud)
+    parameter integer TO_BITS      = 17   // inter-byte timeout = 2^TO_BITS clocks (3.9 ms at 33.33 MHz)
 ) (
     input  wire        clk,
     input  wire        rst_n,

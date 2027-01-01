@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT / "tools" / "host"))
 from kairos.asm import assemble  # noqa: E402
 import kairos_host as kh  # noqa: E402
 
-CLK_NS = 40                 # 25 MHz, info.yaml clock_hz
-LOADER_BIT = 50             # loader UART: 50 clocks per bit = 500 kbaud at 25 MHz
+CLK_NS = 30                 # 33.33 MHz, info.yaml clock_hz 33333333
+LOADER_BIT = 67             # loader UART: 67 clocks per bit (src/project.v) = 497.5 kbaud at 33.33 MHz
 TX_CLKDIV = 2               # engine UART: 8 ticks per bit x clkdiv 2 = 16 clocks per bit
 
 

@@ -27,7 +27,7 @@
   "//": "and real setup margins work again. kairos.sdc (sign-off) times the latches in full, D->Q and latch D",
   "//": "setup/hold included. Both files split the clock uncertainty: 0.25 ns setup, 0.10 ns hold.",
   "PNR_SDC_FILE": "dir::kairos_pnr.sdc",
-  "SIGNOFF_SDC_FILE": "dir::kairos.sdc",
+  "SIGNOFF_SDC_FILE": "dir::kairos_signoff.sdc",
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "//": "Kairos: at 0.1 ns ~1900 short reg-to-reg paths were hold-repair targets and post-CTS repair ran past",

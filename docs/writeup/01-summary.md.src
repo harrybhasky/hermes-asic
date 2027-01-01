@@ -1,0 +1,47 @@
+# 1. Summary
+
+**Kairos runs code written for another chip.** It is a reprogrammable protocol chip with
+{{ev:isa.engines}} programmable engines. We took every public RP2040/RP2350 PIO program that GitHub code search returns,
+translated each one automatically, and ran it against an independent PIO reference, clock by clock.
+
+## Headline numbers
+
+| What | Result | Chapter |
+|---|---|---|
+| Valid, distinct public PIO programs found ({{ev:census.collected_at}}) | {{ev:census.valid}} from {{ev:census.repos}} repositories | [4](04-pio-census.md) |
+| Translate to Kairos unmodified | {{ev:census.tier_a}} ({{ev:census.tier_a_pct}}) | [4](04-pio-census.md) |
+| Match the PIO reference on every clock, under random stimulus | {{ev:census.b_match}} ({{ev:census.b_match_pct}}) | [4](04-pio-census.md) |
+| **... and also show activity (pins, IRQs or FIFO words move)** | **{{ev:census.b_active_match}} ({{ev:census.b_active_match_pct}})** | [4](04-pio-census.md) |
+| Translated programs that also pass RTL lockstep against the model | {{ev:census.rtl_all_pass}} of {{ev:census.rtl_all_total}} | [4](04-pio-census.md) |
+| Our PIO reference assembler agrees with the official pioasm | {{ev:census.refasm_agree}} of {{ev:census.valid}}, byte for byte | [4](04-pio-census.md) |
+| Native protocol programs, checked against peers written from the specs | {{ev:native.programs}} programs, {{ev:native.rtl_cases_pass}} cases pass in RTL lockstep | [5](05-native-protocols.md) |
+| ISA encodings shuffled, everything regenerated, suite re-run | {{ev:tests.shuffle_encodings_pass}} of {{ev:tests.shuffle_encodings_total}} re-encoded ISAs pass every check | [7](07-verification.md) |
+| Held-out protocols, drawn by drand round {{ev:heldout.drand_round}} | {{ev:heldout.pass}} pass, {{ev:heldout.partial}} partial, {{ev:heldout.fail}} fail of {{ev:heldout.draw_n}} | [6](06-heldout.md) |
+| Formal properties proved | {{ev:formal.proved}} of {{ev:formal.total}} | [7](07-verification.md) |
+| Mutants killed by the test suite | {{ev:mutation.killed}} of {{ev:mutation.total}} ({{ev:mutation.score_pct}}) | [7](07-verification.md) |
+| GDS: routing DRC / LVS / setup slack at the slow corner | {{ev:gds.drc}} / {{ev:gds.lvs}} / {{ev:gds.setup_ws_slow_ns}} ns | [8](08-physical-design.md) |
+
+We lead with {{ev:census.b_active_match_pct}}, not {{ev:census.b_match_pct}}. {{ev:census.b_inactive_match}} of
+the matching programs changed no pin, IRQ flag or FIFO word under our stimulus, so their match says little.
+
+## What Kairos is
+
+- {{ev:isa.engines}} engines, each with {{ev:isa.imem_depth}} words of {{ev:isa.word_bits}}-bit program memory.
+  Every instruction takes exactly 1 + delay clocks.
+- A **deadline wait** (`waitt`) releases on an exact clock of a shared 32-bit timestamp, so bit timing does not
+  drift with the code in between.
+- A **line unit** per engine: CRC, bit stuffing, NRZ/NRZI/Manchester, receive clock recovery.
+- {{ev:chip.protocol_pins}} pins free for protocols, plus {{ev:chip.virtual_pins}} virtual pins that connect the engines.
+- A UART loader at {{ev:chip.loader_kbaud}} kbaud writes programs at run time. Nothing protocol-specific is in
+  the silicon.
+
+## What is unique
+
+1. **Other people's programs as the flexibility test.** The census uses code we did not write, written for a
+   different chip, and reports every failure by category.
+2. **One ISA source, checked by perturbation.** `isa/isa.yaml` generates the RTL constants, the assembler tables
+   and the ISA document. A test renumbers every opcode and field and re-runs everything. A hidden hard-coded
+   encoding would fail it.
+3. **A held-out trial committed before the draw.** The protocol pool's hash and a future drand round were
+   published before anyone could know the draw.
+4. **Numbers rendered from evidence.** This write-up cannot quote a number its evidence files do not hold.

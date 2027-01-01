@@ -27,7 +27,7 @@ import pathlib
 import sys
 
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge, Timer
+from cocotb.triggers import ReadOnly, RisingEdge, Timer
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -73,7 +73,10 @@ class Lockstep:
             s.value = 0
         d.rst_n.value = 0
         await Timer(3 * self.period_ns, unit="ns")
-        await FallingEdge(d.clk)
+        # Inputs change just after a rising edge, as the real loader and host logic drive them (posedge flops).
+        # Driving at the falling edge raced the latch imem's negedge we/waddr capture (kairos_imem.v, LATCH=1).
+        await RisingEdge(d.clk)
+        await Timer(1, unit="ps")
         d.rst_n.value = 1
         if self.compare_pc:
             try:
@@ -83,11 +86,11 @@ class Lockstep:
                 d._log.warning(f"lockstep: per-engine pc not reachable ({exc}); comparing pins/halted only")
                 self._pc_handles = None
 
-    async def load(self, programs, start=True, pads=(0, 0)):
+    async def load(self, programs, start=True, pads=(0, 0), fill=False):
         """Load programs through the loader-side bus, mirrored into the model clock by clock.
         `pads` = (ui, uio) held on the inputs while loading (e.g. the idle level of a bus with pull-ups).
         The op sequence is kairos.fuzz.load_ops, so model-only benches can reproduce it exactly."""
-        for op in load_ops(programs, start):
+        for op in load_ops(programs, start, fill=fill):
             await self.step(Step(pads[0], pads[1], []), bus=op)
 
     # ------------------------------------------------------------------ one clock
@@ -184,7 +187,7 @@ class Lockstep:
             post()
         self.cycle += 1
         await RisingEdge(d.clk)
-        await FallingEdge(d.clk)
+        await ReadOnly()
         m, r = self._model_state(), self._rtl_state()
         if self.record is not None:
             self.record.append(r["out"])
@@ -192,6 +195,7 @@ class Lockstep:
         if m != r:
             diffs = [k for k in m if m[k] != r[k]]
             self._fail(", ".join(f"{k}: model {m[k]} rtl {r[k]}" for k in diffs))
+        await Timer(1, unit="ps")
 
     def _pre_fail(self, what, desc):
         self.cycle += 1
@@ -204,11 +208,13 @@ class Lockstep:
             await self.step(st)
 
 
-async def run_case(dut, programs, stimulus, label="", n_engines=None, start_clock=True, pads=(0, 0)):
+async def run_case(dut, programs, stimulus, label="", n_engines=None, start_clock=True, pads=(0, 0), fill=True):
     """Reset, load and run one case; raises LockstepMismatch on the first difference."""
     ls = Lockstep(dut, n_engines)
     ls.label = label
     await ls.reset(start_clock)
-    await ls.load(programs, pads=pads)
+    # fill: zero the rest of each imem so a program that runs off its end reads 0 in the RTL as in the model
+    # (the latch imem keeps the previous case's words; see fuzz.load_ops).
+    await ls.load(programs, pads=pads, fill=fill)
     await ls.run(stimulus)
     return ls

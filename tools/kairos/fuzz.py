@@ -299,10 +299,13 @@ def apply_host_ops(chip, step):
     return res
 
 
-def load_ops(programs, start=True):
+def load_ops(programs, start=True, fill=False):
     """The loader-bus sequence the lockstep harness uses to load programs, one op per clock:
     ("wr", e, addr, word) | ("srst", e). Per engine: imem words, cfg0, cfg2, cfg3, cfg1 with enable cleared,
-    soft_reset; then cfg1 with its real enable for every engine (engines start on consecutive clocks)."""
+    soft_reset; then cfg1 with its real enable for every engine (engines start on consecutive clocks).
+    fill=True also writes 0 to every imem word after the program. The latch-array imem (the one the chip
+    ships with) is not cleared by reset, so a program that runs past its last word would otherwise read
+    whatever was there before, while the model reads 0."""
     from .isa_tables import SPEC
     depth = SPEC["imem_depth"]
     cfg_addr = {f"cfg{i}": depth + i for i in range(4)}
@@ -313,6 +316,8 @@ def load_ops(programs, start=True):
             continue
         cfg = cfgs[e] = p.config_words()
         ops += [("wr", e, a, w) for a, w in enumerate(p.words)]
+        if fill:
+            ops += [("wr", e, a, 0) for a in range(len(p.words), depth)]
         ops += [("wr", e, cfg_addr[c], cfg[c]) for c in ("cfg0", "cfg2", "cfg3")]
         ops += [("wr", e, cfg_addr["cfg1"], cfg["cfg1"] & ~enable), ("srst", e)]
     if start:

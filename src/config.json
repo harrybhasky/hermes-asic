@@ -86,6 +86,8 @@
   "//": "Absolute die size",
   "FP_SIZING": "absolute",
 
+  "//": "GRT_ADJUSTMENT 0.15 (default 0.3): af41b5d routed with congestion (GRT-0115; GRT-0704 suggested a lower adjustment) and detoured critical nets to 0.3-0.5 pF. Detailed routing has had 0 DRC errors.",
+  "GRT_ADJUSTMENT": 0.15,
   "GRT_ALLOW_CONGESTION": 1,
 
   "IO_PIN_H_LENGTH": 2,

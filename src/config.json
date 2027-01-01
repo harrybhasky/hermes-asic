@@ -19,7 +19,7 @@
   "//": "The value is in nanoseconds, so 20ns == 50MHz. Kairos: 25 ns = 40 MHz (info.yaml clock_hz 40000000). exp/f1 used 30 ns;",
   "//": "exp/f2 restructures the engine RTL (same cycle behaviour): -19 % worst flop path in a wire-free synthesis estimate.",
   "//": "The unrepaired worst flop path was 37.5 ns (run 53043192777 at 40 ns, where the resizer had nothing to do).",
-  "CLOCK_PERIOD": 25,
+  "CLOCK_PERIOD": 22.222,
   "SYNTH_STRATEGY": "AREA 1",
 
   "//": "Kairos timing constraints. kairos_pnr.sdc (placement, CTS, routing) disables the imem latch D->Q arcs and",

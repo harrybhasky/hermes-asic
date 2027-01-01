@@ -21,10 +21,11 @@
   "SYNTH_STRATEGY": "AREA 1",
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "//": "Kairos: 0.1 ns made ~1900 short reg-to-reg paths repair targets and post-CTS hold repair ran 2.5 h",
-  "//": "(runs 52992179354, 52992224567); only 18 paths were really negative (worst -0.09 ns). Real slack",
-  "//": "is fixed either way; post-GRT repair still pads to GRT_RESIZER_HOLD_SLACK_MARGIN.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.03,
+  "//": "Kairos: at 0.1 ns ~1900 short reg-to-reg paths were hold-repair targets and post-CTS repair ran past",
+  "//": "2.5 h (run 52992179354). At 0.03 ns it took 90 min but one path lost 0.042 ns during routing and failed",
+  "//": "signoff at -0.012 ns, fast corner (run 53043192777). Post-GRT repair is off in this flow, so this",
+  "//": "margin is the only cushion for routing: 0.06 ns.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.06,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "Kairos: the latch imem time-borrows, so all 4064 latch D pins report exactly 0.00 setup slack.",
@@ -35,6 +36,10 @@
   "GRT_RESIZER_SETUP_SLACK_MARGIN": 0,
   "PL_RESIZER_SETUP_REPAIR_TNS_PCT": 0,
   "GRT_RESIZER_SETUP_REPAIR_TNS_PCT": 0,
+
+  "//": "Kairos: Magic DRC took 71 min of a 5 h 52 min run (6 h CI limit). The Tiny Tapeout precheck job runs",
+  "//": "its own DRC on the GDS, and OpenROAD's routing DRC still runs here.",
+  "RUN_MAGIC_DRC": 0,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,

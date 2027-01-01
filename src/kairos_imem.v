@@ -34,6 +34,7 @@ module kairos_imem #(
     input  wire        clk,
     input  wire        rst_n,
     input  wire        we,
+    input  wire        wlock,   // 1 = ignore writes (engine enabled); see kairos_engine.v write interlock
     input  wire [5:0]  waddr,
     input  wire [31:0] wdata,
     input  wire [DEPTH-1:0] rsel,
@@ -56,7 +57,7 @@ module kairos_imem #(
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n) begin
                     for (i = 0; i < KISA_IMEM_DEPTH; i = i + 1) mem[i] <= 32'd0;
-                end else if (we) begin
+                end else if (we && !wlock) begin
                     mem[waddr] <= wdata;
                 end
             end
@@ -70,7 +71,7 @@ module kairos_imem #(
                     we_n    <= 1'b0;
                     waddr_n <= 6'd0;
                 end else begin
-                    we_n    <= we;
+                    we_n    <= we & ~wlock;
                     waddr_n <= waddr;
                 end
             end

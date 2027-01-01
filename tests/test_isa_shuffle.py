@@ -50,7 +50,7 @@ KNOWN_BREAKAGE = {
 }
 
 PROBE = r'''
-import json, pathlib, sys
+import json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 sys.path.insert(0, str(root / "tools"))
 from kairos.asm import assemble
@@ -83,6 +83,16 @@ LINE_DEFAULT_ENC = """
     push
 .wrap
 """
+def disasm(p):
+    """Disassembly with ALU immediates written as status_<name> in the source shown by that name: the mask's
+    number follows the (shuffled) STATUS bit position, like an opcode, so only the name must match."""
+    out = [disassemble_word(w) for w in p.words]
+    for addr, _, src in p.listing:
+        m = re.search(r"\bstatus_\w+", src.split(";")[0])
+        if m:
+            out[addr] = re.sub(r"\d+$", m.group(0), out[addr])
+    return out
+
 sources = [(path.name, path.read_text(), path.stem) for path in sorted((root / "examples").glob("*.kasm"))]
 sources.append(("_line_default_enc", LINE_DEFAULT_ENC, "line_default_enc"))
 out = {}
@@ -108,7 +118,7 @@ for name, src, stem in sources:
         if w is not None:
             pops.append([cyc, w])
     out[name] = {"words": p.words, "config": p.config_words(),
-                      "disasm": [disassemble_word(w) for w in p.words],
+                      "disasm": disasm(p),
                       "changes": changes, "pops": pops, "halted": c.engines[0].halted,
                       "retired": c.engines[0].retired}
 print(json.dumps(out))

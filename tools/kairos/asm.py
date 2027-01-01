@@ -235,7 +235,9 @@ def _args(s):
 def assemble(source, name="program"):
     """Assemble source text and return a Program."""
     lines = source.splitlines()
-    symbols = {}
+    # line encodings as named constants (enc_nrz, enc_nrzi, enc_manchester, enc_manchester_inv), so a .define
+    # can pick one without hard-coding its number
+    symbols = {f"enc_{k}": v for k, v in ENUMS["enc_mode"].items()}
     prog = Program(name)
 
     # pass 1: labels and defines, count words
@@ -344,7 +346,7 @@ def _directive(prog, text, sym, n):
     elif d == ".od":
         mask = c2.get("od_mask", 0)
         for a in " ".join(args).split(","):
-            p = pin_index(a.strip())
+            p = ev(a.strip())                     # pin name or .define symbol
             if p > 7:
                 raise AsmError("open-drain is only available on uio pins")
             mask |= 1 << p
@@ -401,7 +403,7 @@ def _instruction(text, sym, prog):
         idx = 0
         if cond.startswith("pin ") or cond.startswith("!pin "):
             neg = cond.startswith("!")
-            idx = pin_index(cond.split()[1]) if not cond.split()[1].isdigit() else int(cond.split()[1])
+            idx = ev(a[0].split()[1])             # pin name, number or .define symbol
             cond = "npin" if neg else "pin"
         cond = JMP_ALIASES.get(cond, cond)
         if cond not in ENUMS["jmp_cond"]:
@@ -424,10 +426,12 @@ def _instruction(text, sym, prog):
         if kind == "irq":
             pol = ev(words[2]) if len(words) > 2 else 1
             return one("wait", {"src": "irq", "pol": pol, "idx": ev(words[1]), "to": to})
+        if kind == "level":                    # wait level <pin> <0|1|expression>: polarity from a .define
+            return one("wait", {"src": "level", "pol": ev(words[2]) & 1, "idx": ev(words[1]), "to": to})
         src, pol = {"high": ("level", 1), "low": ("level", 0), "rise": ("rise", 0),
                     "fall": ("fall", 0), "edge": ("edge", 0)}.get(kind, (None, None))
         if src is None:
-            raise AsmError("wait high|low|rise|fall|edge <pin> | wait irq <n> [pol] [timeout]")
+            raise AsmError("wait high|low|rise|fall|edge <pin> | wait level <pin> <pol> | wait irq <n> [pol] [timeout]")
         return one("wait", {"src": src, "pol": pol, "idx": ev(words[1]), "to": to})
     if op in ("in", "out"):
         if len(a) != 2:

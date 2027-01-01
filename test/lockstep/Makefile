@@ -10,6 +10,8 @@
 SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
 NENG ?= 2
+# IMEM_LATCH=1 (default) is the latch-array program memory the chip ships with (src/project.v); 0 = flop array.
+IMEM_LATCH ?= 1
 REPO := $(abspath $(CURDIR)/../..)
 
 ifndef RTL_FILES
@@ -20,8 +22,8 @@ ifndef RTL_FILES
 endif
 
 VERILOG_SOURCES = $(RTL_FILES) $(REPO)/src/kairos_core.v
-COMPILE_ARGS += -I$(REPO)/src -g2012 -Pkairos_core.NENG=$(NENG)
-SIM_BUILD = sim_build/neng$(NENG)
+COMPILE_ARGS += -I$(REPO)/src -g2012 -Pkairos_core.NENG=$(NENG) -Pkairos_core.IMEM_LATCH=$(IMEM_LATCH)
+SIM_BUILD = sim_build/neng$(NENG)_latch$(IMEM_LATCH)
 export KAIROS_NENG := $(NENG)
 
 COCOTB_TOPLEVEL = kairos_core

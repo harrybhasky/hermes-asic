@@ -30,7 +30,7 @@ IMEM_DEPTH = 64
 CFG_BASE = 64              # cfg0..cfg3 live at addresses 64..67
 ADDR_MAX = 67
 CFG1_ENABLE_BIT = 26
-LOADER_TIMEOUT_S = 0.003   # loader inter-byte timeout is 2^17 clocks = 2.6 ms at 50 MHz
+LOADER_TIMEOUT_S = 0.006   # loader inter-byte timeout is 2^17 clocks = 5.2 ms at 25 MHz
 
 OP_STATUS, OP_WRITE, OP_READ, OP_CTRL, OP_PUSH, OP_POP = range(6)
 OP_NAMES = {OP_STATUS: "STATUS", OP_WRITE: "WRITE", OP_READ: "READ", OP_CTRL: "CTRL",
@@ -232,7 +232,7 @@ class ResponseParser:
 class SerialTransport:
     """pyserial transport (USB-UART adapter on the Pmods: ui_in[3] = INPUT pin 4, uo_out[4] = OUTPUT pin 7)."""
 
-    def __init__(self, port, baud=1_000_000):
+    def __init__(self, port, baud=500_000):
         import serial  # lazy: only needed for real hardware
         self.s = serial.Serial(port, baud, timeout=0.05)
 
@@ -573,7 +573,7 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--port", help="serial port (pyserial)")
     g.add_argument("--sim", action="store_true", help="use the pure-Python loader model")
-    ap.add_argument("--baud", type=int, default=1_000_000, help="= f_clk / CLKS_PER_BIT (default 1 Mbaud)")
+    ap.add_argument("--baud", type=int, default=500_000, help="= f_clk / CLKS_PER_BIT (default 500 kbaud at 25 MHz)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("status"); s.add_argument("--eng", type=int, default=0)
     s = sub.add_parser("load"); s.add_argument("kasm"); s.add_argument("--eng", type=int, default=0)

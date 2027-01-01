@@ -25,7 +25,8 @@
 /* verilator lint_off BLKSEQ */
 
 module kairos_engine #(
-    parameter integer IDX = 0
+    parameter integer IDX = 0,
+    parameter integer IMEM_LATCH = 0   // accepted for interface compatibility; unused by the stub
 ) (
     input  wire        clk,
     input  wire        rst_n,

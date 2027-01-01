@@ -1,0 +1,39 @@
+; Manchester frame receiver for manchester_tx frames: the line unit recovers the clock (resynchronising on
+; every mid-bit edge) and decodes bits; the program hunts for the 0xD5 delimiter bit by bit, then reads the
+; length byte and the payload.
+;
+; Pins    RX = ui0 (line in).
+; Host    RX words: the length n, then the n payload bytes, one per word, bits [7:0].
+; Config  ENC enc_manchester = IEEE 802.3, enc_manchester_inv = G.E. Thomas; BIT as the transmitter.
+; Timing  BIT = 50 clocks (500 kbit/s). The hunt loop takes 5 clocks per bit; at smaller BIT the 32-bit RX buffer absorbs the
+;         preamble; tested at BIT = 50 with a +-2 % clock error and at BIT = 4 (6.25 Mbit/s, the line
+;         unit's Manchester minimum) engine to engine.
+; Budget  19 words.
+.program manchester_rx
+.define BIT 50
+.define ENC enc_manchester
+.define RX ui0
+.line_in RX
+.shift in right
+    cfg enc_mode, ENC
+    cfg bit_period, BIT
+.wrap_target
+    mov isr, null
+hunt:
+    in line, 1                  ; shift in one bit; the last 8 bits sit in ISR[31:24]
+    mov x, isr
+    shr x, 24
+    set y, 0xD5
+    jmp x!=y, hunt
+    mov isr, null
+    in line, 8                  ; length
+    in null, 24
+    mov x, isr
+    push block
+    sub x, 1
+byte:
+    in line, 8
+    in null, 24
+    push block
+    jmp x--, byte
+.wrap

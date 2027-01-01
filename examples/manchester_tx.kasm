@@ -1,0 +1,42 @@
+; Manchester frame transmitter on the line unit: preamble 0x55 0x55, start-of-frame delimiter 0xD5, a length
+; byte and the payload, LSB first. IEEE 802.3 convention (ENC enc_manchester: 0 = high-to-low, 1 = low-to-high in the
+; middle of the bit) or G.E. Thomas (ENC enc_manchester_inv).
+;
+; Pins    TX = uo0 (line out). Idles at IDLE (0 for IEEE: the preamble's first half-bit is then idle level,
+;         so the first edge is a mid-bit edge a receiver can lock to; use IDLE 1 with enc_manchester_inv).
+; Host    word 0: payload length n (1-255). Then ceil(n/4) words, 4 payload bytes each, LSB byte first.
+; Timing  BIT = 50 clocks = 500 kbit/s (every edge on a 25-clock half-bit grid). Instruction overhead per
+;         byte is 2 clocks against 8 * BIT, so BIT >= 2 keeps up; the receiver sets the practical limit.
+; Budget  21 words.
+.program manchester_tx
+.define BIT 50
+.define ENC enc_manchester
+.define IDLE 0
+.define TX uo0
+.set_base TX 1
+.line_out TX
+.shift out right auto 32
+    set pins, IDLE
+    cfg enc_mode, ENC
+    cfg bit_period, BIT
+.wrap_target
+    pull block
+    set x, 0x5555               ; header word, wire order: 0x55 0x55 0xD5 n
+    set y, 0xD5
+    shl y, 16
+    or x, y
+    mov y, osr
+    shl y, 24
+    or x, y
+    mov y, osr                  ; keep n for the byte loop
+    mov osr, x
+    out line, 32                ; leaves the OSR empty: the next OUT LINE autopulls payload words
+    sub y, 1
+    mov x, y
+byte:
+    out line, 8
+    jmp x--, byte
+drain:
+    jmp line_busy, drain
+    set pins, IDLE              ; the line holds its last half-bit level after the last bit
+.wrap

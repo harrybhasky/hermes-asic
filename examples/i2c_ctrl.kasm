@@ -1,0 +1,54 @@
+; I2C controller (single controller): START, repeated START, STOP, 8-bit transfers with ACK/NACK, and
+; clock stretching on every bit (it waits until SCL really is high before timing the high phase).
+;
+; Pins    SCL = uio0, SDA = uio1, both open-drain (.od): 0 pulls low, 1 releases. External pull-ups.
+; Host    TX word: bit 10 = START before the byte (a repeated START if the bus is busy), bit 9 = STOP after
+;         it, bits [8:0] = 9 bits put on SDA MSB first: the 8 data bits and then the ACK bit.
+;           write a byte:            (b << 1) | 1         (release SDA in the ACK slot so the target can ACK)
+;           read a byte, then ACK:   0x1FE   read, then NACK (last byte): 0x1FF
+;         RX word: the 9 bits seen on SDA: bits [8:1] = data on the bus, bit 0 = ACK slot (0 = ACK).
+; Timing  one engine tick = clkdiv clocks. A bit is 4*Q ticks plus one tick for the synchronizer latency
+;         seen by WAIT HIGH SCL (more if a target stretches SCL). Q = 4, measured in the tests:
+;           .clkdiv 16 -> 272 clocks per bit = 91.9 kHz, tLOW 5.12 us, tHIGH 5.76 us   (Standard-mode)
+;           .clkdiv 5  ->  85 clocks per bit = 294 kHz,  tLOW 1.60 us, tHIGH 1.80 us   (Fast-mode)
+;         .clkdiv 4 would give 368 kHz but tLOW = 1.28 us, just under Fast-mode's 1.3 us.
+;         START/STOP setup and hold times and the bus-free time are >= 2*Q ticks.
+; Limits  no multi-controller arbitration; a stuck-low SCL hangs the engine (no timeout).
+; Budget  19 words.
+.program i2c_ctrl
+.define SCL uio0
+.define SDA uio1
+.define Q 4
+.side_set 1
+.side_base SCL
+.set_base SDA 1
+.out_base SDA 1
+.in_base SDA
+.od SCL, SDA
+.shift out left
+.shift in left auto 9
+.clkdiv 16
+    set pins, 1         side 1          ; bus idle: both lines released
+.wrap_target
+cmd:
+    pull block
+    out null, 21
+    out x, 1                            ; START flag
+    out y, 1                            ; STOP flag
+    jmp !x, data
+    set pins, 1                 [Q-1]   ; release SDA first (SCL is low after a byte, high when idle)
+    wait high SCL       side 1  [2*Q-1] ; release SCL, honour stretching; tSU;STA
+    set pins, 0                 [2*Q-1] ; SDA falls while SCL is high: START; tHD;STA
+    nop                 side 0  [Q-1]
+data:
+    set x, 8                            ; 9 bits
+bit:
+    out pins, 1         side 0  [Q-1]   ; SDA changes in the middle of the low phase
+    wait high SCL       side 1  [Q-1]   ; release SCL and wait while a target stretches it
+    in pins, 1          side 1  [Q-1]   ; sample SDA in the middle of the high phase
+    jmp x--, bit        side 0  [Q-1]
+    jmp !y, cmd                         ; no STOP: keep SCL low until the next command
+    set pins, 0                 [Q-1]   ; SDA low while SCL is low
+    wait high SCL       side 1  [2*Q-1] ; tSU;STO
+    set pins, 1                 [2*Q-1] ; SDA rises while SCL is high: STOP; bus-free time
+.wrap

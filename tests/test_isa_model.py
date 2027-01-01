@@ -651,3 +651,47 @@ def test_unassigned_enum_values_are_harmless_noops():
                 assert not e.halted, (name, fname, bad)
                 checked += 1
     assert checked > 20
+
+
+# --------------------------------------------------------------------------- open-drain release on cfg2 write
+def _od_prog(pin, extra=""):
+    return assemble(f".program od\n.od uio{pin}\n.set_base uio{pin} 1\n{extra}"
+                    "    set pins, 0\n    set pins, 1\n.wrap_target\n    nop\n.wrap\n")
+
+
+def test_cfg2_od_write_releases_pin():
+    """Writing cfg2 with an od_mask bit set releases that pin (value 1, uio_oe 0) in the same clock, even
+    over an engine write of 0 in that clock; pins whose od bit is 0 in the written word keep their value."""
+    from kairos.fuzz import apply_load_op
+    from kairos.isa_tables import SPEC
+    depth = SPEC["imem_depth"]
+    od = SPEC["engine_config"]["cfg2"]["od_mask"]
+    c = Chip()
+    assert c.out_val[0] == 0 and c.out_val[1] == 0                 # power-on value 0
+    c.clock()
+    apply_load_op(c, ("wr", 0, depth + 2, 0b01 << od["lsb"]))      # od on uio0 only
+    uo, uio_out, uio_oe = c.outputs()
+    assert c.out_val[0] == 1 and uio_oe & 1 == 0                    # released, not pulled low
+    assert c.out_val[1] == 0                                        # untouched
+    # same clock as an engine driving the pin low: the release wins
+    c.load(1, _od_prog(0))                                          # enabled, pc 0 = set pins, 0
+    c.clock()
+    assert c.out_val[0] == 0 and c.outputs()[2] & 1 == 1            # program drives low: oe = 1
+    c.engines[1].reset()                                            # back to pc 0
+    c.clock()                                                       # set pins, 0 again ...
+    apply_load_op(c, ("wr", 0, depth + 2, 0b01 << od["lsb"]))      # ... while cfg2 is written
+    assert c.out_val[0] == 1 and c.outputs()[2] & 1 == 0
+
+
+def test_od_pins_released_during_load():
+    """Through the real load sequence (the one RTL lockstep replays and compares clock by clock), an
+    open-drain pin's uio_oe stays 0 from power-on through loading until the program first drives it low."""
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from proto.bench import Bench
+    b = Bench([_od_prog(0)])
+    b.run(4)
+    oe = [o[2] & 1 for o in b.outs]
+    first_low = oe.index(1)
+    assert first_low == b.start, (first_low, b.start)               # the program's first instruction
+    assert not any(oe[:first_low])

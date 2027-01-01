@@ -18,6 +18,7 @@
  *    ignored, so uo_out[4] is always 1 here (the top overrides it with the loader TX anyway).
  *  - open-drain mapping: od = OR of all engines' od_mask; an od uio pin has uio_out = 0 and
  *    uio_oe = ~value, other uio pins have uio_out = value and uio_oe = direction (model Chip.outputs()).
+ *    A cfg2 write sets the value of every pin whose od_mask bit it writes as 1 (model Chip.write_cfg).
  *  - IRQ flags: committed at the end of the clock. The model applies its staged list in engine order,
  *    so when several engines touch the same flag in one clock the HIGHEST-numbered engine wins
  *    (engine 0 sets + engine 1 clears -> cleared; engine 0 clears + engine 1 sets -> set). Inside one
@@ -35,7 +36,8 @@
 `default_nettype none
 
 module kairos_core #(
-    parameter integer NENG = 2
+    parameter integer NENG = 2,
+    parameter integer IMEM_LATCH = 0   // 1 = latch-array program memory (see kairos_imem.v)
 ) (
     input  wire            clk,
     input  wire            rst_n,
@@ -135,7 +137,8 @@ module kairos_core #(
       /* verilator lint_on UNUSEDSIGNAL */
 
       kairos_engine #(
-          .IDX(gi)
+          .IDX(gi),
+          .IMEM_LATCH(IMEM_LATCH)
       ) u_eng (
           .clk         (clk),
           .rst_n       (rst_n),
@@ -173,6 +176,15 @@ module kairos_core #(
     end
   endgenerate
 
+  // ------------------------------------------------------------------ open-drain release on cfg write
+  // A loader write of the config word holding od_mask releases (value := 1) every uio pin whose od_mask bit
+  // is 1 in the written word, in the same clock and over any engine write to that pin (model
+  // Chip.write_cfg). So a pin made open-drain is never pulled low before its program drives it low.
+  localparam [6:0] OD_CFG_ADDR = KISA_IMEM_DEPTH[6:0] + 7'd2;   // cfg2 (cfgN is at imem_depth + N)
+  wire [31:0] od_cfg_word = wr_data;
+  wire        od_cfg_we   = wr_en & (wr_addr == OD_CFG_ADDR) & ({30'd0, eng} < NENG);
+  wire [7:0]  od_release  = od_cfg_we ? od_cfg_word[KC_CFG2_OD_MASK_MSB:KC_CFG2_OD_MASK_LSB] : 8'd0;
+
   // ------------------------------------------------------------------ arbitration (highest IDX wins)
   reg [31:0] val_nx;
   reg [31:0] dir_nx;
@@ -191,6 +203,7 @@ module kairos_core #(
       irq_nx = (irq_nx | e_irq_set[i]) & ~e_irq_clr[i];
       od     = od | e_od[i];
     end
+    val_nx[7:0] = val_nx[7:0] | od_release;
     // protected pins keep their reset value
     val_nx = (val_nx & ~PROTECTED) | (VAL_RESET & PROTECTED);
   end

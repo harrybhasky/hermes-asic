@@ -117,12 +117,16 @@ async def load(dut, words, cfg):
     words = list(words) + [0] * (SPEC["imem_depth"] - len(words))
     writes = [(a, w) for a, w in enumerate(words)]
     writes += [(64 + i, cfg.get(f"cfg{i}", 0)) for i in (0, 2, 3, 1)]
+    # Drive the write bus just after rising edges, like the real loader (its outputs are posedge flops). The
+    # latch imem samples we/waddr on the falling edge, so driving at falling edges would race it.
+    await RisingEdge(dut.clk)
     for a, w in writes:
         dut.wr_en.value = 1
         dut.wr_addr.value = a
         dut.wr_data.value = w
-        await FallingEdge(dut.clk)
+        await RisingEdge(dut.clk)
     dut.wr_en.value = 0
+    await FallingEdge(dut.clk)
     await FallingEdge(dut.clk)      # one more soft-reset clock
 
 
@@ -135,6 +139,10 @@ async def lockstep(dut, words, cfg, cycles, tag, feed=None, hist=None):
     await load(dut, words, cfg)
     chip = Chip(n_engines=1)
     chip.load(0, RawProgram(words, cfg))
+    # The od release on a cfg2 write (Chip.write_cfg) is done by kairos_core, not by the engine; this bench
+    # has no core, so start the model's pins from the same power-on values as the bench's pin registers.
+    chip.out_val = [0] * 32
+    chip.out_val[SPEC["reserved_pins"]["loader_tx"]] = 1
     chip.now = rtl_state(dut)["now"]
     for k in range(cycles):
         compare(dut, chip, k, tag)

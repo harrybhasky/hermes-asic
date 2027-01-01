@@ -260,7 +260,7 @@ Counts are over the 43 programs above. Cost is relative to the current engine.
      underrun, and the waveform is otherwise identical. Align by the first edge when comparing with RP2350
      captures.
    - FIFO join
-   - fractional clkdiv: the corpus tests used integer dividers. For UART at 50 MHz the integer error is
+   - fractional clkdiv: the corpus tests used integer dividers. For UART at 25 MHz the integer error is
      ≤ 0.5 %.
    - 5-bit side-set, OUT_STICKY, INLINE_OUT_EN, IRQ prev/next, `mov rxfifo[]`, WAIT JMPPIN (folded statically
      anyway)

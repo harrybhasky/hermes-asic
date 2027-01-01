@@ -64,9 +64,30 @@ def uart_wave(data, lead=300):
         w += [0] * BIT + sum(([(b >> k) & 1] * BIT for k in range(8)), []) + [1] * 2 * BIT
     return w
 
+# A line-unit program that never sets enc_mode: it relies on the power-on encoding being NRZ *by name*.
+# Its pin waveform and the bits it reads back must not change when the enc_mode values are permuted.
+LINE_DEFAULT_ENC = """
+.program line_default_enc
+.set_base uo0 1
+.line_out uo0
+.line_in uo0
+.shift out right
+.shift in right
+    set pins, 1
+    cfg bit_period, 10
+.wrap_target
+    set x, 0x0D2                ; first bit 0: an edge for the receiver to lock on
+    mov osr, x
+    out line, 9
+    in line, 9
+    push
+.wrap
+"""
+sources = [(path.name, path.read_text(), path.stem) for path in sorted((root / "examples").glob("*.kasm"))]
+sources.append(("_line_default_enc", LINE_DEFAULT_ENC, "line_default_enc"))
 out = {}
-for path in sorted((root / "examples").glob("*.kasm")):
-    p = assemble(path.read_text(), path.stem)
+for name, src, stem in sources:
+    p = assemble(src, stem)
     # same stimulus for every example: host pushes bytes to engine 0, a UART byte stream on ui0,
     # host pops engine 0. Record every change of the tt_um outputs and every popped word.
     data = [0x48, 0x00, 0xFF, 0xA5, 0x5A]
@@ -86,7 +107,7 @@ for path in sorted((root / "examples").glob("*.kasm")):
         w = c.host_pop(0)
         if w is not None:
             pops.append([cyc, w])
-    out[path.name] = {"words": p.words, "config": p.config_words(),
+    out[name] = {"words": p.words, "config": p.config_words(),
                       "disasm": [disassemble_word(w) for w in p.words],
                       "changes": changes, "pops": pops, "halted": c.engines[0].halted,
                       "retired": c.engines[0].retired}
@@ -175,6 +196,9 @@ def test_examples_reencode_but_behave_identically(shuffled, baseline):
     # the UART TX waveform really is a UART waveform, not two identical empty traces
     assert len(baseline["uart_tx.kasm"]["changes"]) > 20
     assert len(baseline["uart_rx.kasm"]["pops"]) >= 3
+    # the program without `cfg enc_mode` really sends NRZ and reads its own bits back
+    assert len(baseline["_line_default_enc"]["changes"]) > 20
+    assert {w for _, w in baseline["_line_default_enc"]["pops"]} == {0x0D2 << 23}
 
 
 # --------------------------------------------------------------------------- RTL

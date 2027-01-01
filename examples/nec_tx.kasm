@@ -1,0 +1,59 @@
+; NEC infrared remote transmitter. The 38 kHz carrier comes from the line unit (Manchester coding of a run of
+; 0 bits is a square wave, one cycle per bit, ending low), and every burst and space starts on an exact
+; deadline (WAITT) on a 562.5 us grid, so the frame timing has no drift at all.
+;
+; Pins    IR = uo0 (to an IR LED driver; high = LED on).
+; Host    TX word: the 32-bit frame in send order, LSB first: address | ~address << 8 | command << 16 |
+;         ~command << 24 (or a 16-bit extended address). One frame per word; the host repeats frames.
+; Timing  CARRIER = 658 clocks (37.99 kHz, 50 % duty). UNIT = 14063 clocks (562.52 us). A data burst is
+;         BURST = 21 carrier cycles (552.7 us); the leader is LEADER = 342 cycles (9.00 ms), then 4.5 ms
+;         space; bit 0 = burst + 1 unit space, bit 1 = burst + 3 units; a final burst ends the frame (67.5 ms
+;         for any 32-bit frame thanks to the address/command complements).
+; Budget  32 words.
+.program nec_tx
+.define CARRIER 658
+.define UNIT 14063
+.define BURST 21
+.define LEADER 342
+.define TX uo0
+.set_base TX 1
+.line_out TX
+.shift out right
+.shift in right
+    set pins, 0
+    cfg enc_mode, manchester             ; Manchester: a 0 bit = high half, low half = one carrier cycle
+    cfg bit_period, CARRIER
+    set x, UNIT
+    mov p, x                    ; deadline grid = one NEC unit
+.wrap_target
+    pull block
+    mov isr, osr                ; frame bits, consumed from bit 0
+    mov osr, null               ; the carrier: OSR stays all zeros (no autopull)
+    mov t, now
+    waitt                       ; late by design: arms the grid
+    set y, LEADER / 32 - 1
+    waitt                       ; exact: the leader burst starts on the next clock, like every burst
+lead:
+    out line, 32
+    jmp y--, lead
+    out line, LEADER - LEADER / 32 * 32
+    set y, 22
+space:
+    waitt                       ; 16 units of leader + 8 units of space (the bit loop's WAITT is the 24th)
+    jmp y--, space
+    set y, 31
+bit:
+    waitt                       ; burst start
+    out line, BURST
+    waitt                       ; 1 unit later: the space begins
+    mov x, isr
+    and x, 1
+    jmp !x, zero
+    waitt
+    waitt                       ; a 1 has 3 units of space
+zero:
+    in null, 1                  ; next frame bit
+    jmp y--, bit
+    waitt
+    out line, BURST             ; final burst
+.wrap

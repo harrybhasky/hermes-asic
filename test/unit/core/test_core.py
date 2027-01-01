@@ -90,7 +90,7 @@ class StubState:
         elif addr == A_PC:
             self.pc = data & 63
         elif 64 <= addr <= 67:
-            self.e.cfgw[f"cfg{addr - 64}"] = data
+            self.chip.write_cfg(self.e.index, f"cfg{addr - 64}", data)    # cfg2 od bits release pins
 
 
 def sig(h):

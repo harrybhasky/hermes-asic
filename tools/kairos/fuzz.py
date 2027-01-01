@@ -299,6 +299,47 @@ def apply_host_ops(chip, step):
     return res
 
 
+def load_ops(programs, start=True, fill=False):
+    """The loader-bus sequence the lockstep harness uses to load programs, one op per clock:
+    ("wr", e, addr, word) | ("srst", e). Per engine: imem words, cfg0, cfg2, cfg3, cfg1 with enable cleared,
+    soft_reset; then cfg1 with its real enable for every engine (engines start on consecutive clocks).
+    fill=True also writes 0 to every imem word after the program. The latch-array imem (the one the chip
+    ships with) is not cleared by reset, so a program that runs past its last word would otherwise read
+    whatever was there before, while the model reads 0."""
+    from .isa_tables import SPEC
+    depth = SPEC["imem_depth"]
+    cfg_addr = {f"cfg{i}": depth + i for i in range(4)}
+    enable = 1 << SPEC["engine_config"]["cfg1"]["enable"]["lsb"]
+    ops, cfgs = [], {}
+    for e, p in enumerate(programs):
+        if p is None:
+            continue
+        cfg = cfgs[e] = p.config_words()
+        ops += [("wr", e, a, w) for a, w in enumerate(p.words)]
+        if fill:
+            ops += [("wr", e, a, 0) for a in range(len(p.words), depth)]
+        ops += [("wr", e, cfg_addr[c], cfg[c]) for c in ("cfg0", "cfg2", "cfg3")]
+        ops += [("wr", e, cfg_addr["cfg1"], cfg["cfg1"] & ~enable), ("srst", e)]
+    if start:
+        ops += [("wr", e, cfg_addr["cfg1"], cfg["cfg1"]) for e, cfg in cfgs.items()]
+    return ops
+
+
+def apply_load_op(chip, op):
+    """Apply one load op to the model, *after* the model clock of the bus cycle that carries it."""
+    from .isa_tables import SPEC
+    depth = SPEC["imem_depth"]
+    eng = chip.engines[op[1]]
+    if op[0] == "srst":
+        eng.reset()
+        return
+    _, _, addr, data = op
+    if addr < depth:
+        eng.imem[addr] = data & 0xFFFFFFFF
+    elif addr < depth + 4:
+        chip.write_cfg(op[1], f"cfg{addr - depth}", data)
+
+
 def run_model(case, chip=None, on_clock=None):
     """Load the case into a model Chip and run its stimulus. on_clock(chip, k, host_results) after each clock."""
     from .model import Chip

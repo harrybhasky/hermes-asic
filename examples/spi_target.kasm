@@ -1,0 +1,46 @@
+; SPI target (peripheral), all four modes, 8-bit frames, MSB first. Inside a byte it counts SCK edges
+; (WAIT EDGE), so CPOL only matters for the end-of-byte check. CPOL/CPHA are the .defines below.
+;
+; Pins    SCK = ui0, MOSI = ui1, CS_n = ui2 (inputs), MISO = uo0 (OUT). Use v pins for engine-to-engine.
+; Host    TX word: reply byte in bits [7:0], loaded at the start of each byte (if the TX FIFO is empty the
+;         target replies 0xFF). RX word: the byte received on MOSI, bits [7:0].
+; Timing  from a SCK edge at the pad to the next MISO bit on the pad: 2 clocks synchronizer + 1 (WAIT) +
+;         1 (OUT) = 4 clocks. An external controller that samples MISO on its sampling edge therefore needs
+;         a half SCK period of >= 5 clocks: SCK <= 2.5 MHz (tested at exactly 5 clocks in all four modes).
+;         Over v pins (no synchronizer) the response takes 2 clocks, which meets spi_ctrl at D = 2 (4.17 MHz).
+;         CS_n is checked between bytes only: deselecting in the middle of a byte is not detected.
+; Budget  13 words.
+.program spi_target
+.define CPOL 0
+.define CPHA 0
+.define SCK  ui0
+.define MOSI ui1
+.define CS   ui2
+.define MISO uo0
+.out_base MISO 1
+.in_base MOSI
+.shift out left
+.shift in left auto 8
+    mov x, ~null                ; idle reply 0xFF for the first byte too
+start:
+    wait low CS                 ; wait until selected
+.wrap_target
+byte:
+    pull noblock                ; reply byte (OSR = X = 0xFFFFFFFF if the FIFO is empty, see the loop exit)
+    out null, 24
+    set x, 7
+    jmp ENTRY
+lead:
+    wait edge SCK               ; CPHA 1: leading edge   | CPHA 0: trailing edge
+shift:
+    out pins, 1                 ; next MISO bit
+    wait edge SCK               ; CPHA 1: trailing edge  | CPHA 0: leading edge
+    in pins, 1                  ; sample MOSI
+    jmp x--, lead               ; leaves X = 0xFFFFFFFF, the idle reply for the next PULL NOBLOCK
+    wait level SCK, CPOL        ; byte done once SCK is back at idle (CPHA 0: after the last trailing edge)
+    jmp pin CS, start           ; deselected: wait for the next select
+.wrap
+; CPHA 0 shifts the first bit out before the first edge (enter at `shift`); CPHA 1 shifts on leading edges
+; (enter at `lead`). Both sample 8 times; the level wait absorbs CPHA 0's final trailing edge whether or not
+; it has already happened.
+.define ENTRY (shift - CPHA)

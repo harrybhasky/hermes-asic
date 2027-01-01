@@ -4,18 +4,27 @@
 // LATCH = 0 (default): flop array with asynchronous reset. A write in clock k is readable from clock k+1.
 //
 // LATCH = 1: latch array (about half the area of the flop array). No clock-gating cells are used.
-//   The write address, write enable and write data are first captured in flops on the rising edge.
-//   Row r's latch enable is   row_sel_q[r] & ~clk   (a plain AND gate, not an ICG cell):
-//     - the latches are transparent only while clk is low, i.e. in the second half of the clock after
-//       the write;
-//     - the registered address/enable/data only change just after a rising edge, while ~clk has already
-//       fallen, so decoder glitches are masked by the AND gate. The ~clk path (one inverter) is faster than
-//       clk-to-q of the address flops plus the row decoder, which is the one timing assumption (checked by
-//       STA as a clock-gating hold check on the AND gate);
-//     - when clk rises the enable closes while the data flops are still holding the written word
-//       (their outputs change only after clk-to-q), so the captured value is the registered one.
-//   Consequence: a write in clock k is readable only from the middle of clock k+1 (guaranteed from k+2).
-//   The loader writes imem while the engine is held in soft_reset, so this extra latency is invisible.
+//   A write in clock k (we=1 during clock k):
+//     - the falling edge in the middle of clock k captures we/waddr into negedge flops (we_n, waddr_n);
+//     - the rising edge that ends clock k captures wdata into wdata_q (posedge flops, as before);
+//     - row r's latch enable is   (we_n & (waddr_n == r)) & clk   : a plain decoder, then one AND cell per
+//       row with clk as the last input (not an ICG cell), so the row is transparent during the high phase
+//       of clock k+1 and closes at its falling edge.
+//   Why this phasing (the earlier ~clk phasing had ~0.5 ns hold violations on every latch D pin):
+//     - write-data hold: wdata_q changes only just after a rising edge, half a cycle after the latch closed;
+//     - write-data setup: wdata_q has the whole high phase (half a cycle) to reach the latch D pins;
+//     - enable glitches: we_n/waddr_n change only just after a falling edge, while clk is low, so clk masks
+//       the decoder (STA infers clock-gating checks where clk meets the select);
+//     - back-to-back writes work: write k+1 moves we_n/waddr_n at the falling edge that closes row k.
+//   Read side: the latches open at the rising edge, so STA times the fetch from the rising edge with a full
+//   cycle, exactly like the flop array. No timing exception is needed.
+//   A write in clock k is readable from clock k+1, the same as the flop array.
+//   Differences from the flop array: the latches are not cleared by rst_n (contents are undefined after
+//   power-up), and an rst_n assertion in the half cycle right after a write can corrupt one row. The host
+//   always reloads programs after a reset (docs/loader-protocol.md).
+//   STA note: flop -> latch D paths borrow time (latch opens on the launching edge), so every latch D pin
+//   reports 0.00 setup slack. That is time borrowing, not a violation; the borrowed path continues as the
+//   ordinary full-cycle fetch path.
 module kairos_imem #(
     parameter integer LATCH = 0
 ) (
@@ -45,26 +54,38 @@ module kairos_imem #(
                 end
             end
         end else begin : g_latches
-            reg        we_q;
-            reg [5:0]  waddr_q;
+            reg        we_n;
+            reg [5:0]  waddr_n;
             reg [31:0] wdata_q;
-            always @(posedge clk or negedge rst_n) begin
+            // Row select: captured at the falling edge in the middle of the write clock.
+            always @(negedge clk or negedge rst_n) begin
                 if (!rst_n) begin
-                    we_q    <= 1'b0;
-                    waddr_q <= 6'd0;
-                    wdata_q <= 32'd0;
+                    we_n    <= 1'b0;
+                    waddr_n <= 6'd0;
                 end else begin
-                    we_q <= we;
-                    if (we) begin
-                        waddr_q <= waddr;
-                        wdata_q <= wdata;
-                    end
+                    we_n    <= we;
+                    waddr_n <= waddr;
                 end
             end
+            // Write data: captured at the rising edge that ends the write clock.
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) wdata_q <= 32'd0;
+                else if (we) wdata_q <= wdata;
+            end
+            wire [KISA_IMEM_DEPTH-1:0] row_sel;
             wire [KISA_IMEM_DEPTH-1:0] row_en;
             genvar r;
             for (r = 0; r < KISA_IMEM_DEPTH; r = r + 1) begin : g_row
-                assign row_en[r] = we_q & (waddr_q == r[5:0]) & ~clk;
+                assign row_sel[r] = we_n & (waddr_n == r[5:0]);
+`ifdef SYNTHESIS
+                // clk meets the select in one explicit AND cell per row, after the decoder. Left to itself,
+                // synthesis folds clk into the middle of the decoder; the clock then reaches the gating
+                // point late through a buffered gated net and the clock-gating hold check failed by 33 ps
+                // at the fast corner (run 53043192777). Here clk comes straight from the clock tree.
+                sg13cmos5l_and2_1 u_row_gate (.A(row_sel[r]), .B(clk), .X(row_en[r]));
+`else
+                assign row_en[r] = row_sel[r] & clk;
+`endif
                 /* verilator lint_off LATCH */
                 // Intentional: this is the latch array (the only latches in the design, see header).
                 always @* begin

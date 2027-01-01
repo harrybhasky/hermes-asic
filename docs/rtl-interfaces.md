@@ -133,7 +133,7 @@ The top zero-extends `halted` to the loader's 4-bit input.
 ## kairos_loader — designs its own packet protocol (documented in `docs/loader-protocol.md`)
 
 ```verilog
-module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // 50 MHz / 50 = 1 Mbaud default
+module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // 25 MHz / 50 = 500 kbaud default
     input  wire        clk, rst_n,
     input  wire        rx,                     // ui_in[3], raw (loader synchronizes it)
     output wire        tx,                     // uo_out[4], idle high
@@ -155,6 +155,9 @@ values (poly 0, width 32, init 0, crc 0, crc_enable 0, stuff_len 0, stuff_mode 0
 queues/DPLL state empty, NRZI level 1). imem and cfg words are kept. IRQ flags, pins and the timestamp are not
 touched by `soft_reset`. Power-on (`rst_n`) additionally clears imem/cfg/IRQ/pins/timestamp to 0, except
 `uo_out[4]` (loader TX) which idles at 1. The engine does not execute in the clock where `soft_reset` is high.
+A loader write of cfg2 (`wr_addr` = imem depth + 2) sets the pin value of every uio pin whose `od_mask` bit
+is 1 in the written word, at the edge ending that clock and over any engine write of that clock (model
+`Chip.write_cfg`), so an open-drain pin is released, not pulled low, until its program drives it low.
 
 ## Model ↔ RTL timing equivalences used by lockstep tests
 

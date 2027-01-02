@@ -111,8 +111,8 @@ def cmd_sample(a):
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1)
         f.write("\n")
-    print(f"sample: {len(chosen)} programs ({', '.join(f'{s}={sum(1 for c in chosen if c['stratum'] == s)}' for s, _, _ in STRATA)}); "
-          f"built {scanned} candidates; written {a.out}")
+    per = ", ".join("%s=%d" % (s, sum(1 for c in chosen if c["stratum"] == s)) for s, _, _ in STRATA)
+    print(f"sample: {len(chosen)} programs ({per}); built {scanned} candidates; written {a.out}")
 
 
 # ================================================================================================ prepare

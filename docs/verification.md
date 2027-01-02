@@ -57,7 +57,7 @@ Last updated: 2027-01-02 (45 MHz sign-off, formal, census audit).
 | Translated programs behave like PIO clock for clock | 🟡 measured, not a CI job | same script: 4426 of 7321 (60.5 %) match the reference with observable activity and every instruction retired; 91.6 % of instructions retired overall. The reference `tools/pio_ref.py` is ours and has not been checked against silicon (kit: branch exp/pico-check) |
 | The co-simulation catches translator bugs | 🟡 measured, not a CI job | `tools/census_mutants.py`: 11/11 planted translator bugs caught; 1761 of 1782 programs whose behaviour a bug changes are flagged |
 | Translated programs meet their intended speed at 45 MHz | 🟡 measured, mostly unknown | `tools/census_realtime.py`: intended rate known for 1116 of 6294; of those 300 meet it (1 % rate error, timing preserved), 265 need more than 45 MHz, 467 fail on the integer divider |
-| Every translated census program runs on the RTL as on the model | 🟡 rerun in progress | `pio_census.py rtl --all` on the final RTL; the committed census/rtl_all.json predates the final RTL |
+| Every translated census program runs on the RTL as on the model | 🟡 measured, not a CI job | `pio_census.py rtl --all` on the final RTL (src = main fc5e44d, latch imem): 6294 of 6294 programs, 3000 clocks each, RTL equals the model every clock (`census/rtl_all.json`, 7319 s) |
 
 ## Real hardware
 

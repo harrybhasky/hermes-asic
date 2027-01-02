@@ -1,19 +1,73 @@
 # 10. How AI was used
 
-Outline; to be written before submission. The competition asks entrants to describe the AI tools they used.
+The competition asks entrants to describe the AI tools they used. Most of the code, tests and text in this
+repository were written by AI agents (Claude Code, running Anthropic's Claude models) working under the author's
+direction. This chapter says who decided what, how the agents were organised, what stopped them from
+inventing results, and where they were wrong.
 
-## Planned structure
+DRAFT: sections 1 to 4 are drafted from the project history and must be checked by the author (marked
+[AUTHOR: confirm]); section 5 is the author's own statement.
 
-1. **Roles.** What the author decided (architecture, clock, memory, what to claim) and what AI agents did
-   (research digests, RTL, tests, translator, census, this write-up's skeleton).
-2. **Agents and machines.** Claude Code sessions on the workstation (hardening, regressions, census) and on the
-   Mac (clean-room work, held-out firmware). Each session worked in its own git worktree and branch.
-3. **Controls.**
-   - A separate verifier session re-checked each step's claims against the repository.
-   - Numbers in this write-up are rendered from evidence files; an agent cannot type a number into it.
-   - The held-out firmware is written by fresh sessions that may read only the public docs (chapter 6).
-   - The ISA shuffle test catches hard-coded encodings an agent might introduce.
-4. **Where AI was wrong.** Examples from the history: claims a verifier rejected, a prior-art claim that was
-   wrong (`research/differentiators.md`: the on-board assembler was not unique), a CI run id misquoted in a
-   report.
-5. **What AI did not do.** PENDING.
+## 1. Roles
+
+**The author decided** the things that set the design and the claims [AUTHOR: confirm and complete]:
+
+- the architecture (two PIO-style engines, a line unit, a UART loader, a latch-array program memory);
+- the clock target at each step (25 MHz first, then 45 MHz once it closed with margin to spare, chapter 8);
+- the write interlock that the 45 MHz sign-off relies on (writes to a running engine are ignored);
+- the flexibility strategy: a census of public PIO code, a blind held-out trial, and an audit of the census;
+- the rules for evidence: no number without a command that reproduces it, no editing of third-party programs,
+  no weakening of tests, RTL and ISA changes only with the author's approval.
+
+**AI agents did** the implementation and the checking, in separate sessions and git branches: research digests
+of the competition and of other entrants, the RTL, the Python model and assembler, the test benches, the PIO
+translator and reference interpreter, the census and its audit, the formal proofs, the mutation campaigns, the
+physical-design runs and their diagnosis, and the draft of this write-up.
+
+## 2. How the agents were organised
+
+- Several long-running Claude Code sessions on a Linux workstation shared the repository, each in its own git
+  worktree and branch. One session owned the RTL and ISA until the ISA freeze; others owned the write-up, the
+  census, verification and physical design. Merges into `main` were coordinated between sessions, and each was
+  checked first (tests, rendered write-up, CI).
+- Long jobs were handed to background sub-agents with a written brief and a narrow scope (for example: formal
+  proofs under `formal/` only, never editing `src/`).
+- Sessions on the author's Mac did work that had to stay independent of the workstation: the clean-room second
+  PIO reference and the held-out trial firmware [AUTHOR: confirm].
+
+## 3. Controls
+
+- **Numbers are rendered, not typed.** Every figure in this write-up comes from an evidence file through
+  `tools/render_claims.py`; CI fails if a rendered number is stale or a key is missing (chapter 11).
+- **Results are re-run by someone else.** Agent reports were checked by re-running their commands in a fresh
+  checkout before they were used: for example the formal proofs (35 of 36 reproduced exactly) and the real-time
+  census analysis (reproduced exactly from its cache). That analysis also carries a 30-program hand check of
+  its parser against the source files, which found and fixed 2 systematic errors.
+- **Tests are tested.** Mutation campaigns on the RTL (chapter 7) and planted translator bugs in the census
+  (chapter 4) measure whether the checks catch real mistakes.
+- **The ISA cannot be hard-coded.** `tests/test_isa_shuffle.py` renumbers every encoding and reruns the suite,
+  which catches an agent that wrote an encoding into code by hand.
+- **The held-out trial is blind.** Its pool was committed with a hash before a public randomness beacon chose
+  the protocols, and its firmware is written by fresh sessions that may read only the public documents
+  (chapter 6).
+
+## 4. Where AI was wrong
+
+Each of these was caught by one of the controls above and corrected in the repository.
+
+- **A prior-art claim.** The architecture proposal said no other entrant has an on-board assembler. A later
+  survey found one does (`research/differentiators.md`).
+- **A uniqueness claim.** The competitive review of 31 December said no entrant runs code written for another
+  chip. A re-check on 2 January found MarcosAsh's PIO translator, in their repository since September 2026.
+  Chapter 4 now cites it and claims only the census's scale.
+- **A test that did not test the shipped design.** The RTL lockstep bench ran the flop program memory, not the
+  latch memory the chip ships with, until a verifier session noticed (commit `1ac6713`).
+- **A stale figure.** The census RTL result had been measured on an earlier RTL; it was re-run on the final RTL
+  before the write-up used it (6294 of 6294 still pass).
+- **An overstated headline.** "86 % of public PIO programs translate" was true but said nothing about speed.
+  The audit requested by the author showed that of the programs whose intended clock could be recovered, only
+  about a quarter can run at that speed at 45 MHz. Chapter 4 now gives all three figures.
+
+## 5. What AI did not do
+
+[AUTHOR: in your own words.]

@@ -1,0 +1,171 @@
+{
+ "mutants": 12,
+ "killed": 12,
+ "results": [
+  {
+   "name": "alu_sub_adds",
+   "file": "src/kairos_engine.v",
+   "bug": "ALU: everything except SUB adds (CMP computes LT wrongly)",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "op_alu": "FAIL",
+    "op_alui": "FAIL"
+   },
+   "traces": {
+    "op_alu": "formal/mutants/work/alu_sub_adds/mut_op_alu/engine_0/trace.vcd",
+    "op_alui": "formal/mutants/work/alu_sub_adds/mut_op_alui/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "jmp_xdec_inverted",
+   "file": "src/kairos_engine.v",
+   "bug": "JMP X--: condition inverted",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "op_jmp": "FAIL"
+   },
+   "traces": {
+    "op_jmp": "formal/mutants/work/jmp_xdec_inverted/mut_op_jmp/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "delay_plus_one",
+   "file": "src/kairos_engine.v",
+   "bug": "delay field loads one extra idle tick",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "timing": "FAIL",
+    "op_set": "FAIL"
+   },
+   "traces": {
+    "timing": "formal/mutants/work/delay_plus_one/mut_timing/engine_0/trace.vcd",
+    "op_set": "formal/mutants/work/delay_plus_one/mut_op_set/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "no_write_interlock",
+   "file": "src/kairos_engine.v",
+   "bug": "write interlock removed: imem writable while the engine runs",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "fetch": "FAIL"
+   },
+   "traces": {
+    "fetch": "formal/mutants/work/no_write_interlock/mut_fetch/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "waitt_late",
+   "file": "src/kairos_engine.v",
+   "bug": "WAITT releases one clock after its deadline",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "timing": "FAIL",
+    "op_waitt": "FAIL"
+   },
+   "traces": {
+    "timing": "formal/mutants/work/waitt_late/mut_timing/engine_0/trace.vcd",
+    "op_waitt": "formal/mutants/work/waitt_late/mut_op_waitt/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "peer_push_when_full",
+   "file": "src/kairos_engine.v",
+   "bug": "TX FIFO accepts a peer word when already full",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "idle": "PASS",
+    "op_out": "FAIL",
+    "inv": "UNKNOWN"
+   },
+   "traces": {
+    "op_out": "formal/mutants/work/peer_push_when_full/mut_op_out/engine_0/trace.vcd",
+    "inv": "formal/mutants/work/peer_push_when_full/mut_inv/engine_0/trace_induct.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "autopush_threshold",
+   "file": "src/kairos_engine.v",
+   "bug": "IN autopush fires one bit late",
+   "sby": "formal/engine/engine.sby",
+   "tasks": {
+    "op_in": "FAIL"
+   },
+   "traces": {
+    "op_in": "formal/mutants/work/autopush_threshold/mut_op_in/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "imem_row_alias",
+   "file": "src/kairos_imem.v",
+   "bug": "imem write decoder ignores address bit 0",
+   "sby": "formal/imem/imem.sby",
+   "tasks": {
+    "row": "FAIL"
+   },
+   "traces": {
+    "row": "formal/mutants/work/imem_row_alias/mut_row/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "latch_no_interlock",
+   "file": "src/kairos_imem.v",
+   "bug": "latch imem: row select ignores the write interlock",
+   "sby": "formal/imem/imem_latch.sby",
+   "tasks": {
+    "latch": "FAIL"
+   },
+   "traces": {
+    "latch": "formal/mutants/work/latch_no_interlock/mut_latch/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "loader_crc_lsb",
+   "file": "src/kairos_loader.v",
+   "bug": "loader accepts a packet whose CRC residue is 1",
+   "sby": "formal/loader/loader.sby",
+   "tasks": {
+    "commit": "FAIL"
+   },
+   "traces": {
+    "commit": "formal/mutants/work/loader_crc_lsb/mut_commit/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "nrzi_toggle_on_one",
+   "file": "src/kairos_line.v",
+   "bug": "NRZI toggles on 1 bits instead of 0 bits",
+   "sby": "formal/line/line.sby",
+   "tasks": {
+    "encode": "FAIL"
+   },
+   "traces": {
+    "encode": "formal/mutants/work/nrzi_toggle_on_one/mut_encode/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "stuff_late",
+   "file": "src/kairos_line.v",
+   "bug": "TX stuff bit inserted one bit late",
+   "sby": "formal/line/line.sby",
+   "tasks": {
+    "stuff": "FAIL"
+   },
+   "traces": {
+    "stuff": "formal/mutants/work/stuff_late/mut_stuff/engine_0/trace.vcd"
+   },
+   "killed": true
+  }
+ ]
+}

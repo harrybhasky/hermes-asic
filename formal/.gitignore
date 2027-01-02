@@ -7,3 +7,4 @@
 *_*/
 *.log
 __pycache__/
+formal/mutants/work/

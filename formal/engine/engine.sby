@@ -24,16 +24,19 @@ sreset
 inv
 fetch
 timing
+comp
+cover
 
 [options]
 mode prove
-depth 3
+cover: mode cover
+depth 2
 inv: depth 4
 fetch: depth 4
 timing: depth 4
 
 [engines]
-smtbmc yices
+smtbmc bitwuzla
 
 [script]
 op_jmp: read_verilog -formal -DCHECK_OP=0 -DCHECK_STATE -I. kairos_imem.v kairos_line.v kairos_engine.v engine_fv.sv
@@ -59,6 +62,8 @@ sreset: read_verilog -formal -DCHECK_SRESET -I. kairos_imem.v kairos_line.v kair
 inv: read_verilog -formal -DCHECK_INV -I. kairos_imem.v kairos_line.v kairos_engine.v engine_fv.sv
 fetch: read_verilog -formal -DCHECK_FETCH -I. kairos_imem.v kairos_line.v kairos_engine.v engine_fv.sv
 timing: read_verilog -formal -DCHECK_TIMING -I. kairos_imem.v kairos_line.v kairos_engine.v engine_fv.sv
+comp: read_verilog -formal -DCHECK_COMP -I. kairos_imem.v kairos_line.v kairos_engine.v engine_fv.sv
+cover: read_verilog -formal -DCHECK_COVER -I. kairos_imem.v kairos_line.v kairos_engine.v engine_fv.sv
 hierarchy -top engine_fv
 proc
 flatten

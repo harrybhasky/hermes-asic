@@ -1,0 +1,44 @@
+# Line unit proofs. Harness: line_fv.sv.
+[tasks]
+queues
+encode
+stuff
+cover
+
+[options]
+mode prove
+cover: mode cover
+depth 4
+cover: depth 16
+
+[engines]
+smtbmc yices
+
+[script]
+queues: read_verilog -formal -DCHECK_QUEUES -I. kairos_line.v line_fv.sv
+encode: read_verilog -formal -DCHECK_ENCODE -I. kairos_line.v line_fv.sv
+stuff:  read_verilog -formal -DCHECK_STUFF  -I. kairos_line.v line_fv.sv
+cover:  read_verilog -formal -DCHECK_COVER  -I. kairos_line.v line_fv.sv
+hierarchy -top line_fv
+proc
+flatten
+connect -nounset -set e_tx_start u_line.tx_start
+connect -nounset -set e_tx_nb u_line.tx_nb
+connect -nounset -set e_tx_v u_line.tx_v
+connect -nounset -set e_tx_sn u_line.tx_sn
+connect -nounset -set e_tx_lvl u_line.tx_lvl
+connect -nounset -set e_smode u_line.smode
+connect -nounset -set e_period u_line.period
+connect -nounset -set e_tx_cnt u_line.tx_cnt
+connect -nounset -set e_enc u_line.enc
+connect -nounset -set e_stuff_len u_line.stuff_len
+connect -nounset -set e_txc u_line.txc
+connect -nounset -set e_rxc u_line.rxc
+connect -nounset -set e_tx_run u_line.tx_run
+connect -nounset -set e_tx_last u_line.tx_last
+prep -top line_fv
+
+[files]
+../../src/kairos_line.v
+../../src/kairos_isa.vh
+line_fv.sv

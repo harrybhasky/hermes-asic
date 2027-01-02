@@ -1,0 +1,69 @@
+# Loader proofs. Harness: loader_fv.sv (CLKS_PER_BIT = 4, TO_BITS = 4).
+[tasks]
+crc
+commit
+fsm
+uart_rx
+uart_tx
+cover
+cover_uart_rx
+
+[options]
+crc:     mode prove
+commit:  mode prove
+fsm:     mode prove
+uart_tx: mode prove
+uart_rx: mode bmc
+cover:   mode cover
+cover_uart_rx: mode cover
+depth 8
+uart_rx: depth 64
+cover:   depth 24
+cover_uart_rx: depth 64
+
+[engines]
+smtbmc yices
+
+[script]
+crc:     read_verilog -formal -DCHECK_CRC     -I. kairos_loader.v loader_fv.sv
+commit:  read_verilog -formal -DCHECK_COMMIT  -I. kairos_loader.v loader_fv.sv
+fsm:     read_verilog -formal -DCHECK_FSM     -I. kairos_loader.v loader_fv.sv
+uart_rx: read_verilog -formal -DCHECK_UART_RX -I. kairos_loader.v loader_fv.sv
+uart_tx: read_verilog -formal -DCHECK_UART_TX -I. kairos_loader.v loader_fv.sv
+cover_uart_rx: read_verilog -formal -DCHECK_UART_RX -I. kairos_loader.v loader_fv.sv
+cover:   read_verilog -formal -DCHECK_COVER   -I. kairos_loader.v loader_fv.sv
+hierarchy -top loader_fv
+proc
+flatten
+crc:     cutpoint -noscopeinfo w:u_ld.rx_stb w:u_ld.rx_ferr w:u_ld.r_sh
+commit:  cutpoint -noscopeinfo w:u_ld.rx_stb w:u_ld.rx_ferr w:u_ld.r_sh
+fsm:     cutpoint -noscopeinfo w:u_ld.rx_stb w:u_ld.rx_ferr w:u_ld.r_sh
+cover:   cutpoint -noscopeinfo w:u_ld.rx_stb w:u_ld.rx_ferr w:u_ld.r_sh
+connect -nounset -set e_p_st u_ld.p_st
+connect -nounset -set e_crc u_ld.crc
+connect -nounset -set e_rx_stb u_ld.rx_stb
+connect -nounset -set e_rx_ferr u_ld.rx_ferr
+connect -nounset -set e_rxb u_ld.r_sh
+connect -nounset -set e_cmd u_ld.cmd
+connect -nounset -set e_arg u_ld.arg
+connect -nounset -set e_len u_ld.len
+connect -nounset -set e_pidx u_ld.pidx
+connect -nounset -set e_tidx u_ld.tidx
+connect -nounset -set e_rlen u_ld.rlen
+connect -nounset -set e_k u_ld.k
+connect -nounset -set e_nak u_ld.nak_crc
+connect -nounset -set e_t_busy u_ld.t_busy
+connect -nounset -set e_t_bit u_ld.t_bit
+connect -nounset -set e_r_st u_ld.r_st
+connect -nounset -set e_r_bit u_ld.r_bit
+connect -nounset -set e_tmo u_ld.tmo
+uart_tx: connect -nounset -set e_t_go u_ld.t_go
+uart_tx: connect -nounset -set e_t_byte u_ld.t_byte
+uart_tx: connect -nounset -set e_t_cnt u_ld.t_cnt
+uart_tx: connect -nounset -set e_t_sh u_ld.t_sh
+prep -top loader_fv
+
+[files]
+../../src/kairos_loader.v
+../../src/kairos_isa.vh
+loader_fv.sv

@@ -685,18 +685,18 @@ module engine_fv (
     // (2) delay d: after a retire with delay d, the next instruction issues on exactly the (d+1)-th following
     //     tick, as long as the engine stays active (no soft reset, enabled, not halted).
     reg        armed = 1'b0;
-    reg [5:0]  left;
+    reg [4:0]  left;
     always @(posedge clk) begin
         if (!rst_n || !s_active) armed <= 1'b0;
-        else if (retire) begin armed <= 1'b1; left <= {1'b0, f_delay}; end
+        else if (retire) begin armed <= 1'b1; left <= f_delay; end
         else if (armed && s_tick) begin
-            if (left == 6'd0) armed <= 1'b0;
-            else left <= left - 6'd1;
+            if (left == 5'd0) armed <= 1'b0;
+            else left <= left - 5'd1;
         end
     end
     always @* if (rst_n && armed && s_active) begin
-        assert(e_delay == left[4:0]);
-        if (s_tick) assert(s_exec == (left == 6'd0));
+        assert(e_delay == left);
+        if (s_tick) assert(s_exec == (left == 5'd0));
         else assert(!s_exec);
     end
     // (3) clkdiv: with clkdiv = c (c >= 1, 0 means 1), an active engine ticks exactly every c clocks
@@ -709,6 +709,7 @@ module engine_fv (
         else if (run) since <= since + 17'd1;
     end
     always @* if (rst_n && run && s_active && clkdiv == cd_q) begin
+        assert(since == {1'b0, e_div});                    // (inductive strengthening)
         assert(since + 17'd1 <= div_lim);                  // never more than c clocks between ticks
         if (since + 17'd1 < div_lim) assert(!s_tick);     // never fewer
         else assert(s_tick);
@@ -726,5 +727,35 @@ module engine_fv (
     end
     // (5) a stalled instruction never retires
     always @* if (rst_n && s_exec && s_stall) assert(!retire);
+`endif
+
+    // ------------------------------------------------------------------ differential line output (line_comp)
+`ifdef CHECK_COMP
+    // In every clock the line TX drives, line_out gets the line level and line_comp (when enabled and a
+    // different pin) gets exactly its complement, at line priority, whatever side-set/OUT/SET/MOV do.
+    always @* if (rst_n && e_l_drive) begin
+        assert(pin_we[line_out] && pin_wv[line_out] == e_l_level);
+        if (comp_en && line_comp != line_out)
+            assert(pin_we[line_comp] && pin_wv[line_comp] == ~e_l_level);
+    end
+`endif
+
+    // ------------------------------------------------------------------ reachability (vacuity guard, not counted)
+`ifdef CHECK_COVER
+    genvar go;
+    for (go = 0; go < 16; go = go + 1) begin : g_cov
+        always @* begin
+            if (go != 15) cover(s_exec && op == go && retire);          // BRK never retires
+            if (go >= 3 && go <= 9 || go == 13 || go == 15)             // the opcodes that can stall
+                cover(s_exec && op == go && s_stall && !retire);
+        end
+    end
+    always @* begin
+        cover(s_exec && !defined);
+        cover(!s_exec && e_delay != 5'd0);
+        cover(e_l_tx_push && s_txn == 6'd32);
+        cover(peer_push);
+        cover(e_tc == 3'd4 && e_rc == 3'd4);
+    end
 `endif
 endmodule

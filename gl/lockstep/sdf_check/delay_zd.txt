@@ -1,0 +1,9 @@
+DELAY_PROBE gl now[0] -> 1 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 1 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 1 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 1 at +0.000 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +0.000 ns after the rising edge
+RESULT PASS clocks=159 compared=159 mismatches=0 x_on_gl=0 first_mismatch=-1

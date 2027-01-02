@@ -1,6 +1,90 @@
 {
- "passed": 1,
- "total": 1,
- "run": "53238902089",
- "sdf": false
+  "passed": 220,
+  "total": 220,
+  "run": "53238902089",
+  "sdf": false,
+  "commit": "26de20b92dea9bd6c3484ead42896afa91f9228e",
+  "netlist_sha256": "2d4e40eb80e1c62c53ee60425b1ab93ec3513d8bc691c0ca5be72028670789fa",
+  "mode": "rtl-vs-gl every clock, zero-delay: uo_out/uio_out/uio_oe strict (!==, no X on GL) plus 6460 named internal nets (known-and-different), loader responses checked",
+  "engines": 2,
+  "cycles_per_case": 967572,
+  "run_cycles_per_case": 68905,
+  "load_clocks_per_case": 898667,
+  "zero_delay": {
+    "wall_s": 24533,
+    "passed": 220,
+    "total": 220,
+    "seeds": "0-219",
+    "total_clocks_compared": 212866074,
+    "clocks_per_case_min": 958683,
+    "clocks_per_case_max": 982512,
+    "case_wall_s_max": 19658.1,
+    "internal_probes": 6460,
+    "probes_known_at_end_min": 6460,
+    "host_packets_total": 9390,
+    "failures": []
+  },
+  "tt_gl_test": {
+    "passed": 1,
+    "total": 1,
+    "source": "gl/tt_gl_test/results.xml: test/test.py rerun locally on this netlist, zero-delay"
+  },
+  "sdf_corner_results": {
+    "typ": {
+      "wall_s": 13098,
+      "passed": 4,
+      "total": 4,
+      "seeds": "0-3",
+      "total_clocks_compared": 3875351,
+      "clocks_per_case_min": 959112,
+      "clocks_per_case_max": 976601,
+      "case_wall_s_max": 13097.3,
+      "internal_probes": 6460,
+      "probes_known_at_end_min": 6460,
+      "host_packets_total": 170,
+      "failures": [],
+      "note": "Icarus 13 $sdf_annotate: IOPATH and INTERCONNECT delays applied; TIMINGCHECK entries (setup/hold/recovery/removal/width) are not supported by Icarus and were ignored. Clock 22.222 ns; inputs 5 ns after the rising edge; compared 21.5 ns after it."
+    },
+    "slow": {
+      "wall_s": 13264,
+      "passed": 2,
+      "total": 2,
+      "seeds": "0-1",
+      "total_clocks_compared": 1935715,
+      "clocks_per_case_min": 959112,
+      "clocks_per_case_max": 976601,
+      "case_wall_s_max": 13263.5,
+      "internal_probes": 6460,
+      "probes_known_at_end_min": 6460,
+      "host_packets_total": 85,
+      "failures": [],
+      "note": "Icarus 13 $sdf_annotate: IOPATH and INTERCONNECT delays applied; TIMINGCHECK entries (setup/hold/recovery/removal/width) are not supported by Icarus and were ignored. Clock 22.222 ns; inputs 5 ns after the rising edge; compared 21.5 ns after it."
+    }
+  },
+  "mutation_check": {
+    "detected": 2,
+    "total": 2,
+    "mutants": [
+      {
+        "mutant": "A_imem_latch_mem0_0",
+        "result": "FAIL",
+        "pin_mismatch_clocks": 0,
+        "first_pin_mismatch": -1,
+        "probe_mismatch_clocks": 87278,
+        "first_probe_mismatch": 32725,
+        "expected_detection": "probes",
+        "detected": true
+      },
+      {
+        "mutant": "B_loader_cmd4",
+        "result": "FAIL",
+        "pin_mismatch_clocks": 3110,
+        "first_pin_mismatch": 4492,
+        "probe_mismatch_clocks": 117755,
+        "first_probe_mismatch": 6,
+        "expected_detection": "pins",
+        "detected": true
+      }
+    ]
+  }
 }

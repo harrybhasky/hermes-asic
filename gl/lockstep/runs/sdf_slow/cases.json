@@ -1,0 +1,36 @@
+[
+ {
+  "seed": 0,
+  "time_s": 13263.5,
+  "clocks": 976601,
+  "load_clocks": 898694,
+  "packets": 43,
+  "compared": 976602,
+  "mismatches": 0,
+  "x_on_gl": 0,
+  "first_mismatch": -1,
+  "probes": 6460,
+  "probe_mismatch_clocks": 0,
+  "probe_first": -1,
+  "probes_known_at_end": 6460,
+  "ok": true,
+  "why": null
+ },
+ {
+  "seed": 1,
+  "time_s": 12315.4,
+  "clocks": 959112,
+  "load_clocks": 898660,
+  "packets": 42,
+  "compared": 959113,
+  "mismatches": 0,
+  "x_on_gl": 0,
+  "first_mismatch": -1,
+  "probes": 6460,
+  "probe_mismatch_clocks": 0,
+  "probe_first": -1,
+  "probes_known_at_end": 6460,
+  "ok": true,
+  "why": null
+ }
+]

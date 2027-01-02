@@ -1,0 +1,15 @@
+SDF: annotating ../build/sdf/design_typ.sdf
+SDF ERROR: ../build/sdf/design_typ.sdf:9: Chosen value not defined.
+SDF ERROR: ../build/sdf/design_typ.sdf:11: Chosen value not defined.
+SDF: annotation done
+DELAY_PROBE gl now[0] -> 1 at +1.589 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +1.509 ns after the rising edge
+DELAY_PROBE gl now[0] -> 1 at +1.589 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +1.509 ns after the rising edge
+DELAY_PROBE gl now[0] -> 1 at +1.589 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +1.509 ns after the rising edge
+DELAY_PROBE gl now[0] -> 1 at +1.589 ns after the rising edge
+DELAY_PROBE gl now[0] -> 0 at +1.509 ns after the rising edge
+PROBES n=6460 mismatching_clocks=0 mismatching_bits=0 first=-1 known_at_end=2364 x_at_end_rtl=4096 x_at_end_gl=4096
+RESULT PASS clocks=159 compared=159 mismatches=0 x_on_gl=0 first_mismatch=-1
+tb_gl_lockstep.v:172: $finish called at 3543787 (1ps)

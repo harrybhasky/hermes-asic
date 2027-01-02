@@ -3,7 +3,7 @@
 .program uart_rx
 .in_base ui0
 .shift in right auto 8
-.clkdiv 54
+.clkdiv 49                      ; 45 MHz / (8 * 49) = 114796 baud (-0.35 %)
 start:
     wait low ui0                ; start bit
     set x, 7                [10]; skip to the middle of data bit 0 (1.5 bits)

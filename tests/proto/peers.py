@@ -1,7 +1,7 @@
 """Reference peers and decoders, written from the protocol specifications (not from the Kairos programs).
 
 Every peer is a small state machine stepped once per clock with the chip's pin levels; it returns the levels
-it drives. Decoders work on recorded per-clock traces. Times are in clocks of the 25 MHz project clock.
+it drives. Decoders work on recorded per-clock traces. Times are in clocks of the 45 MHz project clock.
 """
 
 
@@ -157,7 +157,7 @@ I2C_STD = dict(tLOW=4.7e-6, tHIGH=4.0e-6, tHD_STA=4.0e-6, tSU_STA=4.7e-6, tSU_ST
                tSU_DAT=250e-9)
 I2C_FAST = dict(tLOW=1.3e-6, tHIGH=0.6e-6, tHD_STA=0.6e-6, tSU_STA=0.6e-6, tSU_STO=0.6e-6, tBUF=1.3e-6,
                 tSU_DAT=100e-9)
-CLK = 25e6
+CLK = 45e6
 
 
 def i2c_decode(scl, sda, timing=None, start=1):
@@ -386,7 +386,7 @@ class I2cController:
 
 
 # ============================================================================ 1-Wire (Maxim AN126, DS18B20 datasheet)
-US = 25          # clocks per microsecond
+US = 45          # clocks per microsecond (45 MHz project clock)
 
 
 def crc8_maxim(data):
@@ -581,7 +581,7 @@ def uart_wave9(frames, bit, idle=50):
 
 
 # ============================================================================ DMX512 (ANSI E1.11)
-def dmx_decode(trace, start, bit=100):
+def dmx_decode(trace, start, bit=4 * US):
     """Returns packets [(break_clocks, mab_clocks, [start code, slots...])]. A BREAK is a low of >= 88 us;
     slots are 8N2 frames (both stop bits must be high)."""
     packets, k = [], start

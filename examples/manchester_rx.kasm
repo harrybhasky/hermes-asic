@@ -5,12 +5,12 @@
 ; Pins    RX = ui0 (line in).
 ; Host    RX words: the length n, then the n payload bytes, one per word, bits [7:0].
 ; Config  ENC enc_manchester = IEEE 802.3, enc_manchester_inv = G.E. Thomas; BIT as the transmitter.
-; Timing  BIT = 50 clocks (500 kbit/s). The hunt loop takes 5 clocks per bit; at smaller BIT the 32-bit RX buffer absorbs the
-;         preamble; tested at BIT = 50 with a +-2 % clock error and at BIT = 4 (6.25 Mbit/s, the line
-;         unit's Manchester minimum) engine to engine.
+; Timing  BIT = 90 clocks (500 kbit/s at 45 MHz). The hunt loop takes 5 clocks per bit; at smaller BIT the
+;         32-bit RX buffer absorbs the preamble; tested at BIT = 90 with a +-2 % clock error and at BIT = 4
+;         (11.25 Mbit/s, the line unit's Manchester minimum) engine to engine.
 ; Budget  19 words.
 .program manchester_rx
-.define BIT 50
+.define BIT 90
 .define ENC enc_manchester
 .define RX ui0
 .line_in RX

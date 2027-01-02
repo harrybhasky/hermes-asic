@@ -12,7 +12,7 @@ handshakes beyond request/response, and the host recovers from errors on its own
 |---|---|
 | Pins | chip RX = `ui_in[3]` (RP2350 GPIO20 = UART1 TX), chip TX = `uo_out[4]` (GPIO37 = UART1 RX) |
 | Format | 8N1, LSB first, idle high |
-| Baud | `f_clk / CLKS_PER_BIT`. Default `CLKS_PER_BIT = 50`: **500 kbaud at 25 MHz** (the project clock). With another project clock the host uses `f_clk / 50`. |
+| Baud | `f_clk / CLKS_PER_BIT`. `src/project.v` sets `CLKS_PER_BIT = 90`: **500 kbaud at 45 MHz** (the project clock, `clock_hz` 45000000). The host opens `clock_hz // 90` (`tools/host`). With another project clock the host uses `f_clk // 90`. (Until 2027-01-01 the clock was 25 MHz with `CLKS_PER_BIT = 50`.) |
 | Receiver | 2-flop synchronizer, start bit checked at mid-bit (shorter pulses are ignored as glitches), each data bit and the stop bit sampled once at mid-bit; it re-arms at the middle of the stop bit, so a sender up to about 5 % fast still works. Stop bit low = framing error. |
 | Tolerance | Tested in simulation with the host bit time off by ±2 % and ±4 %. Theory: about ±5 % total. The RP2350 PL011 at 500 kbaud and the PWM project clock both come from the board crystal, so the real error is well under 0.1 %. |
 
@@ -84,7 +84,7 @@ Response codes (`STAT[7:4]`):
    is executing or sending a response are ignored, and the loader is ready again once the last response byte
    is in its transmitter. That is half a bit before the host's UART sees the stop bit, so even a zero-turnaround
    host is safe. This is tested.
-2. **Inter-byte timeout.** Inside a packet, a gap of `2^TO_BITS` clocks (default 2^17 = 5.2 ms at 25 MHz) aborts
+2. **Inter-byte timeout.** Inside a packet, a gap of `2^TO_BITS` clocks (default 2^17 = 2.9 ms at 45 MHz) aborts
    the packet without a response.
 3. **Framing error** inside a packet aborts it without a response.
 4. **Resync.** In HUNT, everything except `A5` is ignored. A false `A5` either fails the header check, which
@@ -122,7 +122,9 @@ packet also costs MicroPython overhead (estimated 0.2-1 ms), so expect **roughly
 selection (about 1 s) dominates the total.
 
 The engine stays disabled from step 2 to step 6, and soft_reset happens while it is disabled, so it never runs
-a half-written program. Engines start one at a time, a packet time apart. See §9.2 for a simultaneous start.
+a half-written program. The hardware enforces the first part: an engine's program memory ignores WRITE data while that
+engine's `cfg1.enable` is 1 (the packet is still ACKed; cfg words are always writable). Stop the engine
+before patching its program. Engines start one at a time, a packet time apart. See §9.2 for a simultaneous start.
 
 After a chip reset (`rst_n`) the host must reload every program. The latch-array program memory is not cleared
 by `rst_n`, so its contents are undefined after power-up, and a reset that lands in the half clock right after a
@@ -145,7 +147,7 @@ STATUS `flags[3]` tells the host in advance whether READ works.
   - `Client`: retry and exactly-once logic, `load`, `verify`, `push`, `pop`, `status`, `soft_reset`, `enable`.
   - CLI: `status | load | verify | reset | push | pop | gen-rp2350` (`--sim` runs against the model).
 - `tools/host/load_rp2350.py`: the same protocol in MicroPython for the demo board.
-  - `run()` selects the project, starts the 25 MHz clock and then opens UART1 at `f_clk/50` (in that order,
+  - `run()` selects the project, starts the 45 MHz clock and then opens UART1 at `f_clk // 90` (in that order,
     because changing the clock can retune the RP system clock).
   - It then loads every program in the generated `kairos_prog.PROGRAMS` (`kairos_host.py gen-rp2350 a.kasm@0 b.kasm@1`).
   - `push`, `pop` and `status` stay available for interactive use.

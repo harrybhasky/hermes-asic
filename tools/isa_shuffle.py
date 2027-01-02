@@ -6,6 +6,7 @@ Every encoding choice that isa.yaml makes is redrawn from a seeded RNG while eve
   opcodes     new distinct opcode numbers, drawn from 0-15 or from the whole opcode field (--opcodes full)
   enums       every enum gets new distinct values that still fit the narrowest field that carries it
               (enums carried by no field, e.g. enc_mode, keep their natural width)
+  status      MOV STATUS bits get new distinct positions below the ALU immediate width
   fields      operand fields of each instruction move to new non-overlapping positions inside the operand
               area, each keeping its width (--fields)
   header      opcode/side_en/side/delay are reordered inside the header area, keeping widths (--header)
@@ -120,6 +121,13 @@ def shuffle(spec, seed, opcodes="nibble", fields=False, header=False, config=Fal
         keys = list(vals)
         new = _derange(rng, list(range(1 << w)), len(keys), [vals[k] for k in keys])
         e["values"] = dict(zip(keys, new))
+
+    # --- MOV STATUS bit positions: distinct, below the ALU immediate width (gen_isa.validate's rule)
+    sb = s["status_bits"]
+    imm_w = _width(ins["alui"]["fields"]["imm"])
+    keys = list(sb)
+    for k, b in zip(keys, _derange(rng, list(range(imm_w)), len(keys), [sb[k]["bit"] for k in keys])):
+        sb[k]["bit"] = b
 
     # --- operand fields
     if fields:

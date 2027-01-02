@@ -96,6 +96,7 @@ class Lockstep:
         cnt = len(m.rx_bits)
         self._cmp("tx_room", int(d.tx_room.value), m.tx_room())
         self._cmp("busy", int(d.busy.value), int(m.busy()))
+        self._cmp("tx_empty", int(d.tx_empty.value), int(m.tx_empty()))
         self._cmp("rx_count", int(d.rx_count.value), cnt)
         self._cmp("rx_bits", int(d.rx_bits.value) & _mask(cnt) if cnt else 0, pack(m.rx_bits))
         self._cmp("crc", int(d.crc.value), m.crc)
@@ -333,6 +334,43 @@ async def test_can_stuffing(dut):
 
 
 @cocotb.test()
+async def test_tx_empty_and_nrzi_idle(dut):
+    """tx_empty drops to 0 while data bits are queued and returns to 1 from the clock after the last bit
+    starts (busy stays 1 for that bit); nrzi_idle = 0 makes the first 1 keep the line low, and line_reset
+    restores level 0 rather than 1."""
+    ls = Lockstep(dut, "tx_empty / nrzi_idle")
+    await ls.reset()
+    assert int(dut.tx_empty.value) == 1
+    await ls.configure(bit_period_lo=5, enc_mode=ENC["nrzi"], nrzi_idle=0)
+    data = [1, 1, 0, 1, 0, 0, 1]
+    for rnd in range(2):
+        empty, busy = [], []
+        await ls.step(push=(len(data), pack(data)))
+        for _ in range(5 * len(data) + 4):
+            empty.append(int(dut.tx_empty.value))
+            busy.append(int(dut.busy.value))
+            await ls.step()
+        # queued from the push clock on: bit k starts at clock k*5 after the push clock
+        assert empty == [0] * (5 * (len(data) - 1) + 1) + [1] * 8, empty
+        assert busy == [1] * (5 * len(data)) + [0] * 4, busy
+        drv = [lv for lv in ls.levels if lv is not None][-5 * len(data):]
+        lvl, exp = 0, []
+        for b in data:
+            lvl ^= (b == 0)
+            exp += [lvl] * 5
+        assert drv == exp, (rnd, drv)
+        await ls.step(cfg=(F["line_reset"], 0))
+    # nrzi_idle = 1 again (value bit 0 only): the first 1 now drives high
+    await ls.step(cfg=(F["nrzi_idle"], 0xFFF))
+    await ls.step(push=(1, 1))
+    await ls.step()
+    assert int(dut.line_drive.value) == 1 and int(dut.line_level.value) == 1
+    for _ in range(8):
+        await ls.step()
+    ls.check(dut._log)
+
+
+@cocotb.test()
 async def test_usb_nrzi_stuffing(dut):
     data = [0] * 7 + [1] + bytes_lsb_first(b"\xff\xff\x00\xfe\x7f\x3f") + [1] * 13
     ls = Lockstep(dut, "usb nrzi stuffing")
@@ -354,8 +392,8 @@ async def test_usb_nrzi_stuffing(dut):
 def rand_cfg(rng):
     f = rng.choices(
         ["crc_poly_lo", "crc_poly_mid", "crc_poly_hi", "crc_width", "crc_init", "stuff_len", "stuff_mode",
-         "enc_mode", "bit_period_lo", "bit_period_hi", "crc_enable", "line_reset"],
-        weights=[2, 1, 1, 2, 2, 3, 2, 3, 4, 1, 2, 1])[0]
+         "enc_mode", "bit_period_lo", "bit_period_hi", "crc_enable", "line_reset", "nrzi_idle"],
+        weights=[2, 1, 1, 2, 2, 3, 2, 3, 4, 1, 2, 1, 2])[0]
     if f == "crc_width":
         v = rng.choice([0, rng.randint(1, 32), rng.randint(1, 32), rng.randint(33, 4095)])
     elif f == "stuff_len":
@@ -376,7 +414,7 @@ async def random_seq(dut, seed, clocks):
     await ls.configure(bit_period_lo=rng.randint(1, 10), enc_mode=rng.randint(0, 3),
                        stuff_len=rng.choice([0, 0, 3, 5, 6]), stuff_mode=rng.randint(0, 1),
                        crc_poly_lo=rng.getrandbits(12), crc_width=rng.randint(0, 33), crc_init=1,
-                       crc_enable=rng.randint(0, 3))
+                       crc_enable=rng.randint(0, 3), nrzi_idle=rng.getrandbits(12))
     in_mode = rng.choice(["loop", "loop", "noise", "loopflip"])
     toggle = rng.choice([0.02, 0.1, 0.3])
     noise = 1

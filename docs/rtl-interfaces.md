@@ -39,7 +39,8 @@ module kairos_line (
     input  wire [5:0]  tx_n,            // 1..32
     input  wire [31:0] tx_bits,
     output wire [5:0]  tx_room,         // 32 - queued bits, as of the start of the clock
-    output wire        busy,            // queued bits or a bit in flight, start of clock
+    output wire        busy,            // queued bits, a bit in flight or an owed stuff bit, start of clock
+    output wire        tx_empty,        // no data bits queued, start of clock (STATUS tx_empty)
     // RX: IN LINE pops n bits; rx_bits[0] is the oldest buffered bit. Decoded bits readable from the next clock.
     input  wire        rx_pop,
     input  wire [5:0]  rx_n,
@@ -97,7 +98,8 @@ module kairos_engine #(parameter integer IDX = 0) (
     output wire        retire           // 1 in a clock where an instruction completes (model Engine.retired += 1)
 );
 ```
-`pin_we/pin_wv` already include the in-engine priority (line > side-set > OUT/SET/MOV). The core picks the
+`pin_we/pin_wv` already include the in-engine priority (line > side-set > OUT/SET/MOV). With cfg3
+`line_comp_en` the line write covers `line_comp` too, with `~line_level` (`line_out` wins if they are the same pin). The core picks the
 highest IDX that writes each pin. The engine reports raw writes; **the core** drops writes to ui pins (16-23)
 and to the loader TX pin (12).
 
@@ -133,7 +135,7 @@ The top zero-extends `halted` to the loader's 4-bit input.
 ## kairos_loader — designs its own packet protocol (documented in `docs/loader-protocol.md`)
 
 ```verilog
-module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // 25 MHz / 50 = 500 kbaud default
+module kairos_loader #(parameter integer CLKS_PER_BIT = 50) (  // module default; project.v uses 90 (45 MHz / 90 = 500 kbaud)
     input  wire        clk, rst_n,
     input  wire        rx,                     // ui_in[3], raw (loader synchronizes it)
     output wire        tx,                     // uo_out[4], idle high

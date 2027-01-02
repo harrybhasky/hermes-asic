@@ -161,6 +161,10 @@ async def lockstep(dut, words, cfg, cycles, tag, feed=None, hist=None):
             chip.host_push(0, push)      # rejected by the model when full; the RTL must reject it too
             dut.host_wdata.value = push
         dut.host_push.value = int(push is not None)
+        wr = st.get("wr")                # loader-bus write while running (test_write_interlock)
+        dut.wr_en.value = int(wr is not None)
+        if wr is not None:
+            dut.wr_addr.value, dut.wr_data.value = wr
         iset, iclr = st.get("irq_set", 0), st.get("irq_clr", 0)
         dut.ext_irq_set.value = iset
         dut.ext_irq_clr.value = iclr
@@ -222,7 +226,7 @@ async def test_uart_tx(dut):
         if queue and len(chip.engines[0].txf) < 4:
             return {"push": queue.pop(0)}
         return {}
-    chip = await lockstep(dut, words, cfg, 8 * 54 * 11 * (len(data) + 1), "uart_tx", feed)
+    chip = await lockstep(dut, words, cfg, 8 * 49 * 11 * (len(data) + 1), "uart_tx", feed)
     assert not queue and not chip.engines[0].txf
 
 
@@ -236,14 +240,14 @@ async def test_uart_tx_deadline(dut):
         if queue and len(chip.engines[0].txf) < 4:
             return {"push": queue.pop(0)}
         return {}
-    await lockstep(dut, words, cfg, 434 * 11 * 7, "uart_tx_deadline", feed)
+    await lockstep(dut, words, cfg, 391 * 11 * 7, "uart_tx_deadline", feed)
 
 
 @cocotb.test()
 async def test_uart_rx(dut):
     start_clock(dut)
     words, cfg = asm((REPO / "examples" / "uart_rx.kasm").read_text())
-    bit = 8 * 54
+    bit = 8 * 49
     data = [0x48, 0x69, 0x00, 0xFF, 0x81]
     wave = [1] * 300
     for b in data:
@@ -476,6 +480,28 @@ async def test_directed(dut):
         dut._log.info(f"directed {name}: ok")
 
 
+@cocotb.test()
+async def test_write_interlock(dut):
+    """Program memory ignores loader writes while the engine is enabled (kairos_imem.v wlock, driven by cfg1.enable). Every clock
+    of the run writes a random word to a random imem address, often the word being fetched; the model sees no
+    write, so any write that lands shows up as a lockstep mismatch."""
+    start_clock(dut)
+    rng = random.Random(4242)
+    for name in list(DIRECTED)[:6]:
+        words, cfg = asm(DIRECTED[name])
+        base = random_feed(rng)
+
+        def feed(chip, k, base=base):
+            st = base(chip, k)
+            e = chip.engines[0]
+            a = e.pc if rng.random() < 0.5 else rng.randrange(64)
+            st["wr"] = (a, rng.getrandbits(32))
+            return st
+        await lockstep(dut, words, cfg, 300, f"interlock:{name}", feed)
+    dut.wr_en.value = 0
+    dut._log.info("write interlock: ok")
+
+
 # --------------------------------------------------------------------------- random programs
 EXCLUDE_IN = {ENUMS["in_src"]["line"]}
 EXCLUDE_OUT = {ENUMS["out_dst"]["line"]}
@@ -518,7 +544,7 @@ def random_cfg(rng, length):
     cfg1 = put(cfg1, "cfg1", "enable", 1 if rng.random() < 0.97 else 0)
     cfg2 = put(0, "cfg2", "clkdiv", rng.choice([0, 0, 0, 0, 1, 2, 3, rng.randrange(8)]))
     cfg2 = put(cfg2, "cfg2", "od_mask", rng.randrange(256))
-    cfg3 = rng.getrandbits(10)
+    cfg3 = rng.getrandbits(32)                    # line pins, line_comp (the stub line unit never drives)
     return {"cfg0": cfg0, "cfg1": cfg1, "cfg2": cfg2, "cfg3": cfg3}
 
 

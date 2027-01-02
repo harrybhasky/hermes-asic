@@ -5,13 +5,13 @@
 ; Host    RX word: bits [8:0] = data and 9th bit, bit 9 = framing error (stop bit was 0),
 ;         bit 10 = parity error (always 0 when PAR_EN = 0).
 ; Config  as uart9_tx: PAR_EN / ODD.
-; Timing  BIT = 217 clocks (115200 baud). The line RX samples BIT/2 after every edge; the idle loop takes
-;         5 clocks per idle bit and ~27 clocks per frame, against 11 * BIT clocks of line time: back-to-back
-;         frames keep up for BIT >= 3 (8.3 Mbaud; tested engine-to-engine at BIT = 3, and with +-3 % baud
-;         error at BIT = 8 and 217).
+; Timing  BIT = 391 clocks at 45 MHz (115090 baud, -0.096 % from 115200). The line RX samples BIT/2 after
+;         every edge; the idle loop takes 5 clocks per idle bit and ~27 clocks per frame, against 11 * BIT
+;         clocks of line time: back-to-back frames keep up for BIT >= 3 (15 Mbaud; tested engine-to-engine at
+;         BIT = 3, and with +-3 % baud error at BIT = 8 and 391).
 ; Budget  31 words.
 .program uart9_rx
-.define BIT 217
+.define BIT 391
 .define PAR_EN 1
 .define ODD 0
 .define RX ui0

@@ -7,10 +7,11 @@
 ; Timing  TDI/TMS change while TCK is low, D + 2 clocks before the rising edge, where the target samples
 ;         them. TDO is read on the rising-edge clock; through the synchronizer that is the pad level 2 clocks
 ;         earlier, so the target has D - 1 clocks after the falling edge to update TDO.
-;         D = 2: TCK = 25 MHz / (2*D + 3) = 3.57 MHz.
+;         D = 3: TCK = 45 MHz / (2*D + 3) = 5 MHz, TDO within 2 clocks (44 ns); D = 2 (6.43 MHz) leaves the
+;         target 1 clock (22 ns).
 ; Budget  7 words.
 .program jtag
-.define D 2
+.define D 3
 .define TCK uo0
 .define TDI uo1                 ; TMS = TDI + 1
 .define TDO ui0

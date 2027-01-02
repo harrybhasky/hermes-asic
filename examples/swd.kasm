@@ -7,10 +7,11 @@
 ;         RX word per read: the n bits, first one at bit 32 - n (host: word >> (32 - n)).
 ; Timing  writes: SWDIO changes while SWCLK is low, the target samples on the rising edge. Reads: the target
 ;         drives after the rising edge; we sample on the falling-edge clock, i.e. the pad 2 clocks earlier,
-;         which leaves the target D - 2 clocks. D = 3: SWCLK = 25 MHz / (2*D + 2) = 3.125 MHz.
+;         which leaves the target D - 2 clocks. D = 4: SWCLK = 45 MHz / (2*D + 2) = 4.5 MHz with 2 clocks
+;         (44 ns) for the target; D = 3 (5.625 MHz) leaves it 1 clock (22 ns).
 ; Budget  14 words.
 .program swd
-.define D 3
+.define D 4
 .define SWCLK uo0
 .define SWDIO uio0
 .side_set 1

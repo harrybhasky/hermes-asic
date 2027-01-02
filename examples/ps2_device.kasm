@@ -5,7 +5,7 @@
 ; Host    TX word: a byte to send to the PS/2 host (parity added here).
 ;         RX word: a command from the PS/2 host: bits [7:0] data, bit 8 parity bit, bit 9 stop bit as received
 ;         (the firmware does not check them; the device always ACKs).
-; Timing  .clkdiv 50: 1 tick = 2 us. CLK low 40 us, high 42 us: 12.2 kHz (spec 10-16.7 kHz). Device-to-host
+; Timing  .clkdiv 90: 1 tick = 2 us at 45 MHz. CLK low 40 us, high 42 us: 12.2 kHz (spec 10-16.7 kHz). Device-to-host
 ;         data changes 20 us after CLK rises (>= 5 us before the falling edge where the host samples).
 ;         Host-to-device data is sampled 20 us into each CLK high phase.
 ; Limits  a transmission waits (rather than aborts) while the host inhibits by holding CLK low; a request to
@@ -22,7 +22,7 @@
 .in_base DATA
 .shift out right
 .shift in right
-.clkdiv 50
+.clkdiv 90
     set pins, 1         side 1          ; release both
 idle:
     jmp fifo_avail, tx

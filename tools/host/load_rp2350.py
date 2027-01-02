@@ -7,7 +7,7 @@
 #   3. On board:   import load_rp2350; load_rp2350.run()        (or: mpremote exec "import load_rp2350; load_rp2350.run()")
 #
 # run() optionally selects the project and starts its clock through the TT SDK, then opens UART1
-# (TX = GPIO20 = ui_in[3], RX = GPIO37 = uo_out[4]) at clock_hz / 50 baud and loads every program in
+# (TX = GPIO20 = ui_in[3], RX = GPIO37 = uo_out[4]) at clock_hz // CLKS_PER_BIT baud and loads every program in
 # kairos_prog.PROGRAMS with CRC-checked, ACKed packets (docs/loader-protocol.md).
 # Set the project clock BEFORE opening the UART: changing the clock may change the RP system clock.
 #
@@ -17,6 +17,8 @@ import time
 from machine import UART, Pin
 
 PROTO_VERSION = 1
+CLKS_PER_BIT = 90          # src/project.v loader divider: 45000000 // 90 = 500000 baud
+CLOCK_HZ = 45000000        # info.yaml clock_hz
 SYNC_REQ = 0xA5
 SYNC_RSP = 0x5A
 BURST = 4
@@ -80,7 +82,7 @@ def packet(op, eng, payload, seq=0):
     return pkt
 
 
-def open_uart(baud=500000):
+def open_uart(baud=CLOCK_HZ // CLKS_PER_BIT):
     global _uart
     _uart = UART(1, baudrate=baud, bits=8, parity=None, stop=1, tx=Pin(20), rx=Pin(37),
                  timeout=50, timeout_char=5, rxbuf=256)
@@ -245,7 +247,7 @@ def verify(eng, words, cfg):
     return "readback-ok"
 
 
-def select_project(name="tt_um_harrybhasky_kairos", clock_hz=25000000):
+def select_project(name="tt_um_harrybhasky_kairos", clock_hz=CLOCK_HZ):
     """Select the project and start its clock with the TT SDK (if present). Inputs left to the RP; DIPs off."""
     from ttboard.demoboard import DemoBoard
     from ttboard.mode import RPMode
@@ -260,11 +262,11 @@ def select_project(name="tt_um_harrybhasky_kairos", clock_hz=25000000):
     return tt
 
 
-def run(module="kairos_prog", clock_hz=25000000, select=True, start=True):
-    """One-call load: select project, start clock, open UART at clock_hz/50, load every program."""
+def run(module="kairos_prog", clock_hz=CLOCK_HZ, select=True, start=True):
+    """One-call load: select project, start clock, open UART at clock_hz // CLKS_PER_BIT, load every program."""
     if select:
         select_project(clock_hz=clock_hz)
-    open_uart(clock_hz // 50)
+    open_uart(clock_hz // CLKS_PER_BIT)
     time.sleep_ms(2)
     _drain()
     progs = __import__(module).PROGRAMS

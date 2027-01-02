@@ -5,14 +5,15 @@
 ; Pins    TX = uo0, to an RS-485 driver.
 ; Host    TX word 0x200 | code: start a new packet (BREAK + MAB) with this start code (0x00 for dimmers).
 ;         TX word 0x00-0xFF: the next slot.
-; Timing  BIT = 100 clocks (4.00 us, 250 kbaud exact). BREAK = 2304 clocks (92.2 us, spec >= 92 us at the
-;         transmitter), MAB = 306 clocks (12.2 us, spec >= 12 us). Slot = 44 us.
+; Timing  at 45 MHz: BIT = 180 clocks (4.00 us, 250 kbaud exact). BREAK = 4148 clocks (92.18 us, spec >= 92 us
+;         at the transmitter), MAB = 552 clocks (12.27 us, spec >= 12 us). Slot = 44 us. (The .defines are
+;         4 and 6 clocks short of these: the instructions around the WAITTs add them.)
 ; Budget  25 words.
 .program dmx512_tx
 .define TX uo0
-.define BIT 100
-.define BREAK 2300
-.define MAB 300
+.define BIT 180
+.define BREAK 4144
+.define MAB 546
 .set_base TX 1
 .line_out TX
 .shift out right

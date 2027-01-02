@@ -6,8 +6,9 @@
 ;         target replies 0xFF). RX word: the byte received on MOSI, bits [7:0].
 ; Timing  from a SCK edge at the pad to the next MISO bit on the pad: 2 clocks synchronizer + 1 (WAIT) +
 ;         1 (OUT) = 4 clocks. An external controller that samples MISO on its sampling edge therefore needs
-;         a half SCK period of >= 5 clocks: SCK <= 2.5 MHz (tested at exactly 5 clocks in all four modes).
-;         Over v pins (no synchronizer) the response takes 2 clocks, which meets spi_ctrl at D = 2 (4.17 MHz).
+;         a half SCK period of >= 5 clocks: SCK <= 4.5 MHz at 45 MHz (tested at exactly 5 clocks in all four
+;         modes). Over v pins (no synchronizer) the response takes 2 clocks, which meets spi_ctrl at D = 2
+;         (7.5 MHz).
 ;         CS_n is checked between bytes only: deselecting in the middle of a byte is not detected.
 ; Budget  13 words.
 .program spi_target

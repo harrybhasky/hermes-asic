@@ -37,6 +37,7 @@ CFGW = SPEC["engine_config"]
 E = {k: v["values"] for k, v in SPEC["enums"].items()}
 INV = {k: {v: n for n, v in vals.items()} for k, vals in E.items()}
 LOADER_TX_PIN = SPEC["reserved_pins"]["loader_tx"]
+STATUS_BITS = {k: v["bit"] for k, v in SPEC["status_bits"].items()}
 
 
 def _cfg(word, cname, fname):
@@ -68,20 +69,21 @@ class LineUnit:
         self.enc = E["enc_mode"]["nrz"]    # power-on encoding is NRZ by name, whatever its number
         self.period = 0
         self.crc_written = False
+        self.nrzi_idle = 1     # NRZI level restored by line_reset (cfg nrzi_idle)
         self.reset_state()
 
     def reset_state(self):
         self.txq = []          # queued data bits
         self.tx_bit = None     # bit currently on the wire (logical, before encoding)
         self.tx_cnt = 0        # clocks spent in the current bit
-        self.tx_level = 1      # NRZI line level
+        self.tx_level = self.nrzi_idle   # NRZI line level
         self.tx_run = 0        # stuffing run length
         self.tx_last = None
         self.tx_stuff_next = False
         self.rx_bits = []
         self.rx_cnt = 0
         self.rx_prev = None
-        self.rx_nrzi_prev = 1
+        self.rx_nrzi_prev = self.nrzi_idle
         self.rx_run = 0
         self.rx_last = None
         self.rx_drop_next = False
@@ -116,6 +118,10 @@ class LineUnit:
             self.crc_enable = value & 3          # 0 off, 1 follow TX bits, 2 follow RX bits, 3 = off
         elif f == "line_reset":
             self.reset_state()
+        elif f == "nrzi_idle":
+            # [RULE] sets the NRZI TX and RX levels now (over this clock's line step) and after every line_reset
+            self.nrzi_idle = value & 1
+            self.tx_level = self.rx_nrzi_prev = self.nrzi_idle
 
     def crc_bit(self, b, src):
         """Serial MSB-first Galois LFSR (the usual hardware CRC; reflection is a firmware concern).
@@ -139,6 +145,11 @@ class LineUnit:
     # ---- TX
     def busy(self):
         return bool(self.txq) or self.tx_bit is not None or self.tx_stuff_next
+
+    def tx_empty(self):
+        """[RULE] No data bits queued (start-of-clock view): the last queued bit has started on the wire.
+        Unlike busy() it ignores the bit in flight and a stuff bit still owed."""
+        return not self.txq
 
     def tx_room(self):
         return LINE_TX_CAP - len(self.txq)
@@ -283,9 +294,11 @@ class Engine:
 
     def status(self):
         lu = self.line
-        bits = [not self.txf, len(self.rxf) >= FIFO_DEPTH, lu.busy(), bool(lu.rx_bits),
-                self.to, self.lt, self.eq, lu.stuff_err]
-        return sum(int(b) << i for i, b in enumerate(bits))
+        bits = {"txf_empty": not self.txf, "rxf_full": len(self.rxf) >= FIFO_DEPTH, "line_busy": lu.busy(),
+                "rx_avail": bool(lu.rx_bits), "timeout": self.to, "lt": self.lt, "eq": self.eq,
+                "stuff_err": lu.stuff_err, "tx_empty": lu.tx_empty()}
+        assert bits.keys() == STATUS_BITS.keys()
+        return sum(int(b) << STATUS_BITS[k] for k, b in bits.items())
 
     def mov_src(self, src):
         s = INV["mov_src"].get(src, "null")          # unassigned source reads 0
@@ -307,6 +320,10 @@ class Engine:
         for field, value in self._cfg_q:   # CFG writes take effect from the next clock
             line.cfg(field, value)
         if line_level is not None:
+            # [RULE] differential output: line_comp gets the complement in the same clocks, at line priority;
+            # staged first so that line_out wins if both name the same pin
+            if self.c("line_comp_en"):
+                self.chip.stage_pin(self.c("line_comp"), 1 - line_level, False, self.index, 3)
             self.chip.stage_pin(self.c("line_out"), line_level, False, self.index, 3)
 
     def _exec(self):

@@ -6,7 +6,7 @@
 ; Host    TX word 0x100: reset pulse; RX word = presence (0 = a device answered, 1 = none).
 ;         TX word 0x00-0xFF: send this byte LSB first; RX word = the 8 bits sampled on the line, bits [7:0]
 ;         (equal to the byte for a write; the device's data for a 0xFF read).
-; Timing  .clkdiv 25: 1 tick = 1 us. Reset low 481 us, presence sampled 70 us after release, reset high
+; Timing  .clkdiv 45: 1 tick = 1 us at 45 MHz. Reset low 481 us, presence sampled 70 us after release, reset high
 ;         490 us total. Slot: 6 us low (tW1L, tRL), sample at 13 us (tMSR <= 15), write-0 low 60 us (tW0L),
 ;         slot 71 us with 11 us recovery. 1 byte = 568 us; ~14 kbit/s.
 ; Budget  24 words.
@@ -18,7 +18,7 @@
 .in_base DQ
 .shift out right
 .shift in right auto 32
-.clkdiv 25
+.clkdiv 45
     set pins, 1                 ; release
 .wrap_target
 cmd:

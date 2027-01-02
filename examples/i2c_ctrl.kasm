@@ -8,10 +8,10 @@
 ;           read a byte, then ACK:   0x1FE   read, then NACK (last byte): 0x1FF
 ;         RX word: the 9 bits seen on SDA: bits [8:1] = data on the bus, bit 0 = ACK slot (0 = ACK).
 ; Timing  one engine tick = clkdiv clocks. A bit is 4*Q ticks plus one tick for the synchronizer latency
-;         seen by WAIT HIGH SCL (more if a target stretches SCL). Q = 4, measured in the tests:
-;           .clkdiv 16 -> 272 clocks per bit = 91.9 kHz, tLOW 5.12 us, tHIGH 5.76 us   (Standard-mode)
-;           .clkdiv 5  ->  85 clocks per bit = 294 kHz,  tLOW 1.60 us, tHIGH 1.80 us   (Fast-mode)
-;         .clkdiv 4 would give 368 kHz but tLOW = 1.28 us, just under Fast-mode's 1.3 us.
+;         seen by WAIT HIGH SCL (more if a target stretches SCL). Q = 4, measured in the tests at 45 MHz:
+;           .clkdiv 27 -> 459 clocks per bit = 98.0 kHz, tLOW 4.80 us, tHIGH 5.40 us   (Standard-mode)
+;           .clkdiv 8  -> 136 clocks per bit = 331 kHz,  tLOW 1.42 us, tHIGH 1.60 us   (Fast-mode)
+;         .clkdiv 26 would give tLOW = 4.62 us (< 4.7), .clkdiv 7 gives 378 kHz but tLOW = 1.24 us (< 1.3).
 ;         START/STOP setup and hold times and the bus-free time are >= 2*Q ticks.
 ; Limits  no multi-controller arbitration; a stuck-low SCL hangs the engine (no timeout).
 ; Budget  19 words.
@@ -27,7 +27,7 @@
 .od SCL, SDA
 .shift out left
 .shift in left auto 9
-.clkdiv 16
+.clkdiv 27
     set pins, 1         side 1          ; bus idle: both lines released
 .wrap_target
 cmd:

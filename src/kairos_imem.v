@@ -1,5 +1,7 @@
 `default_nettype none
 // Kairos program memory: 64 x 32, one synchronous write port (loader bus), one asynchronous read port.
+// The read port takes a one-hot row select (rsel[r] = 1 reads word r; the engine keeps pc_oh = 1 << pc in
+// flops), so no address decoder sits in front of the read mux: rdata = OR over r of (rsel[r] & mem[r]).
 //
 // LATCH = 0 (default): flop array with asynchronous reset. A write in clock k is readable from clock k+1.
 //
@@ -26,22 +28,28 @@
 //   reports 0.00 setup slack. That is time borrowing, not a violation; the borrowed path continues as the
 //   ordinary full-cycle fetch path.
 module kairos_imem #(
-    parameter integer LATCH = 0
+    parameter integer LATCH = 0,
+    parameter integer DEPTH = 64     // = KISA_IMEM_DEPTH (the engine passes it; the port list precedes the include)
 ) (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        we,
+    input  wire        wlock,   // 1 = ignore writes (engine enabled); see kairos_engine.v write interlock
     input  wire [5:0]  waddr,
     input  wire [31:0] wdata,
-    input  wire [5:0]  raddr,
-    output wire [31:0] rdata
+    input  wire [DEPTH-1:0] rsel,
+    output reg  [31:0] rdata
 );
 // Shared ISA constants (only the memory depth is used here).
 /* verilator lint_off UNUSEDPARAM */
 `include "kairos_isa.vh"
 /* verilator lint_on UNUSEDPARAM */
     reg [31:0] mem [0:KISA_IMEM_DEPTH-1];
-    assign rdata = mem[raddr];
+    integer rr;
+    always @* begin
+        rdata = 32'd0;
+        for (rr = 0; rr < KISA_IMEM_DEPTH; rr = rr + 1) rdata = rdata | ({32{rsel[rr]}} & mem[rr]);
+    end
 
     generate
         if (LATCH == 0) begin : g_flops
@@ -49,7 +57,7 @@ module kairos_imem #(
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n) begin
                     for (i = 0; i < KISA_IMEM_DEPTH; i = i + 1) mem[i] <= 32'd0;
-                end else if (we) begin
+                end else if (we && !wlock) begin
                     mem[waddr] <= wdata;
                 end
             end
@@ -63,7 +71,7 @@ module kairos_imem #(
                     we_n    <= 1'b0;
                     waddr_n <= 6'd0;
                 end else begin
-                    we_n    <= we;
+                    we_n    <= we & ~wlock;
                     waddr_n <= waddr;
                 end
             end

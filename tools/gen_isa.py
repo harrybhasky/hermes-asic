@@ -73,6 +73,16 @@ def validate(spec):
             assert not (bits & used), f"{cname}.{fname} overlaps"
             used |= bits
 
+    # STATUS bits: distinct, and each mask must fit an ALU immediate so `and x, status_<name>` works
+    imm = spec["instructions"]["alui"]["fields"]["imm"]
+    imm_w = imm["msb"] - imm["lsb"] + 1
+    seen = set()
+    for sname, sb in spec["status_bits"].items():
+        b = sb["bit"]
+        assert 0 <= b < imm_w, f"status_bits.{sname}: bit {b} does not fit a {imm_w}-bit ALU immediate mask"
+        assert b not in seen, f"status_bits.{sname}: bit {b} used twice"
+        seen.add(b)
+
 
 def _strip_docs(obj):
     if isinstance(obj, dict):
@@ -123,6 +133,13 @@ def gen_vh(spec):
             p = f"KC_{cname.upper()}_{fname.upper()}"
             L.append(f"localparam integer {p}_MSB = {f['msb']};")
             L.append(f"localparam integer {p}_LSB = {f['lsb']};")
+    L.append("// Used width of each configuration word (highest field bit + 1): KC_<WORD>_BITS")
+    for cname, cw in spec["engine_config"].items():
+        L.append(f"localparam integer KC_{cname.upper()}_BITS = {max(f['msb'] for f in cw.values()) + 1};")
+    L.append("")
+    L.append("// MOV src STATUS bit positions: KS_<NAME>")
+    for sname, sb in spec["status_bits"].items():
+        L.append(f"localparam integer KS_{sname.upper()} = {sb['bit']};")
     L.append("")
     for name, idx in spec["reserved_pins"].items():
         L.append(f"localparam integer KPIN_{name.upper()} = {idx};")
@@ -175,6 +192,11 @@ def gen_md(spec):
         for fname, f in cw.items():
             L.append(f"| {_bits(f)} | `{fname}` | {f.get('doc', '')} |")
         L.append("")
+    L += ["## `mov` source `status`", "", "Bits not listed read 0. The assembler defines `status_<name>` as the "
+          "bit's mask (1 << bit) for use as an ALU immediate.", "", "| Bit | Name | Meaning |", "|---|---|---|"]
+    for sname, sb in sorted(spec["status_bits"].items(), key=lambda kv: kv[1]["bit"]):
+        L.append(f"| {sb['bit']} | `{sname}` | {sb.get('doc', '')} |")
+    L.append("")
     L += ["## Pin index space", "", "| Index | Name | Notes |", "|---|---|---|"]
     for p in spec["pins"]:
         lo, hi = p["range"]

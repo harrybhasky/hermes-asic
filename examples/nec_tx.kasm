@@ -5,14 +5,15 @@
 ; Pins    IR = uo0 (to an IR LED driver; high = LED on).
 ; Host    TX word: the 32-bit frame in send order, LSB first: address | ~address << 8 | command << 16 |
 ;         ~command << 24 (or a 16-bit extended address). One frame per word; the host repeats frames.
-; Timing  CARRIER = 658 clocks (37.99 kHz, 50 % duty). UNIT = 14063 clocks (562.52 us). A data burst is
-;         BURST = 21 carrier cycles (552.7 us); the leader is LEADER = 342 cycles (9.00 ms), then 4.5 ms
+; Timing  at 45 MHz: CARRIER = 1184 clocks (38.007 kHz, +0.02 %, 50 % duty). UNIT = 25313 clocks
+;         (562.51 us, +0.002 %). A data burst is BURST = 21 carrier cycles (552.5 us); the leader is
+;         LEADER = 342 cycles (9.00 ms), then 4.5 ms
 ;         space; bit 0 = burst + 1 unit space, bit 1 = burst + 3 units; a final burst ends the frame (67.5 ms
 ;         for any 32-bit frame thanks to the address/command complements).
 ; Budget  32 words.
 .program nec_tx
-.define CARRIER 658
-.define UNIT 14063
+.define CARRIER 1184
+.define UNIT 25313
 .define BURST 21
 .define LEADER 342
 .define TX uo0

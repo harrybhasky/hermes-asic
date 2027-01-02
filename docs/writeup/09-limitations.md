@@ -10,6 +10,10 @@ Stated plainly, with the evidence for each.
   placement at this clock is sensitive to the netlist (chapter 8). Other entries sign off at 45-66 MHz
   (`research/competitive-review-2026-12-31.md`), several of them by spending four clocks per instruction;
   Kairos runs one instruction per clock. 10BASE-T is out of reach. USB low speed is exactly 30 clocks per bit.
+- **Public PIO code often runs too fast for us.** Of the 1,116 census programs whose intended PIO clock
+  we could recover, 265 need more than 45 MHz and 467 miss their rate by more
+  than 1 % with our integer divider; 300 meet it with timing preserved (chapter 4). A program that
+  translates is not necessarily usable at its original speed.
 - **64 words per engine, 2 engines.** Other entries have 256-1024 words. Every
   native program and every translated census program fits (the largest translation is
   33 words), but larger protocol stacks would not.

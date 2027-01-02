@@ -1,6 +1,0 @@
-formal/imem/imem.sby: 29 s
-formal/engine/engine.sby: 20 s
-formal/loader/loader.sby: 1 s
-formal/line/line.sby: 0 s
-proved 34 (prove), bmc_passed 1, total 35, covers 4/4; not passing: none
-WALL 29.47 s

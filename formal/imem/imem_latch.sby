@@ -1,0 +1,32 @@
+# Latch program memory (LATCH = 1), multiclock. Harness: imem_latch_fv.sv.
+[tasks]
+latch
+cover
+
+[options]
+multiclock on
+latch: mode prove
+cover: mode cover
+depth 20
+cover: depth 24
+
+[engines]
+smtbmc yices
+
+[script]
+latch: read_verilog -formal -DCHECK_LATCH -I. kairos_imem.v imem_latch_fv.sv
+cover: read_verilog -formal -DCHECK_COVER -I. kairos_imem.v imem_latch_fv.sv
+hierarchy -top imem_latch_fv
+proc
+flatten
+script bind_imem.ys
+connect -nounset -set e_we_n u_imem.g_latches.we_n
+connect -nounset -set e_waddr_n u_imem.g_latches.waddr_n
+connect -nounset -set e_wdata_q u_imem.g_latches.wdata_q
+prep -top imem_latch_fv
+
+[files]
+../../src/kairos_imem.v
+../../src/kairos_isa.vh
+imem_latch_fv.sv
+bind_imem.ys

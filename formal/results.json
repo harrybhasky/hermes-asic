@@ -1,6 +1,6 @@
 {
- "proved": 34,
- "total": 35,
+ "proved": 35,
+ "total": 36,
  "tool": "SymbiYosys v0.70-9-g79fc9ed / bitwuzla, yices",
  "commit": "e3b121f3a9d6dffbbb21f3921c3029890b2031c6",
  "rtl_unmodified_vs_commit": true,
@@ -11,8 +11,8 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 29.0,
-   "cpu_seconds": 33.0
+   "seconds": 280.0,
+   "cpu_seconds": 297.0
   },
   {
    "name": "imem/lock",
@@ -20,8 +20,8 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 1.0
+   "seconds": 14.0,
+   "cpu_seconds": 23.0
   },
   {
    "name": "imem/read",
@@ -29,8 +29,17 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 2.0,
-   "cpu_seconds": 4.0
+   "seconds": 15.0,
+   "cpu_seconds": 24.0
+  },
+  {
+   "name": "imem_latch/latch",
+   "file": "formal/imem/imem_latch.sby",
+   "mode": "prove",
+   "depth": 20,
+   "status": "PASS",
+   "seconds": 33.0,
+   "cpu_seconds": 40.0
   },
   {
    "name": "engine/op_jmp",
@@ -38,8 +47,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 8.0,
-   "cpu_seconds": 198.0
+   "seconds": 47.0,
+   "cpu_seconds": 708.0
   },
   {
    "name": "engine/op_call",
@@ -47,8 +56,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 11.0,
-   "cpu_seconds": 248.0
+   "seconds": 44.0,
+   "cpu_seconds": 642.0
   },
   {
    "name": "engine/op_ret",
@@ -56,8 +65,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 7.0,
-   "cpu_seconds": 163.0
+   "seconds": 64.0,
+   "cpu_seconds": 994.0
   },
   {
    "name": "engine/op_wait",
@@ -65,8 +74,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 7.0,
-   "cpu_seconds": 147.0
+   "seconds": 42.0,
+   "cpu_seconds": 541.0
   },
   {
    "name": "engine/op_waitt",
@@ -74,8 +83,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 8.0,
-   "cpu_seconds": 184.0
+   "seconds": 66.0,
+   "cpu_seconds": 1014.0
   },
   {
    "name": "engine/op_in",
@@ -83,8 +92,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 16.0,
-   "cpu_seconds": 312.0
+   "seconds": 70.0,
+   "cpu_seconds": 1112.0
   },
   {
    "name": "engine/op_out",
@@ -92,8 +101,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 20.0,
-   "cpu_seconds": 342.0
+   "seconds": 104.0,
+   "cpu_seconds": 1385.0
   },
   {
    "name": "engine/op_push",
@@ -101,8 +110,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 12.0,
-   "cpu_seconds": 256.0
+   "seconds": 47.0,
+   "cpu_seconds": 751.0
   },
   {
    "name": "engine/op_pull",
@@ -110,8 +119,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 9.0,
-   "cpu_seconds": 214.0
+   "seconds": 45.0,
+   "cpu_seconds": 687.0
   },
   {
    "name": "engine/op_mov",
@@ -119,8 +128,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 18.0,
-   "cpu_seconds": 327.0
+   "seconds": 115.0,
+   "cpu_seconds": 1455.0
   },
   {
    "name": "engine/op_set",
@@ -128,8 +137,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 14.0,
-   "cpu_seconds": 286.0
+   "seconds": 90.0,
+   "cpu_seconds": 1304.0
   },
   {
    "name": "engine/op_alu",
@@ -137,8 +146,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 13.0,
-   "cpu_seconds": 275.0
+   "seconds": 77.0,
+   "cpu_seconds": 1144.0
   },
   {
    "name": "engine/op_alui",
@@ -146,8 +155,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 10.0,
-   "cpu_seconds": 231.0
+   "seconds": 63.0,
+   "cpu_seconds": 956.0
   },
   {
    "name": "engine/op_irq",
@@ -155,8 +164,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 8.0,
-   "cpu_seconds": 180.0
+   "seconds": 56.0,
+   "cpu_seconds": 833.0
   },
   {
    "name": "engine/op_cfg",
@@ -164,8 +173,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 11.0,
-   "cpu_seconds": 241.0
+   "seconds": 59.0,
+   "cpu_seconds": 867.0
   },
   {
    "name": "engine/op_brk",
@@ -173,8 +182,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 8.0,
-   "cpu_seconds": 189.0
+   "seconds": 47.0,
+   "cpu_seconds": 729.0
   },
   {
    "name": "engine/undef",
@@ -182,8 +191,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 8.0,
-   "cpu_seconds": 176.0
+   "seconds": 44.0,
+   "cpu_seconds": 620.0
   },
   {
    "name": "engine/idle",
@@ -191,8 +200,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 11.0,
-   "cpu_seconds": 252.0
+   "seconds": 49.0,
+   "cpu_seconds": 770.0
   },
   {
    "name": "engine/outs",
@@ -200,8 +209,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 3.0,
-   "cpu_seconds": 30.0
+   "seconds": 18.0,
+   "cpu_seconds": 298.0
   },
   {
    "name": "engine/sreset",
@@ -209,8 +218,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 3.0,
-   "cpu_seconds": 35.0
+   "seconds": 15.0,
+   "cpu_seconds": 112.0
   },
   {
    "name": "engine/inv",
@@ -218,8 +227,8 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 3.0,
-   "cpu_seconds": 35.0
+   "seconds": 14.0,
+   "cpu_seconds": 45.0
   },
   {
    "name": "engine/fetch",
@@ -227,8 +236,8 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 4.0,
-   "cpu_seconds": 134.0
+   "seconds": 35.0,
+   "cpu_seconds": 441.0
   },
   {
    "name": "engine/timing",
@@ -236,8 +245,8 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 5.0,
-   "cpu_seconds": 136.0
+   "seconds": 26.0,
+   "cpu_seconds": 421.0
   },
   {
    "name": "engine/comp",
@@ -245,8 +254,8 @@
    "mode": "prove",
    "depth": 2,
    "status": "PASS",
-   "seconds": 3.0,
-   "cpu_seconds": 119.0
+   "seconds": 18.0,
+   "cpu_seconds": 282.0
   },
   {
    "name": "loader/crc",
@@ -254,8 +263,8 @@
    "mode": "prove",
    "depth": 8,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 1.0
+   "seconds": 2.0,
+   "cpu_seconds": 6.0
   },
   {
    "name": "loader/commit",
@@ -263,8 +272,8 @@
    "mode": "prove",
    "depth": 8,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 1.0
+   "seconds": 1.0,
+   "cpu_seconds": 5.0
   },
   {
    "name": "loader/fsm",
@@ -272,8 +281,8 @@
    "mode": "prove",
    "depth": 8,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 1.0
+   "seconds": 1.0,
+   "cpu_seconds": 3.0
   },
   {
    "name": "loader/uart_rx",
@@ -281,8 +290,8 @@
    "mode": "bmc",
    "depth": 64,
    "status": "PASS",
-   "seconds": 1.0,
-   "cpu_seconds": 3.0
+   "seconds": 6.0,
+   "cpu_seconds": 13.0
   },
   {
    "name": "loader/uart_tx",
@@ -290,8 +299,8 @@
    "mode": "prove",
    "depth": 8,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 1.0
+   "seconds": 1.0,
+   "cpu_seconds": 6.0
   },
   {
    "name": "line/queues",
@@ -300,7 +309,7 @@
    "depth": 4,
    "status": "PASS",
    "seconds": 0.0,
-   "cpu_seconds": 0.0
+   "cpu_seconds": 1.0
   },
   {
    "name": "line/encode",
@@ -308,8 +317,8 @@
    "mode": "prove",
    "depth": 4,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 0.0
+   "seconds": 1.0,
+   "cpu_seconds": 2.0
   },
   {
    "name": "line/stuff",
@@ -318,19 +327,28 @@
    "depth": 4,
    "status": "PASS",
    "seconds": 0.0,
-   "cpu_seconds": 0.0
+   "cpu_seconds": 2.0
   }
  ],
  "bmc_passed": 1,
  "covers": [
+  {
+   "name": "imem_latch/cover",
+   "file": "formal/imem/imem_latch.sby",
+   "mode": "cover",
+   "depth": 24,
+   "status": "PASS",
+   "seconds": 16.0,
+   "cpu_seconds": 14.0
+  },
   {
    "name": "engine/cover",
    "file": "formal/engine/engine.sby",
    "mode": "cover",
    "depth": 2,
    "status": "PASS",
-   "seconds": 8.0,
-   "cpu_seconds": 204.0
+   "seconds": 42.0,
+   "cpu_seconds": 562.0
   },
   {
    "name": "loader/cover",
@@ -338,8 +356,8 @@
    "mode": "cover",
    "depth": 24,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 2.0
+   "seconds": 3.0,
+   "cpu_seconds": 8.0
   },
   {
    "name": "loader/cover_uart_rx",
@@ -347,8 +365,8 @@
    "mode": "cover",
    "depth": 64,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 1.0
+   "seconds": 1.0,
+   "cpu_seconds": 4.0
   },
   {
    "name": "line/cover",
@@ -356,9 +374,10 @@
    "mode": "cover",
    "depth": 16,
    "status": "PASS",
-   "seconds": 0.0,
-   "cpu_seconds": 0.0
+   "seconds": 1.0,
+   "cpu_seconds": 3.0
   }
  ],
- "covers_reached": 4
+ "covers_reached": 5,
+ "wall_seconds": 280.9
 }

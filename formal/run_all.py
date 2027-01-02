@@ -20,7 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-SBY_FILES = ["imem/imem.sby", "engine/engine.sby", "loader/loader.sby", "line/line.sby"]
+SBY_FILES = ["imem/imem.sby", "imem/imem_latch.sby", "engine/engine.sby", "loader/loader.sby", "line/line.sby"]
 
 
 def sections(text):

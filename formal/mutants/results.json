@@ -1,6 +1,6 @@
 {
- "mutants": 11,
- "killed": 11,
+ "mutants": 12,
+ "killed": 12,
  "results": [
   {
    "name": "alu_sub_adds",
@@ -112,6 +112,19 @@
    },
    "traces": {
     "row": "formal/mutants/work/imem_row_alias/mut_row/engine_0/trace.vcd"
+   },
+   "killed": true
+  },
+  {
+   "name": "latch_no_interlock",
+   "file": "src/kairos_imem.v",
+   "bug": "latch imem: row select ignores the write interlock",
+   "sby": "formal/imem/imem_latch.sby",
+   "tasks": {
+    "latch": "FAIL"
+   },
+   "traces": {
+    "latch": "formal/mutants/work/latch_no_interlock/mut_latch/engine_0/trace.vcd"
    },
    "killed": true
   },

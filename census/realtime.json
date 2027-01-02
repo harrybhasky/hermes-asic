@@ -1,6 +1,6 @@
 {
 "summary": {
-"results_source": "git show HEAD:census/results.json (HEAD 73d5a83)",
+"results_source": "git show HEAD:census/results.json (HEAD 35a5ed2)",
 "f_kairos_hz": 45000000,
 "kairos_div_max": 65535,
 "thresholds": [
@@ -39,7 +39,51 @@
 "files skipped (too large)": 256
 },
 "table": "\nPrograms (unique valid programs; columns = rate-error threshold T)\n  bucket                                                        T=0.5%      T=1%      T=2%\n  fails-divider                                                    471       467       442\n  fails-too-fast                                                   265       265       265\n  meets                                                            296       300       320\n  meets-rate, timing changed by translation                         51        52        57\n  assumed-default-sysclk                                           808       808       808\n  unknown-expression                                                96        96        96\n  unknown-no-divider-found                                        2623      2623      2623\n  unknown-runtime-parameter                                        795       795       795\n  unknown-sysclk-ambiguous                                         237       237       237\n  values disagree                                                   33        32        32\n  default-div-1 (inferred) + assumed-default-sysclk                472       472       472\n  default-div-1: fails-too-fast                                    147       147       147\n  fails: pins (Tier A pin limit)                                   707       707       707\n  not translated (other Tier A failure)                            320       320       320\n  TOTAL (valid programs)                                          7321      7321      7321\n\nWeighted by occurrences\n  bucket                                                        T=0.5%      T=1%      T=2%\n  fails-divider                                                   2577      2570      2541\n  fails-too-fast                                                   572       572       572\n  meets                                                            713       720       743\n  meets-rate, timing changed by translation                        148       150       156\n  assumed-default-sysclk                                          2329      2329      2329\n  unknown-expression                                               340       340       340\n  unknown-no-divider-found                                        5853      5853      5853\n  unknown-runtime-parameter                                       3776      3776      3776\n  unknown-sysclk-ambiguous                                         399       399       399\n  values disagree                                                   44        42        42\n  default-div-1 (inferred) + assumed-default-sysclk               2029      2029      2029\n  default-div-1: fails-too-fast                                    212       212       212\n  fails: pins (Tier A pin limit)                                  1531      1531      1531\n  not translated (other Tier A failure)                            959       959       959\n  TOTAL (valid programs)                                         21482     21482     21482\n\nassumed-default-sysclk group (1280 programs; includes 472 with the inferred default divider 1), classified under each f_sys assumption:\n  if f_sys = 125 MHz (n=1280):\n    T=0.5%  fails-divider: 224, fails-too-fast: 833, meets: 143, meets-rate, timing changed by translation: 30, values disagree: 50\n    T=1%    fails-divider: 211, fails-too-fast: 833, meets: 150, meets-rate, timing changed by translation: 33, values disagree: 53\n    T=2%    fails-divider: 191, fails-too-fast: 833, meets: 164, meets-rate, timing changed by translation: 42, values disagree: 50\n  if f_sys = 150 MHz (n=1280):\n    T=0.5%  fails-divider: 209, fails-too-fast: 853, meets: 134, meets-rate, timing changed by translation: 30, values disagree: 54\n    T=1%    fails-divider: 180, fails-too-fast: 853, meets: 156, meets-rate, timing changed by translation: 37, values disagree: 54\n    T=2%    fails-divider: 136, fails-too-fast: 853, meets: 199, meets-rate, timing changed by translation: 42, values disagree: 50\n  chip-specific default (chip determined) (n=683):\n    T=0.5%  fails-divider: 116, fails-too-fast: 433, meets: 78, meets-rate, timing changed by translation: 22, values disagree: 34\n    T=1%    fails-divider: 102, fails-too-fast: 433, meets: 92, meets-rate, timing changed by translation: 22, values disagree: 34\n    T=2%    fails-divider: 87, fails-too-fast: 433, meets: 104, meets-rate, timing changed by translation: 27, values disagree: 32\n\nMachine-code dedup level (groups by mc_key; a group is `meets` only if all members are):\n  T=0.5%  (n=6749 groups) assumed-default-sysclk: 715, default-div-1 (inferred) + assumed-default-sysclk: 426, default-div-1: fails-too-fast: 136, fails-divider: 357, fails-too-fast: 248, fails: pins: 680, meets: 249, meets-rate, timing changed by translation: 40, mixed: 156, not translated: 306, unknown-expression: 81, unknown-no-divider-found: 2466, unknown-runtime-parameter: 640, unknown-sysclk-ambiguous: 220, values disagree: 29\n  T=1%    (n=6749 groups) assumed-default-sysclk: 715, default-div-1 (inferred) + assumed-default-sysclk: 426, default-div-1: fails-too-fast: 136, fails-divider: 355, fails-too-fast: 248, fails: pins: 680, meets: 252, meets-rate, timing changed by translation: 40, mixed: 155, not translated: 306, unknown-expression: 81, unknown-no-divider-found: 2466, unknown-runtime-parameter: 640, unknown-sysclk-ambiguous: 220, values disagree: 29\n  T=2%    (n=6749 groups) assumed-default-sysclk: 715, default-div-1 (inferred) + assumed-default-sysclk: 426, default-div-1: fails-too-fast: 136, fails-divider: 332, fails-too-fast: 248, fails: pins: 680, meets: 269, meets-rate, timing changed by translation: 45, mixed: 155, not translated: 306, unknown-expression: 81, unknown-no-divider-found: 2466, unknown-runtime-parameter: 640, unknown-sysclk-ambiguous: 220, values disagree: 30\n\nfails-too-fast: f_pio needed (known): (45, 50] MHz: 24, (50, 62.5] MHz: 11, (62.5, 100] MHz: 50, (100, 125] MHz: 48, (125, 133] MHz: 10, (133, 150] MHz: 23, (150, 200] MHz: 24, > 200 MHz: 82\n\nfails-too-fast: f_pio needed (default-div-1 (inferred), f_sys known): (45, 50] MHz: 3, (50, 62.5] MHz: 2, (62.5, 100] MHz: 3, (100, 125] MHz: 9, (125, 133] MHz: 19, (133, 150] MHz: 15, (150, 200] MHz: 29, > 200 MHz: 67\n\nfails-too-fast: f_pio needed (assumed-default-sysclk group if 125 MHz): (45, 50] MHz: 5, (50, 62.5] MHz: 39, (62.5, 100] MHz: 14, (100, 125] MHz: 780\n\nfails-too-fast: f_pio needed (assumed-default-sysclk group if 150 MHz): (45, 50] MHz: 19, (50, 62.5] MHz: 8, (62.5, 100] MHz: 50, (100, 125] MHz: 5, (133, 150] MHz: 780",
-"runtime_s": 22.7
+"runtime_s": 13.9,
+"buckets": {
+"0.5%": {
+"unknown-no-divider-found": 2623,
+"unknown-runtime-parameter": 795,
+"unknown-sysclk-ambiguous": 237,
+"assumed-default-sysclk": 808,
+"default-div-1 (inferred) + assumed-default-sysclk": 472,
+"unknown-expression": 96,
+"meets-rate, timing changed by translation": 51,
+"meets": 296,
+"fails-divider": 471,
+"fails-too-fast": 265,
+"default-div-1: fails-too-fast": 147,
+"values disagree": 33
+},
+"1%": {
+"unknown-no-divider-found": 2623,
+"unknown-runtime-parameter": 795,
+"unknown-sysclk-ambiguous": 237,
+"assumed-default-sysclk": 808,
+"default-div-1 (inferred) + assumed-default-sysclk": 472,
+"unknown-expression": 96,
+"meets-rate, timing changed by translation": 52,
+"meets": 300,
+"fails-divider": 467,
+"fails-too-fast": 265,
+"default-div-1: fails-too-fast": 147,
+"values disagree": 32
+},
+"2%": {
+"unknown-no-divider-found": 2623,
+"unknown-runtime-parameter": 795,
+"unknown-sysclk-ambiguous": 237,
+"assumed-default-sysclk": 808,
+"default-div-1 (inferred) + assumed-default-sysclk": 472,
+"unknown-expression": 96,
+"meets-rate, timing changed by translation": 57,
+"meets": 320,
+"fails-divider": 442,
+"fails-too-fast": 265,
+"default-div-1: fails-too-fast": 147,
+"values disagree": 32
+}
+}
 },
 "programs": [
 {

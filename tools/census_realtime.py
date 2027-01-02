@@ -1545,6 +1545,8 @@ def main(argv=None):
                                                         if r["group"].endswith("assumed-default-sysclk"))),
         "fetch": fst, "table": table, "runtime_s": None,
     }
+    # structured counts for the write-up renderer: bucket -> count per rate-error threshold (unique programs)
+    summary["buckets"] = {tkey(tl): dict(collections.Counter(row_of(r, tkey(tl)) for r in recs)) for tl in TOLS}
     summary["runtime_s"] = round(time.time() - t0, 1)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT + ".part", "w") as f:

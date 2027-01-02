@@ -4,18 +4,17 @@ Rule for this file: a claim is ✅ only if a named test or proof checks it and t
 Everything else stays ⬜ (open) or 🟡 (partly checked, with what is missing). Updated with every change that
 adds or removes a check.
 
-Last updated: 2027-01-02 (mutation campaign rerun on the final RTL).
+Last updated: 2027-01-02 (45 MHz sign-off, formal, census audit).
 
 ## Chip flow (Tiny Tapeout)
 
 | Claim | Status | Evidence |
 |---|---|---|
-| The 8x4 tile hardens with LibreLane 3.1.0 / PDK e73adb40 | ✅ (placeholder RTL only) | CI `gds` run 52691091357 on c86172d: 0 DRC, 0 LVS, 0 antenna errors |
-| The GDS passes Tiny Tapeout precheck | ✅ (placeholder RTL only) | CI `precheck` in the same run |
-| Gate-level netlist passes the cocotb test | 🟡 placeholder only | CI `gl_test`: checks the UART TX placeholder, not the engine |
-| Timing closes at 25 MHz at the slow corner | 🟡 placeholder only | setup WS +14.8 ns (111 cells; says nothing about the engine) |
-| The real engine hardens, passes precheck, closes 25 MHz | ⬜ | first full-chip harden started in CI |
-| Gate-level test runs a real protocol program through the loader | 🟡 RTL only | `test/test.py`: loads both engines over the UART loader, both transmit UART on uo0/uo1, independent decoder; gate-level run pending the harden |
+| The real design hardens with LibreLane 3.1.0 / PDK e73adb40 in the 8x4 tile | ✅ | CI `gds` run 53238902089 (26de20b, src identical to main): 0 DRC, 0 LVS, 0 antenna errors, 46.7 % utilisation; reproduced bit-exact by run 53218296670 (46c9691, comment-only difference); main e3b121f confirmation run 53254480459 green |
+| Timing closes at 45 MHz at the slow corner | ✅ | same runs: fmax slow / typ / fast 45.72 / 73.12 / 110.67 MHz, 0 setup and 0 hold violations, hold WS +0.047 ns. Sign-off SDC disables only the latch D→Q arc, backed by the write interlock (proved: `formal/`, see below) |
+| The GDS passes Tiny Tapeout precheck | ✅ | CI `precheck` in runs 53238902089 and 53254480459 |
+| Gate-level netlist passes the chip test | ✅ (zero delay, one test) | CI `gl_test`: `test/test.py` loads both engines over the UART loader on the routed netlist, both transmit UART, decoded independently of the model. No SDF; SPI and I2C are not run at gate level |
+| Random programs on the routed netlist match the RTL every clock | 🟡 in progress | `gl/lockstep` (branch exp/gl-lockstep): routed netlist and RTL top side by side; results pending |
 
 ## ISA, assembler, model
 
@@ -43,12 +42,22 @@ Last updated: 2027-01-02 (mutation campaign rerun on the final RTL).
 | Claim | Status | Evidence |
 |---|---|---|
 | The ISA is really single-source (nothing hard-codes an encoding) | ✅ | `tests/test_isa_shuffle.py`: opcodes, enums and field positions randomly renumbered, everything regenerated, full suite passes; found and fixed 2 hidden hard-codings and 1 model crash |
-| Engine RTL matches the model cycle for cycle | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/engine`: every register, FIFO and pin compared each clock; 200 random programs x 300 clocks + 2100 more seeds, 0 mismatches; flop and latch imem |
-| Line unit RTL matches the model | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/line`: 2,008,000 random clocks, 0 mismatches; CRC vs zlib/USB values |
-| Loader protocol works and rejects bad packets | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/loader`: 13 tests incl. bad CRC, resync, ±4% baud, duplicate suppression |
-| Random programs: model ≡ RTL ≡ gate-level netlist | 🟡 model ≡ RTL | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
-| Per-opcode formal checks and timing contract (SymbiYosys) | ⬜ | planned |
+| Engine RTL matches the model cycle for cycle | ✅ | `test/unit/engine`: every register, FIFO and pin compared each clock; 200 random programs x 300 clocks + 2100 more seeds, 0 mismatches; flop and latch imem |
+| Line unit RTL matches the model | ✅ | `test/unit/line`: 2,008,000 random clocks, 0 mismatches; CRC vs zlib/USB values |
+| Loader protocol works and rejects bad packets | ✅ | `test/unit/loader`: 13 tests incl. bad CRC, resync, ±4% baud, duplicate suppression |
+| Random programs: model ≡ RTL ≡ gate-level netlist | ✅ model ≡ RTL; 🟡 gate level (see chip flow) | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
+| Per-opcode formal checks and timing contract (SymbiYosys) | 🟡 proved locally, not a CI job | [docs/formal.md](formal.md): on the unmodified RTL e3b121f, 35 of 36 properties proved unbounded (k-induction), 1 bounded (loader UART RX, depth 64): every opcode, delay/clkdiv/WAITT timing, write interlock, both imem types, loader CRC/commit, line-unit encoders. 12/12 planted RTL bugs give counterexamples. Limits in the doc. Reproduce: `python3 formal/run_all.py` (about 5 min) |
 | Mutation score of the RTL test suite | 🟡 measured, not a CI job | [docs/mutation.md](mutation.md): on the final RTL `e3b121f`, 2568 source mutants of all six RTL files against the CI `rtl` suites; 56 proven equivalent (ABC `dprove`) and excluded, 0 compile errors; score **98.41 %** (97.17 % without the reset-rule-only kills), up from 98.29 % before the 2 lockstep tests (and one extended reset check) this run added; all 40 survivors explained. Previous run on `exp/freeze`: 2488 mutants, 98.27 %. Reproduce: `tools/mutate/campaign.sh` |
+
+## PIO census (third-party programs)
+
+| Claim | Status | Evidence |
+|---|---|---|
+| Public PIO programs translate unmodified | 🟡 measured, not a CI job | `tools/census_audit.py`: 6294 of 7321 valid programs (86.0 %) by normalized text; 5760 of 6749 (85.3 %) by machine code. Instruction-level only: see the real-time row |
+| Translated programs behave like PIO clock for clock | 🟡 measured, not a CI job | same script: 4426 of 7321 (60.5 %) match the reference with observable activity and every instruction retired; 91.6 % of instructions retired overall. The reference `tools/pio_ref.py` is ours and has not been checked against silicon (kit: branch exp/pico-check) |
+| The co-simulation catches translator bugs | 🟡 measured, not a CI job | `tools/census_mutants.py`: 11/11 planted translator bugs caught; 1761 of 1782 programs whose behaviour a bug changes are flagged |
+| Translated programs meet their intended speed at 45 MHz | 🟡 measured, mostly unknown | `tools/census_realtime.py`: intended rate known for 1116 of 6294; of those 300 meet it (1 % rate error, timing preserved), 265 need more than 45 MHz, 467 fail on the integer divider |
+| Every translated census program runs on the RTL as on the model | 🟡 rerun in progress | `pio_census.py rtl --all` on the final RTL; the committed census/rtl_all.json predates the final RTL |
 
 ## Real hardware
 

@@ -56,6 +56,38 @@ def test_ref_encoding_known_vectors():
     assert R.assemble(src, "squarewave").words == [0xE081, 0xE101, 0xE000, 0x0001]
 
 
+def test_ref_assembler_pioasm_grammar_and_quirks():
+    # expected words from the official pioasm 2.3.1 (`pioasm -v 1 -o json`, 17th JSON bit dropped)
+    src = """
+.define public K (1 + 2 & 3)   ; pioasm precedence: & binds tighter than +, so K = 3
+.program quirks
+    SET X 7                    /* no comma, upper case
+                                  multi-line comment */
+    jmp x != y, later
+    set y, K [1]
+    wait 1 irq 1 side 0 [9]    // side without .side_set: pioasm sets bit 12 (= delay 25)
+    mov x, ~ null
+    .wrap_target
+later:
+    set pindirs, ((::0x7FFFFFFE - 1) & 31)
+    jmp (end_ & 7 * 2 - 7 / -2 + -10)
+end_:
+    in pins 1
+    .wrap
+.program gpio_hi
+.pio_version 1
+    wait 0 gpio 40
+    wait 1 jmppin + 2
+    irq next set 3
+    wait 1 irq prev, 2
+"""
+    p = R.assemble(src, "quirks")
+    assert p.words == [0xE027, 0x00A5, 0xE143, 0x39C1, 0xA02B, 0xE09E, 0x0007, 0x4001]
+    assert (p.wrap_target, p.wrap, p.defines["K"], p.side_bits, p.side_opt) == (5, 7, 3, 0, False)
+    p = R.assemble(src, "gpio_hi")
+    assert p.words == [0x2008, 0x20E2, 0xC01B, 0x20CA] and p.used_gpio_ranges == 4
+
+
 def _ref_run(src, cfg, cycles, tx=(), pre=()):
     blk = R.PioBlock()
     prog = R.assemble(src)
@@ -112,9 +144,40 @@ def test_translate_side_opt_delay_define_wrap():
     assert tr.kairos_words == 2
 
 
+def test_translate_pioasm_syntax_variants():
+    # spellings official pioasm accepts: optional operand commas, tabs, blanks inside jmp conditions, `~` for
+    # `!`, `sideset` for `side`, multi-line block comments, `.side_set n optional`, `.pio_version rp2040`,
+    # no blank in `jmp!osre`, a WAIT polarity given as an expression
+    src = (".pio_version rp2040\n.program p\n.side_set 1 optional\n/* a\n block */\n"
+           ".define LOW 0\nl:\tset\tx 3\tsideset 1\n mov y ~ null\n jmp x != y l\n jmp ~ x l\n jmp x -- l\n"
+           " in pins 1\n jmp!osre l\n wait LOW pin 0\n")
+    tr = P.translate(src, "p", P.SmSetup(in_base=16, sideset_base=8))
+    assert tr.ok, tr.unsupported
+    for want in ("set x, 3 side 1", "mov y, ~null", "jmp x!=y, l", "jmp !x, l", "jmp x--, l", "in pins, 1",
+                 "jmp !osre, l", "wait low ui0"):
+        assert want in tr.kasm, want
+
+
 def test_translate_non_opt_side_set_defaults_to_zero():
     tr = _tr("nop side 1\n nop", header=".side_set 1")
     assert "nop side 0" in tr.kasm
+
+
+def test_translate_side_without_side_set_is_delay_bit_4():
+    # pioasm sets bit 12 for `side 0` without `.side_set`; with side-set count 0 the SM reads it as delay bit 4
+    src = ".program t\n nop side 0 [9]\n set pins, 1 side 0 [20]\n nop side 0\n nop [3]\n"
+    assert [(w >> 8) & 31 for w in R.assemble(src, "t").words] == [25, 20, 16, 3]
+    tr = _tr(src.split("\n", 1)[1])
+    assert tr.ok and tr.timing_preserved
+    assert "nop [25]" in tr.kasm and "set pins, 1 [20]" in tr.kasm and "nop [16]" in tr.kasm
+    assert "nop [3]" in tr.kasm and ".side_set" not in tr.kasm
+    assert not any(" side " in ln.split(";")[0] for ln in tr.kasm.splitlines())
+    assert sum("without `.side_set`" in n for n in tr.notes) == 3
+    # an explicit `.side_set 0` is not optional: pioasm leaves bit 12 clear and the delay is as written
+    src0 = ".program t\n.side_set 0\n nop side 0 [9]\n"
+    assert (R.assemble(src0, "t").words[0] >> 8) & 31 == 9
+    tr0 = _tr(src0.split("\n", 1)[1])
+    assert "nop [9]" in tr0.kasm and not any("without `.side_set`" in n for n in tr0.notes)
 
 
 def test_translate_jmp_pin_and_wait_pin_are_static():

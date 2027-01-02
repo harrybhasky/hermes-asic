@@ -1,0 +1,511 @@
+{
+ "cycles": 3000,
+ "make_rc": 0,
+ "pass": 30,
+ "programs": 30,
+ "sample": [
+  {
+   "features": [
+    "in_pins",
+    "irq",
+    "out_dirs",
+    "out_pins",
+    "set_dirs",
+    "set_pins",
+    "size<16"
+   ],
+   "key": "2cf4c51d09a082c51e68",
+   "name": "ds1302_read",
+   "rep": {
+    "commit": "b0688da89f2fe46c1d0f1ac0e7b10bdb82f5874d",
+    "path": "C/ds1302_freertos/ds1302.pio",
+    "repo": "yagi-tan/sample-work"
+   },
+   "rtl": "pass",
+   "tier_b": "exact"
+  },
+  {
+   "features": [
+    "autopull",
+    "in_pins",
+    "jmp",
+    "out_pins",
+    "size>=16",
+    "wait_gpio"
+   ],
+   "key": "a5b848232c11f2f291ff",
+   "name": "isa_bus",
+   "rep": {
+    "commit": "16f869c22ff70eb141e3053b554cab4c9432b7dc",
+    "path": "hw_lib/isa_dma.pio",
+    "repo": "korneliuszo/picopocket-hw"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "mov_pins_src",
+    "size<16"
+   ],
+   "key": "631a3a79fd466c262309",
+   "name": "afe_capture_565",
+   "rep": {
+    "commit": "673bb73f74be2c6b1acb539a51c82f49fc28eb1c",
+    "path": "src/rgbScan/wm8213Afe.pio",
+    "repo": "mlorenzati/pico-rgb2hdmi"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)"
+  },
+  {
+   "features": [
+    "autopull",
+    "expanded",
+    "in_pins",
+    "jmp",
+    "size>=16"
+   ],
+   "key": "f420b9936e87ef13735e",
+   "name": "gcn_comm",
+   "rep": {
+    "commit": "357fb2cde28349d358db9b56dbf46900bc15a634",
+    "path": "Code/Adapter/gcn_comm.pio",
+    "repo": "humanHardDrive/Gamecube-Controller-Wireless-Adapter"
+   },
+   "rtl": "pass",
+   "tier_b": "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "size>=16"
+   ],
+   "key": "88ef6532f5b0e05199c7",
+   "name": "miolink_rev_a_swd_seq_in",
+   "rep": {
+    "commit": "358438abc3601673212aa1cbc1790c4ed2e6d343",
+    "path": "firmware/source/bmp/pio/pio_swd_miolink_rev_a.pio",
+    "repo": "Misaka0x2730/MioLink"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch after random data jumped outside the program (OUT/MOV PC)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "mov_pins_src",
+    "size<16"
+   ],
+   "key": "4154f80c8428e25c8fc9",
+   "name": "memoryBus",
+   "rep": {
+    "commit": "b66b57397b0b00c770bc61cea302a83238a674af",
+    "path": "firmware/memory-bus.pio",
+    "repo": "Staacks/gbinterceptor"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch in a program that reads uo/loader pins through a wide pin read (MOV x, PINS; by design)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "irq",
+    "mov_pins_src",
+    "size<16"
+   ],
+   "key": "bf04bff5da939ca0f21f",
+   "name": "isosnoop",
+   "rep": {
+    "commit": "13ef81a798e142603bf4c08577e6c8510c513893",
+    "path": "context/isosnooper-experiments/isosnoop.pio",
+    "repo": "clowrey/S3XY-BMS"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4)"
+  },
+  {
+   "features": [
+    "autopull",
+    "expanded",
+    "in_pins",
+    "out_pins",
+    "size<16"
+   ],
+   "key": "f6736998a29cbbb5d323",
+   "name": "spi_cpha1_cs",
+   "rep": {
+    "commit": "685493158a87474b1f73c4983629036957671ed3",
+    "path": "pio/spi/spi.pio",
+    "repo": "100askTeam/pico-100ask-examples"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch, explained by a translator-flagged timing difference"
+  },
+  {
+   "features": [
+    "irq",
+    "out_pins",
+    "size<16"
+   ],
+   "key": "1ace92cb788808d2346d",
+   "name": "rgb_x4_1bpp_4x",
+   "rep": {
+    "commit": "d0dea092f184facc726469cc38867f8350e26776",
+    "path": "pios/rgb/x4/1bpp/rgb_x4_1bpp_4x.pio",
+    "repo": "DjokiTheKing/MyVGA_lib"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch, not explained by any flagged difference"
+  },
+  {
+   "features": [
+    "jmp",
+    "size<16"
+   ],
+   "key": "2813ae3961942fb39b5e",
+   "name": "pwm",
+   "rep": {
+    "commit": "b5f80c43b2ebb9c3b25ca5a9fa0b53924fbb31b9",
+    "path": "pwm.pio",
+    "repo": "fasaxc/pico-bldc"
+   },
+   "rtl": "pass",
+   "tier_b": "exact"
+  },
+  {
+   "features": [
+    "autopull",
+    "out_pins",
+    "size<16"
+   ],
+   "key": "079397a0c1084a89b8e9",
+   "name": "audio_i2s_32_out",
+   "rep": {
+    "commit": "704ed6e8c507cdb076836bb62ce59277cecfa7aa",
+    "path": "pio/audio_i2s_32_out.pio",
+    "repo": "rpf16rj/usb_sound_card_with_pico-master"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "jmp",
+    "size>=16",
+    "wait_gpio"
+   ],
+   "key": "a7f0e0637bb1e73492ed",
+   "name": "bus_write_deluxe",
+   "rep": {
+    "commit": "d0fc1b5ff8985aae44785b329656b97cd2c24a64",
+    "path": "src/bus_io.pio",
+    "repo": "MZPico/MZPico-firmware"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)"
+  },
+  {
+   "features": [
+    "autopull",
+    "size<16"
+   ],
+   "key": "b5e024a9ebdc1d50465f",
+   "name": "ws2812",
+   "rep": {
+    "commit": "51fa8025c568759475ad2c88437f43f20c0e42f7",
+    "path": "src/Pico/pio_ws2812/ws2812.pio",
+    "repo": "zygurt/MIDI-Wind-Controller"
+   },
+   "rtl": "pass",
+   "tier_b": "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)"
+  },
+  {
+   "features": [
+    "set_dirs",
+    "set_pins",
+    "size>=16"
+   ],
+   "key": "fd2712f11cb50965e01d",
+   "name": "miolink_rev_b_swd_turnaround_float_to_drive",
+   "rep": {
+    "commit": "358438abc3601673212aa1cbc1790c4ed2e6d343",
+    "path": "firmware/source/bmp/pio/pio_swd_miolink_rev_b.pio",
+    "repo": "Misaka0x2730/MioLink"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch after random data jumped outside the program (OUT/MOV PC)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "mov_pins_src",
+    "size<16"
+   ],
+   "key": "9c1aae1dc5d967311d24",
+   "name": "adc_sampler",
+   "rep": {
+    "commit": "007519f420c8cb203eae83cb9e3ce1caff7647ea",
+    "path": "pio/adc_sampler.pio",
+    "repo": "DWestbury-PP/pico_spec_analyzer"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch in a program that reads uo/loader pins through a wide pin read (MOV x, PINS; by design)"
+  },
+  {
+   "features": [
+    "irq",
+    "out_pins",
+    "set_pins",
+    "size>=16"
+   ],
+   "key": "d0cc187ee8efe8c414ed",
+   "name": "ps_128_ctrl",
+   "rep": {
+    "commit": "25fc85a9b991c4c7eb015842463a05c6bb8e78f0",
+    "path": "ps_hub75_128.pio",
+    "repo": "pitschu/RP2040matrix-v2"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4)"
+  },
+  {
+   "features": [
+    "autopull",
+    "expanded",
+    "irq",
+    "jmp",
+    "set_pins",
+    "size>=16"
+   ],
+   "key": "19ba163e3d707b8bf4ae",
+   "name": "calibration",
+   "rep": {
+    "commit": "61166b7e34c1135b63fa2b14600c221832e805e0",
+    "path": "SW/ms.pio",
+    "repo": "NNNILabs/Multislope-3I"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch, explained by a translator-flagged timing difference"
+  },
+  {
+   "features": [
+    "jmp",
+    "size<16"
+   ],
+   "key": "68d0c56d08233d5dae69",
+   "name": "tansi_stamp",
+   "rep": {
+    "commit": "2917c6759575cadaab1407e83300ee241cdc6473",
+    "path": "lib/tansi_rev1/pio/tansi_engine.pio",
+    "repo": "toshok/tansi"
+   },
+   "rtl": "pass",
+   "tier_b": "exact"
+  },
+  {
+   "features": [
+    "autopull",
+    "out_dirs",
+    "out_pins",
+    "size<16"
+   ],
+   "key": "6fcc762c80b4ba684aa5",
+   "name": "crt",
+   "rep": {
+    "commit": "273177e255cc799e5b638422ca5418d47da2e889",
+    "path": "fw/src/video/crt.pio",
+    "repo": "MartinezTorres/jlpicart"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "size<16"
+   ],
+   "key": "db652fbfd537b3cd1f20",
+   "name": "pio_tdm_in",
+   "rep": {
+    "commit": "ffd89d519ba62c17e54386492ec5d4204f191cf7",
+    "path": "microPAM_V3/tools/pio_tdm_in.pio",
+    "repo": "WMXZ-EU/microPAM"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)"
+  },
+  {
+   "features": [
+    "autopull",
+    "size<16"
+   ],
+   "key": "cb941e7dd9af1b135243",
+   "name": "manchester_tx",
+   "rep": {
+    "commit": "6d29da32a9b4abfe241e1c257aa030796a3a50c7",
+    "path": "pico-examples/pio/manchester_encoding/manchester_encoding.pio",
+    "repo": "0xheaptrace/RVU_PQC_Research"
+   },
+   "rtl": "pass",
+   "tier_b": "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)"
+  },
+  {
+   "features": [
+    "jmp",
+    "set_pins",
+    "size>=16"
+   ],
+   "key": "e8bf1ef73d4a67c4bf1c",
+   "name": "vote",
+   "rep": {
+    "commit": "85e05c86bf2a0789aac0328f0d33286ae5e7eb01",
+    "path": "verif/heldout/runs5/philips_aj3650/philips_aj3650.pio",
+    "repo": "Tor1121/mimic"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch after random data jumped outside the program (OUT/MOV PC)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "irq",
+    "mov_pins_src",
+    "out_dirs",
+    "out_pins",
+    "set_pins",
+    "size<16",
+    "wait_gpio"
+   ],
+   "key": "86c8dba2978ba8a3038f",
+   "name": "xdir",
+   "rep": {
+    "commit": "9cebcc494d04560b291bc9f8bce5723ccc0b402c",
+    "path": "src/firmware/oric/ula.pio",
+    "repo": "sodiumlb/ocula-pivic-firmware"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch in a program that reads uo/loader pins through a wide pin read (MOV x, PINS; by design)"
+  },
+  {
+   "features": [
+    "in_pins",
+    "mov_pins_src",
+    "size>=16"
+   ],
+   "key": "92e184c19c14f6b1b781",
+   "name": "maple_rx",
+   "rep": {
+    "commit": "a64c64be6606d27a396b626bfdc55779abae66c2",
+    "path": "src/maple_rx.pio",
+    "repo": "cluoma/dreamwave"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4)"
+  },
+  {
+   "features": [
+    "autopull",
+    "expanded",
+    "irq",
+    "set_dirs",
+    "set_pins",
+    "size>=16"
+   ],
+   "key": "749e60ccbadacb97506f",
+   "name": "usb_tx_ls",
+   "rep": {
+    "commit": "7883aa73b0db4e688bca1134064202abb5fdb35d",
+    "path": "pio-usb/src/usb_tx.pio",
+    "repo": "416rehman/rp2350-mouse-proxy"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch, explained by a translator-flagged timing difference"
+  },
+  {
+   "features": [
+    "in_pins",
+    "jmp",
+    "size<16",
+    "wait_gpio"
+   ],
+   "key": "93ae91a62b49498a60ec",
+   "name": "EGA640x350_PosHSync_delay10_offset22",
+   "rep": {
+    "commit": "d3e34b9c40514d1e6fc93b8dd48be4eb0e5ad04d",
+    "path": "firmware/src/Pio/EGA640x350_PosHSync_delay10_offset22.pio",
+    "repo": "scrapcomputing/MCEBlaster"
+   },
+   "rtl": "pass",
+   "tier_b": "exact"
+  },
+  {
+   "features": [
+    "autopull",
+    "out_pins",
+    "size<16"
+   ],
+   "key": "9b2a33987d1626aaec8f",
+   "name": "sk9822_mini",
+   "rep": {
+    "commit": "01f3e68a60ca5c616b7cc4c0990847a0f1675f45",
+    "path": "src/sk9822.pio",
+    "repo": "denisgav/microphone-array-library-for-pico"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "features": [
+    "out_pins",
+    "size<16"
+   ],
+   "key": "95adbfb2142c452115ef",
+   "name": "out7seg",
+   "rep": {
+    "commit": "3c63a058a8c670923b29da0113f1360415f535ba",
+    "path": "out7seg.pio",
+    "repo": "bwilford/Pico_PL_ToneCard_Code"
+   },
+   "rtl": "pass",
+   "tier_b": "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)"
+  },
+  {
+   "features": [
+    "autopull",
+    "irq",
+    "out_pins",
+    "set_pins",
+    "size<16"
+   ],
+   "key": "d84ba1624bd35305d44c",
+   "name": "rgb",
+   "rep": {
+    "commit": "479465f023b1fe3dc6b730a19d07e1ad57291fb9",
+    "path": "Battle/rgb.pio",
+    "repo": "Czzzle/ECE5760_UDP"
+   },
+   "rtl": "pass",
+   "tier_b": "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)"
+  },
+  {
+   "features": [
+    "autopull",
+    "out_pins",
+    "size>=16"
+   ],
+   "key": "343a574562df1ffb695d",
+   "name": "gdp_sync",
+   "rep": {
+    "commit": "5987584ebf4c7016166e7730e1217916088747c8",
+    "path": "gdp.pio",
+    "repo": "okayserh/GDPico64"
+   },
+   "rtl": "pass",
+   "tier_b": "mismatch after random data jumped outside the program (OUT/MOV PC)"
+  }
+ ],
+ "seconds": 10
+}

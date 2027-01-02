@@ -70,6 +70,11 @@ class PioSyntaxError(Exception):
     pass
 
 
+_BINOPS = {"|": lambda a, b: a | b, "^": lambda a, b: a ^ b, "&": lambda a, b: a & b, "<<": lambda a, b: a << b,
+           ">>": lambda a, b: a >> b, "+": lambda a, b: a + b, "-": lambda a, b: a - b, "*": lambda a, b: a * b,
+           "/": lambda a, b: abs(a) // abs(b) * (1 if (a < 0) == (b < 0) else -1)}   # C: truncate toward 0
+
+
 def _expr(s, sym):
     toks = re.findall(r"0x[0-9a-fA-F]+|0b[01]+|\d+|[A-Za-z_]\w*|<<|>>|::|[-+*/()|&^~]", s)
     if re.sub(r"\s+", "", s) != "".join(toks):
@@ -108,8 +113,7 @@ def _expr(s, sym):
         while i[0] < len(toks) and toks[i[0]] in levels[lv]:
             op = nxt()
             r = binary(lv + 1)
-            v = {"|": v | r, "^": v ^ r, "&": v & r, "<<": v << r, ">>": v >> r, "+": v + r, "-": v - r,
-                 "*": v * r, "/": v // r}[op]
+            v = _BINOPS[op](v, r)      # evaluate only the operator used (`x + 0` must not divide by 0)
         return v
 
     v = binary(0)
@@ -140,6 +144,7 @@ class PioSource:
     side_bits: int = 0
     side_opt: bool = False
     side_pindirs: bool = False
+    side_set_given: bool = False   # a `.side_set` directive is present (even `.side_set 0`)
     wrap_target: int = None
     wrap: int = None
     version: int = 0
@@ -151,19 +156,38 @@ def programs_in(src):
     return re.findall(r"^\s*\.program\s+(\S+)", src, re.M)
 
 
+def _canon_args(op, a):
+    """Operand text in the canonical spelling the translator expects. pioasm makes the comma between
+    operands optional and allows blanks inside `x != y`, `x --`, `! x`, and `~` for `!`."""
+    if op in ("in", "out", "set", "mov") and a and "," not in a:
+        parts = re.split(r"\s+", a, maxsplit=1)
+        if len(parts) == 2:
+            a = parts[0] + ", " + parts[1]
+    if op == "jmp":
+        a = re.sub(r"\s*!=\s*", "!=", a)
+        a = re.sub(r"(^|\s)[!~]\s*(?=\w)", r"\1!", a)
+        a = re.sub(r"\b([xyXY])\s+--", r"\1--", a)
+    return a
+
+
 def parse(src, program=None):
     """Parse one program of a pioasm file."""
-    out, skip = [], False
+    out, skip, kept = [], False, []
     for n, raw in enumerate(src.splitlines(), 1):
         st = raw.strip()
         if re.match(r"^%\s*[\w-]+\s*\{", st):
             skip = True
+            kept.append("")
             continue
         if skip:
             skip = not st.startswith("%}")
+            kept.append("")
             continue
-        st = re.sub(r"/\*.*?\*/", "", st)
-        st = st.split("//", 1)[0].split(";", 1)[0].strip()
+        kept.append(raw)
+    # block comments may span lines (pioasm accepts that); keep the line numbering
+    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), "\n".join(kept), flags=re.S)
+    for n, raw in enumerate(text.split("\n"), 1):
+        st = raw.split("//", 1)[0].split(";", 1)[0].strip()
         if st:
             out.append((n, st))
     names = [s.split()[1] for _, s in out if s.lower().startswith(".program")]
@@ -209,7 +233,8 @@ def parse(src, program=None):
             args = s.split()[1:]
             if d[0] == ".side_set":
                 ps.side_bits = _expr(args[0], sym)
-                ps.side_opt = "opt" in d[2:]
+                ps.side_set_given = True
+                ps.side_opt = "opt" in d[2:] or "optional" in d[2:]
                 ps.side_pindirs = "pindirs" in d[2:]
             elif d[0] == ".origin":
                 ps.origin = _expr(" ".join(args), sym)
@@ -218,7 +243,11 @@ def parse(src, program=None):
             elif d[0] == ".wrap":
                 ps.wrap = len(ps.instrs) - 1
             elif d[0] == ".pio_version":
-                ps.version = _expr(args[0], sym)
+                try:
+                    ps.version = {"rp2040": 0, "rp2350": 1}.get(args[0].lower()) if args[0].lower() in (
+                        "rp2040", "rp2350") else _expr(args[0], sym)
+                except PioSyntaxError:      # informational only; the instructions decide what is supported
+                    ps.version = 1
             elif d[0] in (".in", ".out", ".set"):
                 ps.v1_shift[d[0][1:]] = d[1:]
             elif d[0] == ".clock_div":
@@ -232,16 +261,20 @@ def parse(src, program=None):
             continue
         side = delay = None
         body = s
-        m = re.search(r"\[([^\]]*)\]", body)
+        m = re.search(r"(?<!rxfifo)\[([^\]]*)\]", body, re.I)      # not the rxfifo[i] operand (RP2350)
         if m:
             delay = m.group(1).strip()
             body = (body[:m.start()] + " " + body[m.end():]).strip()
-        m = re.search(r"\bside\s+(.+)$", body, re.I)
+        m = re.search(r"\b(?:side|sideset|side_set)\s+(.+)$", body, re.I)
         if m:
             side = m.group(1).strip()
             body = body[:m.start()].strip()
-        op, _, rest = body.partition(" ")
-        ps.instrs.append(PioInstr(n, s, op.lower(), rest.strip(), side, delay, len(ps.instrs)))
+        op, rest = (re.split(r"\s+", body, maxsplit=1) + [""])[:2]
+        m = re.match(r"(?i)(jmp|wait|mov|in|out|set|irq|push|pull)([!~,].*)$", op)
+        if m:                  # pioasm's lexer needs no blank between the mnemonic and `!x`, `~x`, `,`
+            op, rest = m.group(1), (m.group(2).lstrip(",") + " " + rest).strip()
+        ps.instrs.append(PioInstr(n, s, op.lower(), _canon_args(op.lower(), rest.strip()), side, delay,
+                                  len(ps.instrs)))
     ps.defines.update({k: v for k, v in sym.items() if k not in ps.labels})
     ps._sym = sym
     return ps
@@ -335,6 +368,19 @@ class _Ctx:
         return lab
 
 
+def _phantom_side(ps, ins):
+    """`side N` in a program without any `.side_set`: pioasm accepts it (its side-set state defaults to
+    "optional") and sets the side-set enable bit, bit 12. With side-set count 0 the SM reads that bit as delay
+    bit 4. An explicit `.side_set 0` is not optional, so pioasm leaves bit 12 alone there."""
+    return ins.side is not None and not ps.side_set_given
+
+
+def _delay(ctx, ins):
+    """The delay the SM executes: the written delay, with bit 4 forced on by a phantom `side` (see above)."""
+    d = ctx.ev(ins.delay) if ins.delay else 0
+    return d | 0x10 if _phantom_side(ctx.ps, ins) else d
+
+
 def _suffix(ctx, ins, side_override=None, delay_override=None):
     ps = ctx.ps
     side = None
@@ -344,7 +390,7 @@ def _suffix(ctx, ins, side_override=None, delay_override=None):
         side = ctx.ev(ins.side)
     elif ps.side_bits and not ps.side_opt:
         side = 0      # pioasm rejects this; the hardware would apply side value 0
-    delay = delay_override if delay_override is not None else (ctx.ev(ins.delay) if ins.delay else 0)
+    delay = delay_override if delay_override is not None else _delay(ctx, ins)
     st = ctx.s
     if side is not None and st.out_inverted and st.sideset_base is not None and not ps.side_pindirs:
         side ^= sum(1 << i for i in range(ps.side_bits) if (st.sideset_base + i) % 32 in st.out_inverted)
@@ -388,7 +434,7 @@ def _translate_one(ctx, ins):
                 return "timing", [f"jmp pin {ctx.pin(s.jmp_pin)}, {tgt}" + sfx], note
             return "exact", [f"jmp pin {ctx.pin(s.jmp_pin)}, {tgt}" + sfx], note
         if cond == "!osre" and s.autopull:
-            d = ctx.ev(ins.delay) if ins.delay else 0
+            d = _delay(ctx, ins)
             s1 = _suffix(ctx, ins, delay_override=0)
             return ("expanded", [f"jmp !osre, {tgt}" + s1, f"jmp fifo_avail, {tgt}" + sfx],
                     "with autopull, PIO refills an empty OSR in the background so !OSRE is also true when the "
@@ -402,8 +448,8 @@ def _translate_one(ctx, ins):
     if op == "wait":
         w = a.replace(",", " ").split()
         pol = 1
-        if w and w[0].isdigit():
-            pol = int(w[0])
+        if w and w[0].lower() not in ("gpio", "pin", "irq", "jmppin"):
+            pol = ctx.ev(w[0]) & 1          # pioasm: the polarity is any expression (often a .define)
             w = w[1:]
         src = w[0].lower()
         lvl = "high" if pol else "low"
@@ -581,6 +627,8 @@ def translate(src, program=None, setup=None, name=None):
         tr.notes.append(f"FIFO join ({s.fifo_join}) not available: Kairos FIFOs are 4 deep (no effect on the "
                         "pin waveform while the host keeps up)")
     div = ps.clock_div or s.clkdiv
+    if round(div) > 0xFFFF:
+        tr.unsupported.append(f"clkdiv {div}: the Kairos divider is 16 bits (max 65535)")
     if div != int(div):
         tr.timing_notes.append(f"fractional clkdiv {div} rounded to {round(div)} (Kairos divider is integer)")
     od_pins = sorted(set(s.oe_inverted))
@@ -604,6 +652,12 @@ def translate(src, program=None, setup=None, name=None):
     expanded_before_computed = False
     for ins in ps.instrs:
         kind, lines, note = _translate_one(ctx, ins)
+        if _phantom_side(ps, ins) and kind != "unsupported":
+            d = ctx.ev(ins.delay) if ins.delay else 0
+            eff = f"the delay is {d | 0x10}, not {d}" if not d & 0x10 else f"the delay stays {d} (bit 4 is set)"
+            tr.notes.append(f"line {ins.line} `{ins.text}`: `side` without `.side_set`. pioasm sets bit 12, which "
+                            f"the SM reads as delay bit 4, so {eff}, and no pin changes; translated as the "
+                            "hardware runs it")
         if ins.op == "mov":
             a = [x.strip().lower() for x in ins.args.split(",")]
             if len(a) == 2:
@@ -683,7 +737,17 @@ def translate(src, program=None, setup=None, name=None):
         if kind == "unsupported":
             tr.unsupported.append(f"init `{init}`: {note}")
         pro.extend(lines)
-    if pro or entry_addr != 0:
+    pad = None
+    if computed and origin and len(pro) + 1 <= origin:
+        # `.origin n` with a computed jump: the n padding words below the program are free, so the prologue
+        # (C-side init, then a jump to the entry point) lives there and every instruction keeps its address
+        ent_lab = next((ctx.label(k) for k, v in ps.labels.items() if v == entry_addr), None)
+        if ent_lab is None:
+            ent_lab = f"A{entry_addr}"
+            ctx.extra_addr_labels.add(entry_addr)
+        pro = pro + [f"jmp {ent_lab}"]
+        pad = pro + [f"jmp {ent_lab}    ; .origin padding"] * (origin - len(pro))
+    elif pro or entry_addr != 0:
         if computed:
             tr.unsupported.append("computed jump (OUT/MOV PC) needs every instruction at its PIO address, but "
                                   "Kairos always starts at PC 0 and this program needs "
@@ -722,11 +786,12 @@ def translate(src, program=None, setup=None, name=None):
         out.append(f".clkdiv {int(round(div))}")
     if od_pins:
         out.append(".od " + ", ".join(ctx.pin(p) for p in od_pins))
-    if pro:
+    if pad is not None:
+        out.append("; --- prologue in the .origin padding: C-side init and start address")
+        out.extend("    " + p for p in pad)
+    elif pro:
         out.append("; --- prologue: C-side init (pio_sm_set_pins / pio_sm_exec / start address)")
         out.extend("    " + p for p in pro)
-    if computed and origin:
-        out.extend(["    jmp 0    ; .origin padding"] * origin)
     inv_labels = {}
     for k, v in ps.labels.items():
         inv_labels.setdefault(v, []).append(ctx.label(k))

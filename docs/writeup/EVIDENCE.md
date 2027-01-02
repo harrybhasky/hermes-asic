@@ -2,7 +2,7 @@
 
 # Evidence index
 
-Every number in the write-up comes from one of these keys. 193 of 199 keys are filled; the rest are PENDING until their evidence file exists. `python tools/render_claims.py --list` prints the same table with the reason for each pending key.
+Every number in the write-up comes from one of these keys. 203 of 209 keys are filled; the rest are PENDING until their evidence file exists. `python tools/render_claims.py --list` prints the same table with the reason for each pending key.
 
 | Key | Value | Status | Source |
 |---|---|---|---|
@@ -95,9 +95,19 @@ Every number in the write-up comes from one of these keys. 193 of 199 keys are f
 | `gds.run` | 53238902089 | filled | `gds/metrics.json` |
 | `gds.setup_vios` | 0 | filled | `gds/metrics.json` |
 | `gds.util_pct` | 46.7 % | filled | `gds/metrics.json` |
-| `gl.passed` | 1 | filled | `gl/results.json` |
+| `gl.clocks` | 212,866,074 | filled | `gl/results.json` |
+| `gl.internal_nets` | 6,460 | filled | `gl/results.json` |
+| `gl.mut_detected` | 2 | filled | `gl/results.json` |
+| `gl.mut_total` | 2 | filled | `gl/results.json` |
+| `gl.passed` | 220 | filled | `gl/results.json` |
 | `gl.run` | 53238902089 | filled | `gl/results.json` |
-| `gl.total` | 1 | filled | `gl/results.json` |
+| `gl.sdf_slow_passed` | 2 | filled | `gl/results.json` |
+| `gl.sdf_slow_total` | 2 | filled | `gl/results.json` |
+| `gl.sdf_typ_passed` | 4 | filled | `gl/results.json` |
+| `gl.sdf_typ_total` | 4 | filled | `gl/results.json` |
+| `gl.total` | 220 | filled | `gl/results.json` |
+| `gl.tt_passed` | 1 | filled | `gl/results.json` |
+| `gl.tt_total` | 1 | filled | `gl/results.json` |
 | `heldout.commit_date` | 2027-01-01 | filled | `heldout/COMMITMENT.md` |
 | `heldout.drand_round` | 35434612 | filled | `heldout/draw.py` |
 | `heldout.drand_time` | 2027-01-05 00:00:00 UTC | filled | `heldout/COMMITMENT.md` |

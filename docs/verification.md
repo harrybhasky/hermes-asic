@@ -14,7 +14,7 @@ Last updated: 2027-01-02 (45 MHz sign-off, formal, census audit).
 | Timing closes at 45 MHz at the slow corner | ✅ | same runs: fmax slow / typ / fast 45.72 / 73.12 / 110.67 MHz, 0 setup and 0 hold violations, hold WS +0.047 ns. Sign-off SDC disables only the latch D→Q arc, backed by the write interlock (proved: `formal/`, see below) |
 | The GDS passes Tiny Tapeout precheck | ✅ | CI `precheck` in runs 53238902089 and 53254480459 |
 | Gate-level netlist passes the chip test | ✅ (zero delay, one test) | CI `gl_test`: `test/test.py` loads both engines over the UART loader on the routed netlist, both transmit UART, decoded independently of the model. No SDF; SPI and I2C are not run at gate level |
-| Random programs on the routed netlist match the RTL every clock | 🟡 in progress | `gl/lockstep` (branch exp/gl-lockstep): routed netlist and RTL top side by side; results pending |
+| Random programs on the routed netlist match the RTL every clock | 🟡 measured, not a CI job | [docs/gate-level.md](gate-level.md): 220 of 220 zero-delay cases (212,866,074 clocks; pins strict plus 6460 internal nets), SDF typ 4/4 and slow 2/2 at 45 MHz (delays applied, timing checks not), 2/2 planted netlist faults caught; netlist sha256 2d4e40eb… from run 53238902089 |
 
 ## ISA, assembler, model
 
@@ -45,7 +45,7 @@ Last updated: 2027-01-02 (45 MHz sign-off, formal, census audit).
 | Engine RTL matches the model cycle for cycle | ✅ | `test/unit/engine`: every register, FIFO and pin compared each clock; 200 random programs x 300 clocks + 2100 more seeds, 0 mismatches; flop and latch imem |
 | Line unit RTL matches the model | ✅ | `test/unit/line`: 2,008,000 random clocks, 0 mismatches; CRC vs zlib/USB values |
 | Loader protocol works and rejects bad packets | ✅ | `test/unit/loader`: 13 tests incl. bad CRC, resync, ±4% baud, duplicate suppression |
-| Random programs: model ≡ RTL ≡ gate-level netlist | ✅ model ≡ RTL; 🟡 gate level (see chip flow) | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
+| Random programs: model ≡ RTL ≡ gate-level netlist | ✅ model ≡ RTL; 🟡 gate level measured locally (see chip flow) | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
 | Per-opcode formal checks and timing contract (SymbiYosys) | 🟡 proved locally, not a CI job | [docs/formal.md](formal.md): on the unmodified RTL e3b121f, 35 of 36 properties proved unbounded (k-induction), 1 bounded (loader UART RX, depth 64): every opcode, delay/clkdiv/WAITT timing, write interlock, both imem types, loader CRC/commit, line-unit encoders. 12/12 planted RTL bugs give counterexamples. Limits in the doc. Reproduce: `python3 formal/run_all.py` (about 5 min) |
 | Mutation score of the RTL test suite | 🟡 measured, not a CI job | [docs/mutation.md](mutation.md): on the final RTL `e3b121f`, 2568 source mutants of all six RTL files against the CI `rtl` suites; 56 proven equivalent (ABC `dprove`) and excluded, 0 compile errors; score **98.41 %** (97.17 % without the reset-rule-only kills), up from 98.29 % before the 2 lockstep tests (and one extended reset check) this run added; all 40 survivors explained. Previous run on `exp/freeze`: 2488 mutants, 98.27 %. Reproduce: `tools/mutate/campaign.sh` |
 

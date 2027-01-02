@@ -36,4 +36,7 @@ single cause. Chapter 4 has the counts for each.
 - 698 translatable programs showed no activity; their Tier B match is vacuous.
 - Tier B "explained" classes are rule-based, not proven per program.
 - Nothing has run on an FPGA or on hardware. The board loader script is untested on a board.
-- Formal, mutation and gate-level results: 35, 98.4 %, 1.
+- Formal proofs (35 of 36 unbounded) check one engine at a time with a reference
+  written from the model; the mutation score (98.4 %) is of the CI suite against single-point
+  RTL mutants; the gate-level lockstep (220 of 220 cases) is random, not an equivalence
+  proof, and its SDF runs do not check setup or hold (chapter 7).

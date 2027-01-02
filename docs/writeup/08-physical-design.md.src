@@ -74,4 +74,4 @@ them (chapter 7).
 | Hold worst slack | {{ev:gds.hold_ws_ns}} ns |
 | Routing DRC / LVS / antenna violations | {{ev:gds.drc}} / {{ev:gds.lvs}} / {{ev:gds.antenna}} |
 | Tiny Tapeout precheck | {{ev:gds.precheck}} |
-| Gate-level test (routed netlist) | {{ev:gl.passed}} of {{ev:gl.total}} passed (run {{ev:gl.run}}) |
+| Gate-level lockstep, routed netlist vs RTL (chapter 7) | {{ev:gl.passed}} of {{ev:gl.total}} cases, {{ev:gl.clocks}} clocks, 0 mismatches |

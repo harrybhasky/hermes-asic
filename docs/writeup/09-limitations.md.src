@@ -34,4 +34,7 @@ single cause. Chapter 4 has the counts for each.
 - {{ev:census.b_no_activity}} translatable programs showed no activity; their Tier B match is vacuous.
 - Tier B "explained" classes are rule-based, not proven per program.
 - Nothing has run on an FPGA or on hardware. The board loader script is untested on a board.
-- Formal, mutation and gate-level results: {{ev:formal.proved}}, {{ev:mutation.score_pct}}, {{ev:gl.passed}}.
+- Formal proofs ({{ev:formal.proved}} of {{ev:formal.total}} unbounded) check one engine at a time with a reference
+  written from the model; the mutation score ({{ev:mutation.score_pct}}) is of the CI suite against single-point
+  RTL mutants; the gate-level lockstep ({{ev:gl.passed}} of {{ev:gl.total}} cases) is random, not an equivalence
+  proof, and its SDF runs do not check setup or hold (chapter 7).

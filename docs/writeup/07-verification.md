@@ -16,7 +16,7 @@ flowchart LR
   pio["pioasm machine code"] --> ref["pio_ref.py<br/>(independent PIO)"]
   ref <-->|"census Tier B:<br/>every clock"| model
   model <-->|"lockstep:<br/>every pin, every clock"| rtl
-  rtl <-->|"gate-level<br/>chip test"| gl["routed netlist"]
+  rtl <-->|"gate-level:<br/>every pin, every clock"| gl["routed netlist"]
   peers["spec-based peers<br/>and decoders"] --> model
   peers --> rtl
 ```
@@ -71,9 +71,24 @@ explained in `docs/mutation.md`.
 
 ## Gate level
 
-Tiny Tapeout's gate-level job runs `test/test.py` on the routed netlist of the submitted design, with zero-delay
-cell models (no SDF): 1 of 1 pass (run 53238902089). The test loads both engines
-through the UART loader, as a host would, and decodes their output on the pins independently of the model.
+The routed netlist of the submitted design (CI run 53238902089) and the RTL top run side by side in one
+simulation, driven only through the chip's pins: each case loads random programs over the real UART loader,
+then runs random host traffic (including packets with bad CRCs) under random pad input
+(`gl/lockstep`, [docs/gate-level.md](../gate-level.md)). Every clock, the output pins are compared strictly
+(any unknown value on the netlist fails) together with 6,460 named internal nets, including
+every program-memory latch bit.
+
+| Run | Cases passed | Clocks compared |
+|---|---|---|
+| Zero delay, 2 engines | 220 of 220 | 212,866,074 |
+| SDF, typical corner, 45 MHz | 4 of 4 | |
+| SDF, slow corner, 45 MHz | 2 of 2 | |
+| Tiny Tapeout's `test/test.py` on the same netlist | 1 of 1 | |
+
+Two faults planted in the netlist (one latch bit, one loader flop) were both caught
+(2 of 2). Limits: this is random coverage, not formal equivalence; Icarus
+applies the SDF delays but ignores setup and hold checks, so the SDF runs show behaviour with real delays, not
+timing margin (static timing sign-off covers that, chapter 8); the fast corner was not simulated.
 
 ## What is not verified
 

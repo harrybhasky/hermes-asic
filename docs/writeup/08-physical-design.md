@@ -76,4 +76,4 @@ them (chapter 7).
 | Hold worst slack | +0.047 ns |
 | Routing DRC / LVS / antenna violations | 0 / 0 / 0 |
 | Tiny Tapeout precheck | passed |
-| Gate-level test (routed netlist) | 1 of 1 passed (run 53238902089) |
+| Gate-level lockstep, routed netlist vs RTL (chapter 7) | 220 of 220 cases, 212,866,074 clocks, 0 mismatches |

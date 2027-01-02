@@ -755,6 +755,7 @@ def tier_a(src, name, csdk, pj):
         r["detail"] = f"{type(e).__name__}: {e}"[:300]
         return r, None, setup
     r["pio_words"] = tr.pio_words
+    r["kasm_sha"] = hashlib.sha256((tr.kasm or "").encode()).hexdigest()[:16] if tr.ok else None
     r["unsupported"] = [u[:300] for u in tr.unsupported]
     r["timing_notes"] = [t[:200] for t in tr.timing_notes]
     kinds = collections.Counter(m.kind for m in tr.mappings)
@@ -905,9 +906,14 @@ def run_ref_census(prog, setup, entry_idx, stim, cycles, enable_at):
     res = C.SimResult([], [], [], start=enable_at)
     res.left = None
     off = prog.origin if prog.has_origin else 0
+    # coverage, observed from outside pio_ref: PCs where an instruction issued (reached), PCs where one
+    # retired, and for each conditional JMP the outcomes seen (True = jumped to its target)
+    res.reached, res.retired, res.branches = set(), set(), {}
     wi = 0
     for t in range(cycles):
         sm.enabled = t >= enable_at
+        pc0, ret0, fx0 = sm.pc, sm.retired, sm.exec_pending is not None
+        issuing = sm.enabled and sm.delay == 0 and sm.div_cnt + 1 >= sm.c.clkdiv and not fx0
         drive = drive_of()
         lv = C._resolve(stim.pads(t, drive), drive)
         for p in range(32):
@@ -922,6 +928,18 @@ def run_ref_census(prog, setup, entry_idx, stim, cycles, enable_at):
         for f, v in irqs:
             blk.irq[f] = v
         blk.clock()
+        if issuing:
+            res.reached.add(pc0)
+            if sm.retired > ret0:
+                res.retired.add(pc0)
+                w = blk.imem[pc0]
+                if w >> 13 == 0 and (w >> 5) & 7:            # conditional JMP
+                    addr = w & 31
+                    nxt = sm.wrap_target if pc0 == sm.wrap else (pc0 + 1) & 31
+                    if addr == nxt:                          # both outcomes land on the same PC
+                        res.branches.setdefault(pc0, set()).update((True, False))
+                    else:
+                        res.branches.setdefault(pc0, set()).add(sm.pc == addr)
         res.trace.append(_trace_of(drive_of()))
         res.irqs.append(tuple(blk.irq))
         if res.left is None and not off <= sm.pc < off + len(prog.words):
@@ -1035,6 +1053,9 @@ def tier_b(key, src, name, tr, setup, info, pj, cycles=CYCLES, a_notes=()):
     entry_idx = labels[e] if isinstance(e, str) and e in labels else 0
     enable_at = tr.prologue_cycles
     u = info["usage"]
+    cov_reached, cov_retired, cov_br = set(), set(), {}
+    off0 = prog.origin if prog.has_origin else 0
+    prog_words = {(off0 + i) & 31: w for i, w in enumerate(prog.words)}
     for si, sd in enumerate(SEEDS):
         stim = _Stim(si, key, info["inputs"], u["irq_wait_flags"], u["irq_waitset_flags"], cycles)
         try:
@@ -1082,7 +1103,21 @@ def tier_b(key, src, name, tr, setup, info, pj, cycles=CYCLES, a_notes=()):
         kact = len(set(kai.trace[enable_at:])) > 1 or any(kai.irqs[t] != kai.irqs[enable_at]
                                                           for t in range(enable_at, cycles)) or bool(kai.pops)
         r["activity"] = bool(kact)
+        r["pin_activity"] = len(set(kai.trace[enable_at:])) > 1
+        r["ref_pin_activity"] = len(set(ref.trace[enable_at:])) > 1
+        r["input_dependent"] = bool(info["inputs"])
+        cov_reached |= ref.reached
+        cov_retired |= ref.retired
+        for pc, oc in ref.branches.items():
+            cov_br.setdefault(pc, set()).update(oc)
         out["seeds"][sd[0]] = r
+    words = [(off0 + i) & 31 for i in range(len(prog.words))]
+    cond = [pc for pc in words if prog_words[pc] >> 13 == 0 and (prog_words[pc] >> 5) & 7]
+    out["coverage"] = {"words": len(words), "reached": len(cov_reached & set(words)),
+                       "retired": len(cov_retired & set(words)), "cond_jmps": len(cond),
+                       "cond_jmps_both": sum(1 for pc in cond if cov_br.get(pc) == {True, False}),
+                       "cond_jmps_one": sum(1 for pc in cond if len(cov_br.get(pc, ())) == 1),
+                       "unretired_pcs": sorted(set(words) - cov_retired)}
     return out
 
 

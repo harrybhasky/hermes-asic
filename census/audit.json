@@ -1,0 +1,317 @@
+{
+ "collection": {
+  "download_failed": 67,
+  "manifest_rows": 14230,
+  "not_pioasm": 169,
+  "program_occurrences": 22266,
+  "repos": 4930,
+  "search_items": 17137,
+  "unique_files": 7355,
+  "unique_repo_path_commit": 14466
+ },
+ "coverage": {
+  "cond_jmps": 14422,
+  "cond_jmps_both_ways": 11127,
+  "cond_jmps_never_retired": 1158,
+  "cond_jmps_one_way": 2137,
+  "input_programs": {
+   "cond_jmps": 10362,
+   "cond_jmps_both_ways": 8283,
+   "instructions": 50059,
+   "instructions_retired": 45836,
+   "match": 3610,
+   "match_all_retired": 3060,
+   "programs": 3867,
+   "programs_all_retired": 3246
+  },
+  "instructions": 72689,
+  "instructions_reached": 66587,
+  "instructions_retired": 66572,
+  "programs": 6294,
+  "programs_all_retired": 5297
+ },
+ "excluding_big_repos": {
+  "exact": 4085,
+  "groups_disagreeing": {},
+  "match": 4362,
+  "match+obs": 3744,
+  "match+obs+all": 3263,
+  "observable": 4255,
+  "pct_of_valid": {
+   "exact": 69.8,
+   "match": 74.5,
+   "match+obs": 64.0,
+   "match+obs+all": 55.8,
+   "observable": 72.7,
+   "pins": 53.0,
+   "translated": 83.4
+  },
+  "pins": 3100,
+  "repos": {
+   "Tor1121/mimic": 555,
+   "scrapcomputing/MCEBlaster": 914
+  },
+  "translated": 4882,
+  "units": 5852,
+  "valid": 5852
+ },
+ "inputs": {
+  "cycles_per_seed": 3000,
+  "pioasm": "pioasm version: 2.3.1",
+  "results": "census/results.json",
+  "results_generated": "2027-01-02",
+  "seeds": [
+   "fast-inputs",
+   "slow-inputs",
+   "starved",
+   "mixed"
+  ]
+ },
+ "invalid_causes_text": [
+  [
+   "pioasm: syntax error",
+   203
+  ],
+  [
+   "pioasm: semantic/range error (e.g. side-set missing, value out of range)",
+   83
+  ],
+  [
+   "pioasm: unknown directive (another assembler's dialect)",
+   55
+  ],
+  [
+   "pioasm: needs PIO version 1 features pioasm rejects here",
+   15
+  ],
+  [
+   "pioasm: undefined symbol",
+   12
+  ]
+ ],
+ "levels": {
+  "labels": {
+   "exact": 5412,
+   "groups_disagreeing": {
+    "exact": 18,
+    "match": 17,
+    "match+obs": 17,
+    "match+obs+all": 21,
+    "observable": 11,
+    "pins": 10,
+    "translated": 11,
+    "valid": 10
+   },
+   "match": 5683,
+   "match+obs": 4997,
+   "match+obs+all": 4364,
+   "observable": 5511,
+   "pct_of_valid": {
+    "exact": 74.9,
+    "match": 78.6,
+    "match+obs": 69.1,
+    "match+obs+all": 60.4,
+    "observable": 76.2,
+    "pins": 45.7,
+    "translated": 85.8
+   },
+   "pins": 3302,
+   "translated": 6206,
+   "units": 7596,
+   "valid": 7229,
+   "valid_units": 7229
+  },
+  "machine": {
+   "exact": 5075,
+   "groups_disagreeing": {
+    "exact": 45,
+    "match": 40,
+    "match+obs": 43,
+    "match+obs+all": 50,
+    "observable": 16,
+    "pins": 10,
+    "translated": 3
+   },
+   "match": 5289,
+   "match+obs": 4669,
+   "match+obs+all": 4070,
+   "observable": 5126,
+   "pct_of_valid": {
+    "exact": 75.2,
+    "match": 78.4,
+    "match+obs": 69.2,
+    "match+obs+all": 60.3,
+    "observable": 76.0,
+    "pins": 44.5,
+    "translated": 85.3
+   },
+   "pins": 3003,
+   "translated": 5760,
+   "units": 6749,
+   "valid": 6749,
+   "valid_units": 6749
+  },
+  "text": {
+   "exact": 5485,
+   "groups_disagreeing": {},
+   "match": 5762,
+   "match+obs": 5073,
+   "match+obs+all": 4426,
+   "observable": 5596,
+   "pct_of_valid": {
+    "exact": 74.9,
+    "match": 78.7,
+    "match+obs": 69.3,
+    "match+obs+all": 60.5,
+    "observable": 76.4,
+    "pins": 46.1,
+    "translated": 86.0
+   },
+   "pins": 3375,
+   "translated": 6294,
+   "units": 7689,
+   "valid": 7321,
+   "valid_units": 7321
+  }
+ },
+ "tier_a_fail_causes": {
+  "machine": [
+   [
+    "pin limit",
+    681
+   ],
+   [
+    "MOV ... STATUS (FIFO-level compare)",
+    135
+   ],
+   [
+    "RP2350-only feature (irq prev/next, mov rxfifo[])",
+    75
+   ],
+   [
+    "OUT EXEC (execute data as an instruction)",
+    55
+   ],
+   [
+    "MOV EXEC (execute a register as an instruction)",
+    15
+   ],
+   [
+    "translator: parse error",
+    6
+   ],
+   [
+    "side-set wider than 4 pins",
+    5
+   ],
+   [
+    ".word (raw machine code)",
+    5
+   ],
+   [
+    "translator: exception",
+    5
+   ],
+   [
+    "translator: unrecognised operand/instruction",
+    2
+   ],
+   [
+    "computed jump relies on 5-bit PC truncation",
+    2
+   ],
+   [
+    "computed jump (OUT/MOV PC) + start address/init not at 0",
+    2
+   ]
+  ],
+  "text": [
+   [
+    "pin limit",
+    707
+   ],
+   [
+    "MOV ... STATUS (FIFO-level compare)",
+    142
+   ],
+   [
+    "RP2350-only feature (irq prev/next, mov rxfifo[])",
+    75
+   ],
+   [
+    "OUT EXEC (execute data as an instruction)",
+    57
+   ],
+   [
+    "MOV EXEC (execute a register as an instruction)",
+    17
+   ],
+   [
+    "translator: parse error",
+    6
+   ],
+   [
+    "side-set wider than 4 pins",
+    5
+   ],
+   [
+    ".word (raw machine code)",
+    5
+   ],
+   [
+    "translator: exception",
+    5
+   ],
+   [
+    "computed jump (OUT/MOV PC) + start address/init not at 0",
+    3
+   ],
+   [
+    "translator: unrecognised operand/instruction",
+    2
+   ],
+   [
+    "computed jump relies on 5-bit PC truncation",
+    2
+   ],
+   [
+    "clock divider > 65535",
+    1
+   ]
+  ]
+ },
+ "tier_b_classes_text": [
+  [
+   "exact",
+   5485
+  ],
+  [
+   "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)",
+   277
+  ],
+  [
+   "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)",
+   265
+  ],
+  [
+   "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)",
+   89
+  ],
+  [
+   "mismatch, explained by a translator-flagged timing difference",
+   79
+  ],
+  [
+   "mismatch in a program that reads uo/loader pins through a wide pin read (MOV x, PINS; by design)",
+   50
+  ],
+  [
+   "mismatch after random data jumped outside the program (OUT/MOV PC)",
+   28
+  ],
+  [
+   "mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4)",
+   21
+  ]
+ ]
+}

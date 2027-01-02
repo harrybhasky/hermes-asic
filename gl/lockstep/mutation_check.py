@@ -52,8 +52,11 @@ def run(name, pat, nl, stim, out):
     (d / "netlist.v").unlink()
     res = re.search(r"RESULT (\w+) .*mismatches=(\d+) .*first_mismatch=(-?\d+)", p.stdout)
     pr = re.search(r"PROBES .*mismatching_clocks=(\d+) .*first=(-?\d+)", p.stdout)
-    return {"mutant": name, "result": res.group(1), "pin_mismatch_clocks": int(res.group(2)),
-            "first_pin_mismatch": int(res.group(3)), "probe_mismatch_clocks": int(pr.group(1)),
+    # the bench's "mismatches" = pin-mismatch clocks, plus 1 if any probe mismatched (it then reports FAIL)
+    probe_clks = int(pr.group(1))
+    return {"mutant": name, "result": res.group(1),
+            "pin_mismatch_clocks": int(res.group(2)) - (1 if probe_clks else 0),
+            "first_pin_mismatch": int(res.group(3)), "probe_mismatch_clocks": probe_clks,
             "first_probe_mismatch": int(pr.group(2))}
 
 

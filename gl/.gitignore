@@ -6,3 +6,7 @@ tt_gl_test/gate_level_netlist.v
 tt_gl_test/*.log
 tt_gl_test/*.fst
 tt_gl_test/__pycache__/
+# keep the per-run summaries (cases.json, results.xml, run.log, mutants/summary.json); drop per-seed dirs
+!lockstep/runs/
+lockstep/runs/mutants/*/
+lockstep/runs/mutants/stim120k.txt

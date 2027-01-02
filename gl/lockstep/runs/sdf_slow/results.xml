@@ -1,0 +1,1 @@
+<testsuite name="gl_lockstep_sdf_slow" tests="2" failures="0" time="13263.9"><testcase classname="gl_lockstep.sdf_slow" name="seed0" time="13263.5" /><testcase classname="gl_lockstep.sdf_slow" name="seed1" time="12315.4" /></testsuite>

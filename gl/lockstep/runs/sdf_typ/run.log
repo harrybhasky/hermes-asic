@@ -1,0 +1,5 @@
+seed     3 PASS 12008.8s 971278 clocks
+seed     2 PASS 12075.3s 968356 clocks
+seed     1 PASS 12193.2s 959112 clocks
+seed     0 PASS 13097.3s 976601 clocks
+4/4 passed, wall 13098s (sdf_typ)

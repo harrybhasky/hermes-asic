@@ -1,0 +1,26 @@
+{
+ "clocks": 120001,
+ "seed": 1000,
+ "mutants": [
+  {
+   "mutant": "A_imem_latch_mem0_0",
+   "result": "FAIL",
+   "pin_mismatch_clocks": 0,
+   "first_pin_mismatch": -1,
+   "probe_mismatch_clocks": 87278,
+   "first_probe_mismatch": 32725,
+   "expected_detection": "probes",
+   "detected": true
+  },
+  {
+   "mutant": "B_loader_cmd4",
+   "result": "FAIL",
+   "pin_mismatch_clocks": 3110,
+   "first_pin_mismatch": 4492,
+   "probe_mismatch_clocks": 117755,
+   "first_probe_mismatch": 6,
+   "expected_detection": "pins",
+   "detected": true
+  }
+ ]
+}

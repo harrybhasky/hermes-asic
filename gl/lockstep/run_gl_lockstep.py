@@ -10,14 +10,12 @@ A case passes when
     op and an allowed code (WRITE / CTRL / STATUS: OK; PUSH: OK or FULL; POP: OK or EMPTY; a corrupted
     packet: BAD_CRC). This proves the programs really were loaded and started; without it a bench in which
     both sides were dead would also "match".
-Writes runs/<mode>/results.xml (JUnit) and, unless --no-summary, ../results.json (the summary the write-up
-reads). Passing cases' stimulus files are deleted unless --keep.
+Writes runs/<mode>/results.xml (JUnit) and runs/<mode>/cases.json, then (unless --no-summary) rebuilds
+../results.json from all runs with summarize.py. Passing cases' stimulus files are deleted unless --keep.
 """
 import argparse
 import concurrent.futures as cf
-import hashlib
 import json
-import os
 import pathlib
 import re
 import subprocess
@@ -31,8 +29,6 @@ import gen_case  # noqa: E402
 from gen_case import kh  # noqa: E402
 
 REPO = HERE.parents[1]
-NETLIST_GZ = REPO / "gl" / "netlist" / "tt_um_harrybhasky_kairos.v.gz"
-RUN_ID = "53238902089"
 RESULT_RE = re.compile(r"RESULT (PASS|FAIL) clocks=(\d+) compared=(\d+) mismatches=(\d+) x_on_gl=(\d+) "
                        r"first_mismatch=(-?\d+)")
 PROBE_RE = re.compile(r"PROBES n=(\d+) mismatching_clocks=(\d+) mismatching_bits=(\d+) first=(-?\d+) "
@@ -80,6 +76,8 @@ def run_one(seed, args, vvp, outdir):
     gen_case.write_stim(case, stim)
     (d / "programs.kasm").write_text("\n".join(f"; engine {i}\n{s}" for i, s in enumerate(case["sources"])))
     cmd = ["vvp", "-n", str(vvp), f"+stim={stim}", f"+log={log}"]
+    if args.sdf:
+        cmd.append(f"+sdf={HERE / 'build' / 'sdf' / f'design_{args.sdf}.sdf'}")
     if args.vcd:
         cmd.append(f"+vcd={d / 'wave.vcd'}")
     t0 = time.time()
@@ -111,19 +109,6 @@ def run_one(seed, args, vvp, outdir):
         for f in (stim, log):
             f.unlink(missing_ok=True)
     return res
-
-
-def tt_gl_test():
-    """Pass count of Tiny Tapeout's test/test.py on this netlist, from gl/tt_gl_test/results.xml (make there)."""
-    x = REPO / "gl" / "tt_gl_test" / "results.xml"
-    if not x.exists():
-        return {"passed": 0, "total": 0, "note": "gl/tt_gl_test not run (cd gl/tt_gl_test && make)"}
-    cases = ET.parse(x).getroot().iter("testcase")
-    total = passed = 0
-    for tc in cases:
-        total += 1
-        passed += not any(c.tag in ("failure", "error", "skipped") for c in tc)
-    return {"passed": passed, "total": total, "source": "gl/tt_gl_test/results.xml (local rerun, zero-delay)"}
 
 
 def main():
@@ -171,33 +156,8 @@ def main():
     if args.no_summary:
         return 0 if passed == len(results) else 1
 
-    summary_path = REPO / "gl" / "results.json"
-    summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
-    import gzip
-    sha = hashlib.sha256(gzip.decompress(NETLIST_GZ.read_bytes())).hexdigest()
-    commit = json.loads((REPO / "gl" / "netlist" / "commit_id.json").read_text())["commit"]
-    clocks = [r["clocks"] for r in results]
-    corner_entry = {"passed": passed, "total": len(results), "seeds": args.seeds,
-                    "total_clocks_compared": sum(r.get("compared", 0) for r in results),
-                    "wall_s": round(wall), "jobs": args.jobs}
-    corners = summary.get("sdf_corner_results", {})
-    if args.sdf:
-        corners[args.sdf] = corner_entry
-    else:
-        summary.update({
-            "passed": passed, "total": len(results), "run": RUN_ID, "sdf": False, "commit": commit,
-            "netlist_sha256": sha,
-            "mode": "rtl-vs-gl every clock (uo_out/uio_out/uio_oe strict incl. X; "
-                    f"{results[0].get('probes', 0)} internal named nets, known-and-different) zero-delay",
-            "engines": args.neng, "cycles_per_case": round(sum(clocks) / len(clocks)),
-            "run_cycles_per_case": args.run_cycles, "load_clocks_per_case": results[0]["load_clocks"],
-            "seeds": args.seeds, "total_clocks_compared": corner_entry["total_clocks_compared"],
-            "wall_s": round(wall), "jobs": args.jobs,
-            "failures": [{"seed": r["seed"], "why": r["why"]} for r in results if not r["ok"]],
-        })
-        summary["tt_gl_test"] = tt_gl_test()
-    summary["sdf_corner_results"] = corners
-    summary_path.write_text(json.dumps(summary, indent=2) + "\n")
+    import summarize
+    summarize.main()
     return 0 if passed == len(results) else 1
 
 

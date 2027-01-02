@@ -1,0 +1,6 @@
+<testsuites name="results">
+  <testsuite name="all" package="all">
+    <property name="random_seed" value="1798874586" />
+    <testcase name="test_load_and_run_two_engines" classname="test" file="/home/hari/hermes-exp/gl-lockstep/test/test.py" lineno="114" time="129.00397419929504" sim_time_ns="4560376.618" ratio_time="35350.667654275414" />
+  </testsuite>
+</testsuites>

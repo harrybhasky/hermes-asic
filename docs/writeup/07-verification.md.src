@@ -46,13 +46,26 @@ independently.
 
 ## Formal
 
-PENDING. Planned: per-opcode checks of the engine against the ISA timing contract with SymbiYosys.
-Properties proved: {{ev:formal.proved}} of {{ev:formal.total}}.
+SymbiYosys on the unmodified RTL (`formal/`, `docs/formal.md`; rerun with `python3 formal/run_all.py`).
+{{ev:formal.proved}} of {{ev:formal.total}} properties are proved unbounded by k-induction; the remaining one
+(the loader's UART receiver) passes a bounded check only. They cover every opcode against a reference written
+from the Python model, the timing contract (delay, clock divider, WAITT on its deadline clock), the write
+interlock that the 45 MHz sign-off relies on, both program-memory implementations, the loader's CRC and
+commit rule, and the line unit's encoders and bit stuffing. Twelve bugs planted in copies of the RTL each
+produce a counterexample (`formal/mutants/results.json`).
+
+Limits: one engine is proved alone, with pins and peers as free inputs; the engine proofs use the flop program
+memory (the latch array has its own zero-delay proof); the loader is proved with a shortened bit time; and the
+reference was written by hand from the model, so a misreading shared by both would not be caught.
 
 ## Mutation
 
-PENDING. Planned: mutants planted in the RTL, each run against the suite; a surviving mutant is a missing
-check. Killed: {{ev:mutation.killed}} of {{ev:mutation.total}} ({{ev:mutation.score_pct}}).
+Single-point mutants of the final RTL, each run against the CI regression (`mutation/`, `docs/mutation.md`).
+{{ev:mutation.killed}} of {{ev:mutation.total}} scored mutants are detected ({{ev:mutation.score_pct}}), out of
+{{ev:mutation.mutants}} generated; {{ev:mutation.equivalent}} were proven equivalent with a solver and left out
+of the denominator. A timeout counts as detected. Without the mutants that only the reset-value rule catches,
+the score is {{ev:mutation.score_without_reset_rule}}. Each of the {{ev:mutation.survived}} survivors is
+explained in `docs/mutation.md`.
 
 ## Gate level
 

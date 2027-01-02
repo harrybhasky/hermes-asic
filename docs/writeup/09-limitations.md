@@ -12,7 +12,7 @@ Stated plainly, with the evidence for each.
   Kairos runs one instruction per clock. 10BASE-T is out of reach. USB low speed is exactly 30 clocks per bit.
 - **64 words per engine, 2 engines.** Other entries have 256-1024 words. Every
   native program and every translated census program fits (the largest translation is
-  PENDING(census.largest_translation_words) words), but larger protocol stacks would not.
+  33 words), but larger protocol stacks would not.
 - **4-word FIFOs and a 900 kbaud host link.** Host-streamed data is slow.
   More than a few WS2812 LEDs per refresh needs a local data source.
 - **Pins.** Inputs pass a 2-flop synchronizer, which caps controller-side SPI and SWD at 4.5 MHz and JTAG at
@@ -29,7 +29,7 @@ single cause. Chapter 4 has the counts for each.
 ## Evidence
 
 - The census reference is our own interpreter. There is no silicon oracle (chapter 4).
-- PENDING(census.b_no_activity) translatable programs showed no activity; their Tier B match is vacuous.
+- 698 translatable programs showed no activity; their Tier B match is vacuous.
 - Tier B "explained" classes are rule-based, not proven per program.
 - Nothing has run on an FPGA or on hardware. The board loader script is untested on a board.
-- Formal, mutation and gate-level results: PENDING(formal.proved), PENDING(mutation.score_pct), 1.
+- Formal, mutation and gate-level results: 35, 98.4 %, 1.

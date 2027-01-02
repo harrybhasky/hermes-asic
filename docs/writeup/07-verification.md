@@ -40,7 +40,7 @@ the halted flags, every engine's PC and the host FIFO data on every clock.
 | Random programs, 2 engines, 500 clocks each | 1,000 programs, 0 mismatches |
 | Random programs, 3 engines | 300 programs, 0 mismatches |
 | Native protocol cases, with protocol checks on the RTL trace | 52 cases pass |
-| Every translatable census program | PENDING(census.rtl_all_pass) of PENDING(census.rtl_all_total) pass |
+| Every translatable census program | 6,294 of 6,294 pass |
 
 The unit benches in `test/unit` (engine, line unit, loader) compare each block with its model counterpart in
 the same way. `test/test.py` loads both engines through the UART loader and decodes their output
@@ -48,13 +48,26 @@ independently.
 
 ## Formal
 
-PENDING. Planned: per-opcode checks of the engine against the ISA timing contract with SymbiYosys.
-Properties proved: PENDING(formal.proved) of PENDING(formal.total).
+SymbiYosys on the unmodified RTL (`formal/`, `docs/formal.md`; rerun with `python3 formal/run_all.py`).
+35 of 36 properties are proved unbounded by k-induction; the remaining one
+(the loader's UART receiver) passes a bounded check only. They cover every opcode against a reference written
+from the Python model, the timing contract (delay, clock divider, WAITT on its deadline clock), the write
+interlock that the 45 MHz sign-off relies on, both program-memory implementations, the loader's CRC and
+commit rule, and the line unit's encoders and bit stuffing. Twelve bugs planted in copies of the RTL each
+produce a counterexample (`formal/mutants/results.json`).
+
+Limits: one engine is proved alone, with pins and peers as free inputs; the engine proofs use the flop program
+memory (the latch array has its own zero-delay proof); the loader is proved with a shortened bit time; and the
+reference was written by hand from the model, so a misreading shared by both would not be caught.
 
 ## Mutation
 
-PENDING. Planned: mutants planted in the RTL, each run against the suite; a surviving mutant is a missing
-check. Killed: PENDING(mutation.killed) of PENDING(mutation.total) (PENDING(mutation.score_pct)).
+Single-point mutants of the final RTL, each run against the CI regression (`mutation/`, `docs/mutation.md`).
+2,472 of 2,512 scored mutants are detected (98.4 %), out of
+2,568 generated; 56 were proven equivalent with a solver and left out
+of the denominator. A timeout counts as detected. Without the mutants that only the reset-value rule catches,
+the score is 97.17 %. Each of the 40 survivors is
+explained in `docs/mutation.md`.
 
 ## Gate level
 

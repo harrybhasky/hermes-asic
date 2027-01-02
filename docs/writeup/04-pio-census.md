@@ -13,20 +13,20 @@ Full method and every table: [docs/pio-census.md](../pio-census.md). Data: `cens
 
 | Step | Count |
 |---|---|
-| Files collected (query `PENDING(census.query)`, PENDING(census.collected_at)) | PENDING(census.raw_files) from PENDING(census.repos) repositories |
-| Distinct programs | PENDING(census.unique_programs) |
-| Valid: the official pioasm PENDING(census.pioasm_version) assembles them | **PENDING(census.valid)** (the denominator below) |
-| **Tier A**: translate unmodified and fit in 64 words | **PENDING(census.tier_a) (PENDING(census.tier_a_pct))** |
-| **Tier B**: match the PIO reference on every clock, on all PENDING(census.seeds) random-stimulus seeds | **PENDING(census.b_match) (PENDING(census.b_match_pct))** |
-| ... of which some pin, IRQ or FIFO word actually moved | **PENDING(census.b_active_match) (PENDING(census.b_active_match_pct))** |
-| **RTL**: translated programs where `kairos_core` equals the model every clock | **PENDING(census.rtl_all_pass) of PENDING(census.rtl_all_total)** |
+| Files collected (query `extension:pio`, 2027-01-01) | 14,230 from 4,930 repositories |
+| Distinct programs | 7,689 |
+| Valid: the official pioasm 2.3.1 assembles them | **7,321** (the denominator below) |
+| **Tier A**: translate unmodified and fit in 64 words | **6,294 (86.0 %)** |
+| **Tier B**: match the PIO reference on every clock, on all 4 random-stimulus seeds | **5,762 (78.7 %)** |
+| ... of which some pin, IRQ or FIFO word actually moved | **5,073 (69.3 %)** |
+| **RTL**: translated programs where `kairos_core` equals the model every clock | **6,294 of 6,294** |
 
-Tier B counts PENDING(census.b_exact) exact matches and PENDING(census.b_offset) where Kairos runs 1-2 clocks ahead from
+Tier B counts 5,485 exact matches and 277 where Kairos runs 1-2 clocks ahead from
 one `out` on. That offset is a documented start-up stall: PIO stalls one cycle on an `out` with an empty OSR
-under autopull, Kairos does not. It is PENDING(census.b_match_pct_of_a) of the translatable programs.
+under autopull, Kairos does not. It is 91.5 % of the translatable programs.
 
-Weighted by how often each program occurs on GitHub (PENDING(census.valid_weighted) occurrences), Tier A is
-PENDING(census.tier_a_weighted_pct) and Tier B PENDING(census.b_match_weighted_pct).
+Weighted by how often each program occurs on GitHub (21,482 occurrences), Tier A is
+88.4 % and Tier B 73.8 %.
 
 ## Method, in brief
 
@@ -42,38 +42,68 @@ plausible setup from the instructions and the literal settings in the file's `% 
 pin groups on Kairos's 22 pins. The translation must assemble and fit.
 
 **Tier B.** The reference `tools/pio_ref.py` runs **pioasm's machine code** for the program. Kairos runs the
-translation on the model. Both get the same stimulus: PENDING(census.seeds) seeds of PENDING(census.cycles_per_seed)
+translation on the model. Both get the same stimulus: 4 seeds of 3,000
 clocks each, from fast-toggling inputs with a full FIFO to a starved FIFO with rare input changes. IRQ flags
 the program waits on are set at random. Every clock, the output enable and level of every usable pin, the
 8 IRQ flags and the RX FIFO words are compared.
 
 **RTL.** Every translatable program runs through `test/lockstep` on the real `kairos_core` RTL with the latch
-program memory, for PENDING(census.rtl_all_cycles) clocks of random pads and host traffic. RTL equals model, and Tier B
+program memory, for 3,000 clocks of random pads and host traffic. RTL equals model, and Tier B
 says model equals reference. This is transitive: the RTL is not run against the reference directly.
 
 ## Why programs fail
 
-Tier A refusals (PENDING(census.tier_a_fail) of PENDING(census.valid)):
+Tier A refusals (1,027 of 7,321):
 
-PENDING(census.table.tier_a_fail)
+| Reason the translator refuses | Unique programs | Occurrences |
+|---|---|---|
+| pin limit | 707 | 1,531 |
+| MOV ... STATUS (FIFO-level compare) | 142 | 324 |
+| RP2350-only feature (irq prev/next, mov rxfifo[]) | 75 | 186 |
+| OUT EXEC (execute data as an instruction) | 57 | 309 |
+| MOV EXEC (execute a register as an instruction) | 17 | 41 |
+| translator: parse error | 6 | 22 |
+| side-set wider than 4 pins | 5 | 5 |
+| .word (raw machine code) | 5 | 59 |
+| translator: exception | 5 | 5 |
+| computed jump (OUT/MOV PC) + start address/init not at 0 | 3 | 3 |
+| translator: unrecognised operand/instruction | 2 | 2 |
+| computed jump relies on 5-bit PC truncation | 2 | 2 |
+| clock divider > 65535 | 1 | 1 |
+| **total** | **1,027** | **2,490** |
 
 The largest group is the pin limit. Kairos can read at most 8 contiguous inputs and drive at most 12
 contiguous outputs, because the loader's two pins break the runs. Most of these programs are parallel buses:
 ROM and RAM emulators, 16-bit displays, logic analysers. `mov ... status` with a FIFO-level compare,
 RP2350-only features and `out exec` are ISA gaps, listed in chapter 9.
 
-Tier B outcomes (PENDING(census.b_run) translatable programs):
+Tier B outcomes (6,294 translatable programs):
 
-PENDING(census.table.tier_b)
+| Tier B class (all 4 seeds combined) | Unique programs | Occurrences |
+|---|---|---|
+| exact | 5,485 | 13,636 |
+| match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged) | 277 | 2,221 |
+| match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall) | 265 | 2,117 |
+| match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep) | 89 | 251 |
+| mismatch, explained by a translator-flagged timing difference | 79 | 612 |
+| mismatch in a program that reads uo/loader pins through a wide pin read (MOV x, PINS; by design) | 50 | 70 |
+| mismatch after random data jumped outside the program (OUT/MOV PC) | 28 | 58 |
+| mismatch in a program with FIFO join (PIO joins the FIFOs; Kairos keeps 4 + 4) | 21 | 27 |
 
 "Explained" classes are assigned by rules, from the translator's own timing flags and static features such as
 FIFO join. Only a few were inspected by hand. The single unexplained program writes `side 0 [9]` without a
 `.side_set`; pioasm leaks the side value into the delay field and the translator does not. It is a
 disagreement on ill-formed source, not Kairos behaviour.
 
-Not valid pioasm (PENDING(census.invalid) distinct programs, excluded from every denominator):
+Not valid pioasm (368 distinct programs, excluded from every denominator):
 
-PENDING(census.table.invalid)
+| Why pioasm rejects it | Unique programs |
+|---|---|
+| pioasm: syntax error | 203 |
+| pioasm: semantic/range error (e.g. side-set missing, value out of range) | 83 |
+| pioasm: unknown directive (another assembler's dialect) | 55 |
+| pioasm: needs PIO version 1 features pioasm rejects here | 15 |
+| pioasm: undefined symbol | 12 |
 
 ## Threats to validity
 
@@ -81,30 +111,36 @@ PENDING(census.table.invalid)
   misreading shared with the translator or the model would pass Tier B. Mitigations:
   - it shares no code with the translator or the model;
   - Tier B feeds it pioasm's machine code, not its own assembler's;
-  - its own assembler agrees with pioasm on PENDING(census.refasm_agree) of PENDING(census.valid) valid programs
-    (PENDING(census.refasm_differ) differ) in words, wrap, origin and side-set configuration;
+  - its own assembler agrees with pioasm on 7,321 of 7,321 valid programs
+    (0 differ) in words, wrap, origin and side-set configuration;
   - the curated corpus in `docs/pio-compatibility.md` checks it against protocol decoders.
 
   No comparison with PIO silicon has been made. We have no RP2040 board.
-- **Inactive programs.** PENDING(census.b_no_activity) translatable programs moved nothing in any seed, typically
+- **Inactive programs.** 698 translatable programs moved nothing in any seed, typically
   because they wait for an IRQ from another state machine or count longer than the run. Their match is vacuous.
-  That is why the headline is PENDING(census.b_active_match_pct).
+  That is why the headline is 69.3 %.
 - **Deduplication.** Normalised text still counts near-duplicates (a changed constant) as different programs.
-  Deduplicated by machine code there are PENDING(census.mc_unique) programs, and PENDING(census.mc_tier_a)
-  (PENDING(census.mc_tier_a_pct)) translate.
-- **Concentration.** PENDING(census.top2_repos) hold PENDING(census.top2_programs) programs between them: generated
-  variant sets. Without them Tier A is PENDING(census.excl_top2_tier_a) of PENDING(census.excl_top2_valid)
-  (PENDING(census.excl_top2_tier_a_pct)). Per repository, the mean translatable fraction is
-  PENDING(census.repo_mean_pct) over PENDING(census.repos_with_valid) repositories.
+  Deduplicated by machine code there are 6,749 programs, and 5,763
+  (85.4 %) translate.
+- **Concentration.** Tor1121/mimic and scrapcomputing/MCEBlaster hold 1,469 programs between them: generated
+  variant sets. Without them Tier A is 4,882 of 5,852
+  (83.4 %). Per repository, the mean translatable fraction is
+  88.5 % over 4,837 repositories.
 - **The setup is inferred, not the author's board.** Init sequences, inversions and clock dividers in the C
   code are not read. A program can translate here and fail with its real setup, and a pin-limit failure might
   fit a hand-made layout.
 - **Random stimulus has no protocol knowledge.** A match means the two machines behave the same for
-  PENDING(census.seeds) x PENDING(census.cycles_per_seed) clocks under this stimulus. Other state machines are
+  4 x 3,000 clocks under this stimulus. Other state machines are
   replaced by random IRQ events.
 - **Coverage of GitHub.** Code search indexes default branches only, skips most forks and large files, and
-  missed PENDING(census.download_failed) downloads. GitLab and archives are not covered.
+  missed 67 downloads. GitLab and archives are not covered.
 
 Largest contributors:
 
-PENDING(census.table.top_repos)
+| Repository | Unique programs |
+|---|---|
+| `scrapcomputing/MCEBlaster` | 914 |
+| `Tor1121/mimic` | 555 |
+| `0xheaptrace/RVU_PQC_Research` | 46 |
+| `DangerousPrototypes/BusPirate5-firmware` | 40 |
+| `DjokiTheKing/MyVGA_lib` | 34 |

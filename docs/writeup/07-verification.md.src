@@ -14,7 +14,7 @@ flowchart LR
   pio["pioasm machine code"] --> ref["pio_ref.py<br/>(independent PIO)"]
   ref <-->|"census Tier B:<br/>every clock"| model
   model <-->|"lockstep:<br/>every pin, every clock"| rtl
-  rtl <-->|"gate-level<br/>PENDING"| gl["netlist"]
+  rtl <-->|"gate-level<br/>chip test"| gl["routed netlist"]
   peers["spec-based peers<br/>and decoders"] --> model
   peers --> rtl
 ```
@@ -56,8 +56,9 @@ check. Killed: {{ev:mutation.killed}} of {{ev:mutation.total}} ({{ev:mutation.sc
 
 ## Gate level
 
-PENDING. `test/test.py` on the routed netlist of the submitted design: {{ev:gl.passed}} of {{ev:gl.total}} pass
-(run {{ev:gl.run}}).
+Tiny Tapeout's gate-level job runs `test/test.py` on the routed netlist of the submitted design, with zero-delay
+cell models (no SDF): {{ev:gl.passed}} of {{ev:gl.total}} pass (run {{ev:gl.run}}). The test loads both engines
+through the UART loader, as a host would, and decodes their output on the pins independently of the model.
 
 ## What is not verified
 

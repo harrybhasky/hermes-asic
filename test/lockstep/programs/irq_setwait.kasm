@@ -1,0 +1,8 @@
+; IRQ SETWAIT as the very first instruction: it must set flag 3 on its first issue (issued starts at 0),
+; then stall until irq_clear.kasm on the other engine clears it.
+.program irq_setwait
+.set_base uo0 2
+    irq setwait 3
+    set pins, 1
+    set pins, 2
+    jmp 1

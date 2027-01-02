@@ -4,6 +4,7 @@ import pathlib
 import random
 
 import cocotb
+from cocotb.triggers import ReadOnly, RisingEdge
 
 from lockstep import REPO, run_case
 from kairos.asm import assemble
@@ -23,6 +24,44 @@ def seeds():
         elif part.strip():
             out.append(int(part))
     return out
+
+
+# Flops that rst_n must define (everything except the imem array, whose power-on contents are undefined by
+# design, see kairos_imem.v). Checked by reset_defines_every_flop.
+ENGINE_FLOPS = ["cfg0_q", "cfg1_q", "cfg2_q", "cfg3_q", "pc_q", "x_q", "y_q", "isr_q", "osr_q", "t_q", "p_q",
+                "isr_cnt_q", "osr_cnt_q", "lt_q", "eq_q", "to_q", "ret_q", "delay_q", "div_cnt_q", "issued_q",
+                "halted_q", "txf_q", "txf_cnt", "rxf_q", "rxf_cnt"]
+LINE_FLOPS = ["poly", "wm1", "crc_r", "crc_en", "stuff_len", "smode", "enc", "period", "nidle", "txq", "txc", "tx_v",
+              "tx_b", "tx_cnt", "tx_lvl", "tx_run", "tx_last", "tx_sn", "rxq", "rxc", "rx_cnt", "rx_pv", "rx_p",
+              "rx_np", "rx_run", "rx_last", "rx_drop", "rx_sync", "serr"]
+IMEM_LATCH_FLOPS = ["we_n", "waddr_n", "wdata_q"]
+CORE_FLOPS = ["ui_s1", "ui_s2", "ui_s3", "uio_s1", "uio_s2", "uio_s3", "out_val", "prev_val", "out_dir", "now", "irq"]
+
+
+@cocotb.test()
+async def reset_defines_every_flop(dut):
+    """Design rule (Tiny Tapeout: async-reset flops only; silicon powers up random): after rst_n alone, every
+    flop of the core, the engines and their line units holds 0/1, never X. Must stay the FIRST test of this
+    module: it is the only one that sees the simulator's power-up X values. Added by the mutation campaign
+    (docs/mutation.md): a flop whose reset assignment is dropped reads as X, which Verilog `if` treats as
+    false, so the model comparisons alone did not notice (e.g. LT/TO/return register)."""
+    from lockstep import Lockstep
+    ls = Lockstep(dut, NENG)
+    await ls.reset()
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    bad = [n for n in CORE_FLOPS if not getattr(dut, n).value.is_resolvable]
+    for i in range(NENG):
+        eng = dut.g_eng[i].u_eng
+        bad += [f"e{i}.{n}" for n in ENGINE_FLOPS if not getattr(eng, n).value.is_resolvable]
+        bad += [f"e{i}.line.{n}" for n in LINE_FLOPS if not getattr(eng.u_line, n).value.is_resolvable]
+        try:
+            lat = eng.u_imem.g_latches          # IMEM_LATCH=1 (the default, as shipped)
+        except AttributeError:
+            lat = None
+        if lat is not None:
+            bad += [f"e{i}.imem.{n}" for n in IMEM_LATCH_FLOPS if not getattr(lat, n).value.is_resolvable]
+    assert not bad, f"not defined by rst_n: {bad}"
 
 
 @cocotb.test()
@@ -126,3 +165,151 @@ async def protocols(dut):
             res.world = replay_world(case.make_world(), res.outs, res.pads, res.start)
         case.check(res)
         dut._log.info(f"protocol {name}: {len(bench.steps)} clocks, RTL == model, checks pass on the RTL trace")
+
+
+POWER_ON_PROGRAMS = ["power_on_regs.kasm", "power_on_defaults.kasm"]
+PROGRAMS = pathlib.Path(__file__).resolve().parent / "programs"
+
+
+def _prog(name):
+    return assemble((PROGRAMS / name).read_text(), name)
+
+
+def _quiet_stimulus(seed, cycles):
+    """Random pads, no host FIFO traffic (so an engine can fill its RX FIFO)."""
+    return gen_stimulus(random.Random(seed), cycles, NENG, p_push=0.0, p_pop=0.0)
+
+
+def _power_on_ops(programs):
+    """The usual load sequence minus everything that would hide the rst_n values: no soft reset, and config
+    words that are 0 are not written (they must already be 0 after rst_n, as in the model's constructor)."""
+    from kairos.fuzz import load_ops
+    from kairos.isa_tables import SPEC
+    depth = SPEC["imem_depth"]
+    return [op for op in load_ops(programs, True, fill=True)
+            if op[0] != "srst" and not (op[0] == "wr" and op[2] >= depth and op[3] == 0)]
+
+
+@cocotb.test()
+async def power_on(dut):
+    """Start from rst_n alone (no soft reset, zero config words left unwritten): every register, FIFO, line
+    unit and core power-on value must equal the model's constructor values. Directed programs that show
+    each register before writing it (test/lockstep/programs/power_on_*.kasm), then random programs
+    (POWER_ON_SEEDS, default 0-49) loaded the same way. Added by the mutation campaign (docs/mutation.md):
+    the normal load sequence always soft-resets, so no other test saw the rst_n reset values."""
+    from kairos.fuzz import Step
+    from lockstep import Lockstep
+    cases = []
+    for name in POWER_ON_PROGRAMS:
+        path = pathlib.Path(__file__).resolve().parent / "programs" / name
+        prog = assemble(path.read_text(), name)
+        for e in sorted({0, NENG - 1}):
+            programs = [None] * NENG
+            programs[e] = prog
+            stim = gen_stimulus(random.Random(name), CYCLES or 600, NENG)
+            for st in stim:
+                st.ops = [(op[0], e) + tuple(op[2:]) for op in st.ops]
+            cases.append((f"power-on {name} on engine {e}", programs, stim))
+    if NENG >= 2:                       # IRQ SETWAIT as the first instruction after rst_n (issued starts at 0)
+        pair = [None] * NENG
+        pair[0], pair[1] = _prog("irq_setwait.kasm"), _prog("irq_clear.kasm")
+        cases.append(("power-on irq_setwait/irq_clear", pair, _quiet_stimulus(7, CYCLES or 200)))
+    spec = os.environ.get("POWER_ON_SEEDS", "0-49")
+    for part in spec.split(","):
+        a, _, b = part.partition("-")
+        for seed in range(int(a), int(b or a) + 1):
+            case = gen_case(seed, n_engines=NENG, cycles=CYCLES or 300)
+            cases.append((f"power-on fuzz seed {seed}", case.programs, case.stimulus))
+    first = True
+    for label, programs, stim in cases:
+        ls = Lockstep(dut, NENG)
+        ls.label = label
+        await ls.reset(start_clock=first)
+        first = False
+        for op in _power_on_ops(programs):
+            await ls.step(Step(0, 0, []), bus=op)
+        await ls.run(stim)
+
+
+@cocotb.test()
+async def soft_reset_mid_run(dut):
+    """Soft reset of a dirty engine: run a random case (SOFT_RESET_SEEDS, default 0-49) for 250 clocks, then per
+    engine disable it (cfg1 with enable cleared) and pulse soft_reset, re-enable every engine and run 250 more
+    clocks with new stimulus. Registers, FIFOs, flags, delay/clkdiv counters and the line unit must all be
+    back at their reset values (model Engine.reset()), otherwise the restarted programs diverge. Added by the
+    mutation campaign (docs/mutation.md): before it, soft_reset only ever hit an engine straight after rst_n."""
+    from kairos.isa_tables import SPEC
+    from lockstep import Lockstep
+    from kairos.fuzz import Step
+    depth = SPEC["imem_depth"]
+    enable = 1 << SPEC["engine_config"]["cfg1"]["enable"]["lsb"]
+    spec = os.environ.get("SOFT_RESET_SEEDS", "0-49")
+    first = True
+    for part in spec.split(","):
+        a, _, b = part.partition("-")
+        for seed in range(int(a), int(b or a) + 1):
+            case = gen_case(seed, n_engines=NENG, cycles=CYCLES or 250)
+            ls = Lockstep(dut, NENG)
+            ls.label = f"soft reset mid-run, fuzz seed {seed}"
+            await ls.reset(start_clock=first)
+            first = False
+            await ls.load(case.programs, fill=True)
+            await ls.run(case.stimulus)
+            ops = []
+            for e, p in enumerate(case.programs):
+                if p is None:
+                    continue
+                cfg1 = p.config_words()["cfg1"]
+                ops += [("wr", e, depth + 1, cfg1 & ~enable), ("srst", e)]
+            for e, p in enumerate(case.programs):
+                if p is not None:
+                    ops.append(("wr", e, depth + 1, p.config_words()["cfg1"]))
+            for op in ops:
+                await ls.step(Step(0, 0, []), bus=op)
+            await ls.run(gen_stimulus(random.Random(10_000 + seed), CYCLES or 250, NENG))
+
+
+@cocotb.test()
+async def status_bits(dut):
+    """programs/status_bits.kasm: every MOV STATUS bit in both states (EQ, LT, TO, RX FIFO full, line busy,
+    tx_empty ...), on engine 0 and on the last engine, with no host FIFO traffic. Added by the mutation
+    campaign (docs/mutation.md): mutants that dropped the rxf_full, line_busy or eq status bits survived."""
+    prog = _prog("status_bits.kasm")
+    first = True
+    for e in sorted({0, NENG - 1}):
+        programs = [None] * NENG
+        programs[e] = prog
+        await run_case(dut, programs, _quiet_stimulus(e, CYCLES or 400), label=f"status_bits on engine {e}",
+                       start_clock=first)
+        first = False
+
+
+@cocotb.test()
+async def soft_reset_directed(dut):
+    """The documented reload flow on a dirty engine: programs/dirty.kasm leaves every register, flag and counter
+    away from its reset value and parks stalled; the host then disables the engine and loads a new program
+    (imem words, cfg, soft reset, enable; kairos.fuzz.load_ops). The new program must see reset values only:
+    power_on_regs.kasm shows every register; irq_setwait.kasm (with irq_clear.kasm on engine 1) needs
+    issued = 0. Added by the mutation campaign (docs/mutation.md)."""
+    from kairos.fuzz import Step, load_ops
+    from kairos.isa_tables import SPEC
+    from lockstep import Lockstep
+    depth = SPEC["imem_depth"]
+    enable = 1 << SPEC["engine_config"]["cfg1"]["enable"]["lsb"]
+    regs = [_prog("power_on_regs.kasm")] + [None] * (NENG - 1)
+    seqs = [(_prog("dirty.kasm"), regs), (_prog("dirty_eq.kasm"), regs)]
+    if NENG >= 2:
+        pair = [_prog("irq_setwait.kasm"), _prog("irq_clear.kasm")] + [None] * (NENG - 2)
+        seqs.append((_prog("dirty.kasm"), pair))
+    first = True
+    for k, (dirty, nxt) in enumerate(seqs):
+        ls = Lockstep(dut, NENG)
+        ls.label = f"soft reset directed, {dirty.name} -> {nxt[0].name}"
+        await ls.reset(start_clock=first)
+        first = False
+        await ls.load([dirty] + [None] * (NENG - 1), fill=True)
+        await ls.run(_quiet_stimulus(100 + k, 200))
+        ops = [("wr", 0, depth + 1, dirty.config_words()["cfg1"] & ~enable)] + load_ops(nxt, True, fill=True)
+        for op in ops:
+            await ls.step(Step(0, 0, []), bus=op)
+        await ls.run(_quiet_stimulus(200 + k, CYCLES or 300))

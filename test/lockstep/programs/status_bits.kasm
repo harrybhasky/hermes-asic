@@ -1,0 +1,40 @@
+; Every STATUS bit in both states, shown on uo0-uo7 three times per read (bits 7:0, 11:4, 12:5: uo4 is the loader
+; TX pin and drops writes). Run with no host pops (test_lockstep.py::status_bits) so the RX FIFO
+; really fills.
+.program status_bits
+.out_base uo0 8
+    call show                   ; reset values
+    set x, 0                    ; (show clobbers X)
+    cmp x, x                    ; EQ = 1, LT = 0
+    call show
+    set x, 0
+    set y, 1
+    cmp x, y                    ; 0 < 1: LT = 1, EQ = 0
+    call show
+    set y, 2
+    wait level, v0, 1 timeout   ; v0 is never set: times out, TO = 1
+    call show
+    push noblock
+    push noblock
+    push noblock
+    push noblock                ; RX FIFO full
+    call show
+    cfg bit_period_lo, 30
+    mov osr, ~null
+    out line, 16                ; line busy, TX queue not empty
+    call show
+    cfg bit_period_lo, 2        ; RX of the random pads on line_in (uio0) with stuff_len 1: after a 1 the
+    cfg stuff_len, 1            ; next sample must be 0, so a wrong stuff bit (stuff_err) comes quickly
+    set y, 40
+settle:
+    jmp y--, settle
+    call show                   ; rx_avail, stuff_err
+    wait level, v0, 1           ; park (no timeout)
+show:
+    mov x, status
+    mov pins, x
+    shr x, 4
+    mov pins, x
+    shr x, 1                    ; bits 12:5 (bit 8, tx_empty, would land on uo4 above)
+    mov pins, x
+    ret

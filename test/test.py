@@ -128,6 +128,10 @@ async def test_load_and_run_two_engines(dut):
     link = LoaderLink(dut)
     status = await link.ok(kh.pkt_status(0))
     dut._log.info(f"STATUS: {status!r}")
+    # status word, little-endian: proto version, {0, halted[3:0]}, {burst, 0, 0, txf_full, rxf_empty}, ISA version.
+    # Nothing is halted after reset, and the halted bits of the engines the chip does not have read 0
+    # (mutation campaign, docs/mutation.md: a mutant tying them to 1 passed every other test).
+    assert len(status.payload) == 4 and status.payload[1] == 0, f"halted field after reset: {status.payload!r}"
 
     await load_program(link, 0, uart_tx_program("uo0"))
     await load_program(link, 1, uart_tx_program("uo1"))

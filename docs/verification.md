@@ -4,7 +4,7 @@ Rule for this file: a claim is ✅ only if a named test or proof checks it and t
 Everything else stays ⬜ (open) or 🟡 (partly checked, with what is missing). Updated with every change that
 adds or removes a check.
 
-Last updated: 2026-12-30 (evening).
+Last updated: 2027-01-01 (mutation campaign).
 
 ## Chip flow (Tiny Tapeout)
 
@@ -48,7 +48,7 @@ Last updated: 2026-12-30 (evening).
 | Loader protocol works and rejects bad packets | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/loader`: 13 tests incl. bad CRC, resync, ±4% baud, duplicate suppression |
 | Random programs: model ≡ RTL ≡ gate-level netlist | 🟡 model ≡ RTL | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
 | Per-opcode formal checks and timing contract (SymbiYosys) | ⬜ | planned |
-| Mutation score of the RTL test suite | ⬜ | planned |
+| Mutation score of the RTL test suite | 🟡 measured, not a CI job | [docs/mutation.md](mutation.md): 2488 source mutants of all six RTL files against the CI `rtl` suites; 58 proven equivalent (ABC `dprove`) and excluded, 0 compile errors; score **98.27 %** (97.41 % without the reset-rule-only kills), up from 94.28 % before the 14 tests (and one chip-test assertion) it added; all 42 survivors explained. Reproduce: `tools/mutate/campaign.sh` |
 
 ## Real hardware
 

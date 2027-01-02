@@ -1,0 +1,19 @@
+; dirty.kasm with EQ = 1 instead of LT = 1. Leaves every engine register, flag and counter away from its reset value and ends stalled (issued = 1), for
+; test_lockstep.py::soft_reset_directed: after a soft reset the next program must see reset values only.
+.program dirty_eq
+.shift in left auto 8
+.shift out right auto 32
+.clkdiv 3
+    set x, 0x1234
+    set y, 2                    ; short WAIT timeout below
+    mov t, ~null
+    mov p, ~x
+    cmp x, x                    ; EQ = 1 (dirty_eq.kasm stops here)
+    wait level, v0, 1 timeout   ; TO = 1 (Y counts down)
+    in x, 5                     ; ISR, isr_cnt
+    mov osr, ~null
+    out null, 3                 ; osr_cnt = 3
+    call sub                    ; return register
+sub:
+    mov pins, ~null [7]
+    wait level, v1, 1           ; park stalled: issued = 1, delay/div counters mid-count

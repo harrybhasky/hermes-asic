@@ -1,0 +1,2232 @@
+{
+ "mutants_file": "mutation/mutants.json",
+ "source_sha256": {
+  "src/kairos_core.v": "a6a48c4365cf1db38875bb50ad7cd24e49c770504f2be4a270e569d882059ec2",
+  "src/kairos_engine.v": "6fe8fa12122d0310e13c2ff1dbd1f91e409b7ea9bd61853c80229c32b5afca87",
+  "src/kairos_imem.v": "4843ecd366449a3fe9b013f173f4d570aaa9f082f44b539f26b9025f2a3d5061",
+  "src/kairos_line.v": "b1e1cdd26932b08432a757edfcbaefa484db16eaa04511794fa22d2cec96982a",
+  "src/kairos_loader.v": "c23a8c7187d92114c8952c5a48c16fdc1c562def40877b9449b72d5b432488e7",
+  "src/project.v": "16b2987086640b76acdda5e7d7fb37c6aa738e252d9a17ae6e8757e971463916"
+ },
+ "score_definition": "(killed + timeout + crash) / (mutants - compile_error - proven_equivalent)",
+ "suites": "CI job rtl: test/unit/{engine,line,loader,core}, test/lockstep LOCKSTEP_SEEDS=0-199, test/",
+ "before": {
+  "run": "baseline",
+  "table": {
+   "src/kairos_core.v": {
+    "mutants": 141,
+    "compile_error": 0,
+    "killed": 138,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 3,
+    "survived": 0,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 100.0,
+    "score_without_reset_rule": 100.0
+   },
+   "total": {
+    "mutants": 2488,
+    "compile_error": 0,
+    "killed": 2224,
+    "timeout": 67,
+    "crash": 0,
+    "equivalent": 58,
+    "survived": 139,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 94.28,
+    "score_without_reset_rule": 94.28
+   },
+   "src/kairos_engine.v": {
+    "mutants": 1197,
+    "compile_error": 0,
+    "killed": 1060,
+    "timeout": 57,
+    "crash": 0,
+    "equivalent": 9,
+    "survived": 71,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 94.02,
+    "score_without_reset_rule": 94.02
+   },
+   "src/kairos_imem.v": {
+    "mutants": 26,
+    "compile_error": 0,
+    "killed": 17,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 0,
+    "survived": 9,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 65.38,
+    "score_without_reset_rule": 65.38
+   },
+   "src/kairos_line.v": {
+    "mutants": 511,
+    "compile_error": 0,
+    "killed": 472,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 29,
+    "survived": 10,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 97.93,
+    "score_without_reset_rule": 97.93
+   },
+   "src/kairos_loader.v": {
+    "mutants": 609,
+    "compile_error": 0,
+    "killed": 535,
+    "timeout": 10,
+    "crash": 0,
+    "equivalent": 17,
+    "survived": 47,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 92.06,
+    "score_without_reset_rule": 92.06
+   },
+   "src/project.v": {
+    "mutants": 4,
+    "compile_error": 0,
+    "killed": 2,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 0,
+    "survived": 2,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 50.0,
+    "score_without_reset_rule": 50.0
+   }
+  }
+ },
+ "after": {
+  "run": "final",
+  "table": {
+   "src/kairos_core.v": {
+    "mutants": 141,
+    "compile_error": 0,
+    "killed": 138,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 3,
+    "survived": 0,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 100.0,
+    "score_without_reset_rule": 100.0
+   },
+   "total": {
+    "mutants": 2488,
+    "compile_error": 0,
+    "killed": 2321,
+    "timeout": 67,
+    "crash": 0,
+    "equivalent": 58,
+    "survived": 42,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 21,
+    "score": 98.27,
+    "score_without_reset_rule": 97.41
+   },
+   "src/kairos_engine.v": {
+    "mutants": 1197,
+    "compile_error": 0,
+    "killed": 1123,
+    "timeout": 57,
+    "crash": 0,
+    "equivalent": 9,
+    "survived": 8,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 3,
+    "score": 99.33,
+    "score_without_reset_rule": 99.07
+   },
+   "src/kairos_imem.v": {
+    "mutants": 26,
+    "compile_error": 0,
+    "killed": 18,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 0,
+    "survived": 8,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 1,
+    "score": 69.23,
+    "score_without_reset_rule": 65.38
+   },
+   "src/kairos_line.v": {
+    "mutants": 511,
+    "compile_error": 0,
+    "killed": 481,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 29,
+    "survived": 1,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 99.79,
+    "score_without_reset_rule": 99.79
+   },
+   "src/kairos_loader.v": {
+    "mutants": 609,
+    "compile_error": 0,
+    "killed": 558,
+    "timeout": 10,
+    "crash": 0,
+    "equivalent": 17,
+    "survived": 24,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 17,
+    "score": 95.95,
+    "score_without_reset_rule": 93.07
+   },
+   "src/project.v": {
+    "mutants": 4,
+    "compile_error": 0,
+    "killed": 3,
+    "timeout": 0,
+    "crash": 0,
+    "equivalent": 0,
+    "survived": 1,
+    "not_run": 0,
+    "killed_only_by_reset_rule": 0,
+    "score": 75.0,
+    "score_without_reset_rule": 75.0
+   }
+  },
+  "newly_killed": [
+   {
+    "id": 208,
+    "file": "src/kairos_engine.v",
+    "line": 135,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 209,
+    "file": "src/kairos_engine.v",
+    "line": 135,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 214,
+    "file": "src/kairos_engine.v",
+    "line": 138,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 215,
+    "file": "src/kairos_engine.v",
+    "line": 138,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 452,
+    "file": "src/kairos_engine.v",
+    "line": 263,
+    "class": "shift",
+    "suite": "lockstep",
+    "tests": [
+     "status_bits"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 453,
+    "file": "src/kairos_engine.v",
+    "line": 263,
+    "class": "logic",
+    "suite": "lockstep",
+    "tests": [
+     "status_bits"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 455,
+    "file": "src/kairos_engine.v",
+    "line": 264,
+    "class": "shift",
+    "suite": "lockstep",
+    "tests": [
+     "status_bits"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 470,
+    "file": "src/kairos_engine.v",
+    "line": 266,
+    "class": "shift",
+    "suite": "lockstep",
+    "tests": [
+     "status_bits"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 661,
+    "file": "src/kairos_engine.v",
+    "line": 383,
+    "class": "drop",
+    "suite": "engine",
+    "tests": [
+     "test_random_raw_words"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 662,
+    "file": "src/kairos_engine.v",
+    "line": 383,
+    "class": "const",
+    "suite": "engine",
+    "tests": [
+     "test_random_raw_words"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 688,
+    "file": "src/kairos_engine.v",
+    "line": 401,
+    "class": "drop",
+    "suite": "engine",
+    "tests": [
+     "test_random_raw_words"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 689,
+    "file": "src/kairos_engine.v",
+    "line": 401,
+    "class": "const",
+    "suite": "engine",
+    "tests": [
+     "test_random_raw_words"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 912,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 913,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 914,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 915,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 916,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 917,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 918,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 919,
+    "file": "src/kairos_engine.v",
+    "line": 484,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 920,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 921,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 922,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 923,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 925,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 926,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 927,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 928,
+    "file": "src/kairos_engine.v",
+    "line": 485,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 929,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 930,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 931,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 932,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 933,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 934,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 935,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 936,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 937,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 938,
+    "file": "src/kairos_engine.v",
+    "line": 486,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 939,
+    "file": "src/kairos_engine.v",
+    "line": 487,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 940,
+    "file": "src/kairos_engine.v",
+    "line": 487,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 941,
+    "file": "src/kairos_engine.v",
+    "line": 487,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop",
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 942,
+    "file": "src/kairos_engine.v",
+    "line": 487,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 946,
+    "file": "src/kairos_engine.v",
+    "line": 489,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run",
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 948,
+    "file": "src/kairos_engine.v",
+    "line": 489,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run",
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 950,
+    "file": "src/kairos_engine.v",
+    "line": 489,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 952,
+    "file": "src/kairos_engine.v",
+    "line": 489,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run",
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 954,
+    "file": "src/kairos_engine.v",
+    "line": 489,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run",
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 956,
+    "file": "src/kairos_engine.v",
+    "line": 490,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 958,
+    "file": "src/kairos_engine.v",
+    "line": 490,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run",
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 961,
+    "file": "src/kairos_engine.v",
+    "line": 490,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 963,
+    "file": "src/kairos_engine.v",
+    "line": 490,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 965,
+    "file": "src/kairos_engine.v",
+    "line": 491,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 967,
+    "file": "src/kairos_engine.v",
+    "line": 491,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 969,
+    "file": "src/kairos_engine.v",
+    "line": 491,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 971,
+    "file": "src/kairos_engine.v",
+    "line": 491,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 973,
+    "file": "src/kairos_engine.v",
+    "line": 491,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 975,
+    "file": "src/kairos_engine.v",
+    "line": 492,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 977,
+    "file": "src/kairos_engine.v",
+    "line": 492,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_directed"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 979,
+    "file": "src/kairos_engine.v",
+    "line": 492,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1135,
+    "file": "src/kairos_engine.v",
+    "line": 578,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1139,
+    "file": "src/kairos_engine.v",
+    "line": 579,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1141,
+    "file": "src/kairos_engine.v",
+    "line": 581,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1143,
+    "file": "src/kairos_engine.v",
+    "line": 582,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "soft_reset_mid_run"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1351,
+    "file": "src/kairos_imem.v",
+    "line": 72,
+    "class": "drop",
+    "suite": "lockstep",
+    "tests": [
+     "reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 1474,
+    "file": "src/kairos_line.v",
+    "line": 115,
+    "class": "const",
+    "suite": "line",
+    "tests": [
+     "test_push_upper_bits_ignored"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1656,
+    "file": "src/kairos_line.v",
+    "line": 173,
+    "class": "const",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1661,
+    "file": "src/kairos_line.v",
+    "line": 173,
+    "class": "drop",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1662,
+    "file": "src/kairos_line.v",
+    "line": 173,
+    "class": "const",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1665,
+    "file": "src/kairos_line.v",
+    "line": 174,
+    "class": "drop",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1666,
+    "file": "src/kairos_line.v",
+    "line": 174,
+    "class": "const",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1669,
+    "file": "src/kairos_line.v",
+    "line": 174,
+    "class": "const",
+    "suite": "lockstep",
+    "tests": [
+     "power_on"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1670,
+    "file": "src/kairos_line.v",
+    "line": 174,
+    "class": "drop",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1671,
+    "file": "src/kairos_line.v",
+    "line": 174,
+    "class": "const",
+    "suite": "line",
+    "tests": [
+     "test_power_on_defaults"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1908,
+    "file": "src/kairos_loader.v",
+    "line": 72,
+    "class": "arith",
+    "suite": "loader",
+    "tests": [
+     "test_baud_fast_4p5pct"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 1933,
+    "file": "src/kairos_loader.v",
+    "line": 108,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 1935,
+    "file": "src/kairos_loader.v",
+    "line": 108,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 1979,
+    "file": "src/kairos_loader.v",
+    "line": 150,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 1981,
+    "file": "src/kairos_loader.v",
+    "line": 150,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 1983,
+    "file": "src/kairos_loader.v",
+    "line": 150,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 1999,
+    "file": "src/kairos_loader.v",
+    "line": 156,
+    "class": "const",
+    "suite": "loader",
+    "tests": [
+     "test_response_bytes_back_to_back"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 2000,
+    "file": "src/kairos_loader.v",
+    "line": 157,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_response_bytes_back_to_back"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 2011,
+    "file": "src/kairos_loader.v",
+    "line": 162,
+    "class": "const",
+    "suite": "loader",
+    "tests": [
+     "test_response_bytes_back_to_back"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 2263,
+    "file": "src/kairos_loader.v",
+    "line": 296,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2265,
+    "file": "src/kairos_loader.v",
+    "line": 296,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2267,
+    "file": "src/kairos_loader.v",
+    "line": 296,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2269,
+    "file": "src/kairos_loader.v",
+    "line": 296,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2271,
+    "file": "src/kairos_loader.v",
+    "line": 296,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2273,
+    "file": "src/kairos_loader.v",
+    "line": 297,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2275,
+    "file": "src/kairos_loader.v",
+    "line": 297,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2277,
+    "file": "src/kairos_loader.v",
+    "line": 297,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2278,
+    "file": "src/kairos_loader.v",
+    "line": 297,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2280,
+    "file": "src/kairos_loader.v",
+    "line": 297,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2282,
+    "file": "src/kairos_loader.v",
+    "line": 298,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2316,
+    "file": "src/kairos_loader.v",
+    "line": 321,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_dedup_forgets_on_new_command"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 2427,
+    "file": "src/kairos_loader.v",
+    "line": 395,
+    "class": "logic",
+    "suite": "loader",
+    "tests": [
+     "test_abort_in_every_state"
+    ],
+    "reset_rule_only": false
+   },
+   {
+    "id": 2456,
+    "file": "src/kairos_loader.v",
+    "line": 410,
+    "class": "drop",
+    "suite": "loader",
+    "tests": [
+     "test_reset_defines_every_flop"
+    ],
+    "reset_rule_only": true
+   },
+   {
+    "id": 2485,
+    "file": "src/project.v",
+    "line": 52,
+    "class": "const",
+    "suite": "chip",
+    "tests": [
+     "test_load_and_run_two_engines"
+    ],
+    "reset_rule_only": false
+   }
+  ]
+ },
+ "equivalence": {
+  "checked": 197,
+  "verdicts": {
+   "proven": 58,
+   "cex": 72,
+   "bounded": 59,
+   "skipped": 8
+  }
+ },
+ "equivalent_mutants": [
+  {
+   "id": 33,
+   "file": "src/kairos_core.v",
+   "line": 131,
+   "class": "arith",
+   "orig": "-",
+   "repl": "+"
+  },
+  {
+   "id": 65,
+   "file": "src/kairos_core.v",
+   "line": 197,
+   "class": "const",
+   "orig": "24'd0",
+   "repl": "24'd1"
+  },
+  {
+   "id": 91,
+   "file": "src/kairos_core.v",
+   "line": 208,
+   "class": "logic",
+   "orig": "&",
+   "repl": "|"
+  },
+  {
+   "id": 360,
+   "file": "src/kairos_engine.v",
+   "line": 221,
+   "class": "mux_swap",
+   "orig": "ins[KF_IN_COUNT_MSB:KF_IN_COUNT_LSB] : ins[KF_OUT_COUNT_MSB:KF_OUT_COUNT_LSB]",
+   "repl": "ins[KF_OUT_COUNT_MSB:KF_OUT_COUNT_LSB] : ins[KF_IN_COUNT_MSB:KF_IN_COUNT_LSB]"
+  },
+  {
+   "id": 381,
+   "file": "src/kairos_engine.v",
+   "line": 231,
+   "class": "mux_swap",
+   "orig": "ins[KF_ALU_AOP_MSB:KF_ALU_AOP_LSB] : ins[KF_ALUI_AOP_MSB:KF_ALUI_AOP_LSB]",
+   "repl": "ins[KF_ALUI_AOP_MSB:KF_ALUI_AOP_LSB] : ins[KF_ALU_AOP_MSB:KF_ALU_AOP_LSB]"
+  },
+  {
+   "id": 384,
+   "file": "src/kairos_engine.v",
+   "line": 232,
+   "class": "mux_swap",
+   "orig": "ins[KF_ALU_DST_MSB] : ins[KF_ALUI_DST_MSB]",
+   "repl": "ins[KF_ALUI_DST_MSB] : ins[KF_ALU_DST_MSB]"
+  },
+  {
+   "id": 449,
+   "file": "src/kairos_engine.v",
+   "line": 263,
+   "class": "shift",
+   "orig": "<<",
+   "repl": ">>"
+  },
+  {
+   "id": 633,
+   "file": "src/kairos_engine.v",
+   "line": 357,
+   "class": "drop",
+   "orig": "alu_res = opa;",
+   "repl": ";"
+  },
+  {
+   "id": 708,
+   "file": "src/kairos_engine.v",
+   "line": 409,
+   "class": "rel",
+   "orig": ">",
+   "repl": ">="
+  },
+  {
+   "id": 709,
+   "file": "src/kairos_engine.v",
+   "line": 409,
+   "class": "const",
+   "orig": "7'd32",
+   "repl": "7'd31"
+  },
+  {
+   "id": 731,
+   "file": "src/kairos_engine.v",
+   "line": 415,
+   "class": "rel",
+   "orig": ">",
+   "repl": ">="
+  },
+  {
+   "id": 732,
+   "file": "src/kairos_engine.v",
+   "line": 415,
+   "class": "const",
+   "orig": "7'd32",
+   "repl": "7'd31"
+  },
+  {
+   "id": 1534,
+   "file": "src/kairos_line.v",
+   "line": 129,
+   "class": "const",
+   "orig": "17'd0",
+   "repl": "17'd1"
+  },
+  {
+   "id": 1699,
+   "file": "src/kairos_line.v",
+   "line": 186,
+   "class": "rel",
+   "orig": ">",
+   "repl": ">="
+  },
+  {
+   "id": 1700,
+   "file": "src/kairos_line.v",
+   "line": 186,
+   "class": "const",
+   "orig": "12'd32",
+   "repl": "12'd31"
+  },
+  {
+   "id": 1723,
+   "file": "src/kairos_line.v",
+   "line": 203,
+   "class": "drop",
+   "orig": "tx_b <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1724,
+   "file": "src/kairos_line.v",
+   "line": 203,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1725,
+   "file": "src/kairos_line.v",
+   "line": 203,
+   "class": "drop",
+   "orig": "tx_cnt <= 16'd0;",
+   "repl": ";"
+  },
+  {
+   "id": 1726,
+   "file": "src/kairos_line.v",
+   "line": 203,
+   "class": "const",
+   "orig": "16'd0",
+   "repl": "16'd1"
+  },
+  {
+   "id": 1731,
+   "file": "src/kairos_line.v",
+   "line": 204,
+   "class": "drop",
+   "orig": "tx_last <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1732,
+   "file": "src/kairos_line.v",
+   "line": 204,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1739,
+   "file": "src/kairos_line.v",
+   "line": 205,
+   "class": "drop",
+   "orig": "rx_cnt <= 17'd0;",
+   "repl": ";"
+  },
+  {
+   "id": 1740,
+   "file": "src/kairos_line.v",
+   "line": 205,
+   "class": "const",
+   "orig": "17'd0",
+   "repl": "17'd1"
+  },
+  {
+   "id": 1743,
+   "file": "src/kairos_line.v",
+   "line": 205,
+   "class": "drop",
+   "orig": "rx_p <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1744,
+   "file": "src/kairos_line.v",
+   "line": 205,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1749,
+   "file": "src/kairos_line.v",
+   "line": 206,
+   "class": "drop",
+   "orig": "rx_last <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1750,
+   "file": "src/kairos_line.v",
+   "line": 206,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1765,
+   "file": "src/kairos_line.v",
+   "line": 210,
+   "class": "drop",
+   "orig": "tx_b <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1766,
+   "file": "src/kairos_line.v",
+   "line": 210,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1767,
+   "file": "src/kairos_line.v",
+   "line": 210,
+   "class": "drop",
+   "orig": "tx_cnt <= 16'd0;",
+   "repl": ";"
+  },
+  {
+   "id": 1768,
+   "file": "src/kairos_line.v",
+   "line": 210,
+   "class": "const",
+   "orig": "16'd0",
+   "repl": "16'd1"
+  },
+  {
+   "id": 1772,
+   "file": "src/kairos_line.v",
+   "line": 211,
+   "class": "drop",
+   "orig": "tx_last <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1773,
+   "file": "src/kairos_line.v",
+   "line": 211,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1780,
+   "file": "src/kairos_line.v",
+   "line": 212,
+   "class": "drop",
+   "orig": "rx_cnt <= 17'd0;",
+   "repl": ";"
+  },
+  {
+   "id": 1781,
+   "file": "src/kairos_line.v",
+   "line": 212,
+   "class": "const",
+   "orig": "17'd0",
+   "repl": "17'd1"
+  },
+  {
+   "id": 1784,
+   "file": "src/kairos_line.v",
+   "line": 212,
+   "class": "drop",
+   "orig": "rx_p <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1785,
+   "file": "src/kairos_line.v",
+   "line": 212,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1789,
+   "file": "src/kairos_line.v",
+   "line": 213,
+   "class": "drop",
+   "orig": "rx_last <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1790,
+   "file": "src/kairos_line.v",
+   "line": 213,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1849,
+   "file": "src/kairos_line.v",
+   "line": 255,
+   "class": "drop",
+   "orig": "rx_run  <= 4'd0;",
+   "repl": ";"
+  },
+  {
+   "id": 1850,
+   "file": "src/kairos_line.v",
+   "line": 255,
+   "class": "const",
+   "orig": "4'd0",
+   "repl": "4'd1"
+  },
+  {
+   "id": 1905,
+   "file": "src/kairos_loader.v",
+   "line": 70,
+   "class": "rel",
+   "orig": "<",
+   "repl": "<="
+  },
+  {
+   "id": 1931,
+   "file": "src/kairos_loader.v",
+   "line": 108,
+   "class": "drop",
+   "orig": "r_cnt <= {CW{1'b0}};",
+   "repl": ";"
+  },
+  {
+   "id": 1937,
+   "file": "src/kairos_loader.v",
+   "line": 109,
+   "class": "drop",
+   "orig": "rx_stb <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1938,
+   "file": "src/kairos_loader.v",
+   "line": 109,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1939,
+   "file": "src/kairos_loader.v",
+   "line": 109,
+   "class": "drop",
+   "orig": "rx_ferr <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1940,
+   "file": "src/kairos_loader.v",
+   "line": 109,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 1943,
+   "file": "src/kairos_loader.v",
+   "line": 112,
+   "class": "drop",
+   "orig": "rx_ferr <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 1985,
+   "file": "src/kairos_loader.v",
+   "line": 150,
+   "class": "drop",
+   "orig": "t_sh <= 9'h1FF;",
+   "repl": ";"
+  },
+  {
+   "id": 1986,
+   "file": "src/kairos_loader.v",
+   "line": 150,
+   "class": "const",
+   "orig": "9'h1FF",
+   "repl": "9'h1FE"
+  },
+  {
+   "id": 2017,
+   "file": "src/kairos_loader.v",
+   "line": 166,
+   "class": "const",
+   "orig": "1'b1",
+   "repl": "1'b0"
+  },
+  {
+   "id": 2033,
+   "file": "src/kairos_loader.v",
+   "line": 176,
+   "class": "const",
+   "orig": "3'd5",
+   "repl": "3'd6"
+  },
+  {
+   "id": 2077,
+   "file": "src/kairos_loader.v",
+   "line": 207,
+   "class": "drop",
+   "orig": "len_ok = 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 2274,
+   "file": "src/kairos_loader.v",
+   "line": 297,
+   "class": "const",
+   "orig": "16'hFFFF",
+   "repl": "16'hFFFE"
+  },
+  {
+   "id": 2284,
+   "file": "src/kairos_loader.v",
+   "line": 298,
+   "class": "drop",
+   "orig": "tmo <= {TO_BITS{1'b0}};",
+   "repl": ";"
+  },
+  {
+   "id": 2285,
+   "file": "src/kairos_loader.v",
+   "line": 298,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  },
+  {
+   "id": 2286,
+   "file": "src/kairos_loader.v",
+   "line": 298,
+   "class": "drop",
+   "orig": "nak_crc <= 1'b0;",
+   "repl": ";"
+  },
+  {
+   "id": 2287,
+   "file": "src/kairos_loader.v",
+   "line": 298,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1"
+  }
+ ],
+ "survivors": [
+  {
+   "id": 924,
+   "file": "src/kairos_engine.v",
+   "line": 485,
+   "class": "const",
+   "orig": "6'd32",
+   "repl": "6'd33",
+   "equiv": "bounded",
+   "reason": "OSR count powers up as 33 instead of 32; every user saturates at 32 or compares against a threshold <= 32. The engine miter is too big for ABC to prove it (BMC reached depth 3).",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1096,
+   "file": "src/kairos_engine.v",
+   "line": 552,
+   "class": "rel",
+   "orig": "<",
+   "repl": "<=",
+   "equiv": "cex",
+   "reason": "Engine-side guard on an incoming peer push. kairos_core only asserts peer_in_push when the target has room (peer_room), so the guard is redundant. ABC's counterexample uses a peer push the core never makes.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1098,
+   "file": "src/kairos_engine.v",
+   "line": 552,
+   "class": "const",
+   "orig": "4'd4",
+   "repl": "4'd5",
+   "equiv": "cex",
+   "reason": "Engine-side guard on an incoming peer push. kairos_core only asserts peer_in_push when the target has room (peer_room), so the guard is redundant. ABC's counterexample uses a peer push the core never makes.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1109,
+   "file": "src/kairos_engine.v",
+   "line": 558,
+   "class": "const",
+   "orig": "32'd0",
+   "repl": "32'd1",
+   "equiv": "cex",
+   "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1128,
+   "file": "src/kairos_engine.v",
+   "line": 571,
+   "class": "const",
+   "orig": "32'd0",
+   "repl": "32'd1",
+   "equiv": "cex",
+   "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1133,
+   "file": "src/kairos_engine.v",
+   "line": 578,
+   "class": "const",
+   "orig": "128'd0",
+   "repl": "128'd1",
+   "equiv": "cex",
+   "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1137,
+   "file": "src/kairos_engine.v",
+   "line": 579,
+   "class": "const",
+   "orig": "128'd0",
+   "repl": "128'd1",
+   "equiv": "cex",
+   "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1250,
+   "file": "src/kairos_engine.v",
+   "line": 622,
+   "class": "const",
+   "orig": "17'd0",
+   "repl": "17'd1",
+   "equiv": "cex",
+   "reason": "Bit 15 of the SET value path. op_m (at most 7 bits for SET) masks it on every real pin write. It shows on pin_wv only where pin_we = 0, which the core ignores.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 1340,
+   "file": "src/kairos_imem.v",
+   "line": 47,
+   "class": "cond_neg",
+   "orig": "LATCH == 0",
+   "repl": "!(LATCH == 0)",
+   "equiv": "cex",
+   "reason": "Swaps the flop and latch program memories (engine unit runs flops, lockstep and chip run latches). Both implement the same memory; they differ only in power-on contents (the latch array is undefined), and no program reads an unloaded word.",
+   "category": "alternative implementation"
+  },
+  {
+   "id": 1341,
+   "file": "src/kairos_imem.v",
+   "line": 47,
+   "class": "eq_ne",
+   "orig": "==",
+   "repl": "!=",
+   "equiv": "cex",
+   "reason": "Swaps the flop and latch program memories (engine unit runs flops, lockstep and chip run latches). Both implement the same memory; they differ only in power-on contents (the latch array is undefined), and no program reads an unloaded word.",
+   "category": "alternative implementation"
+  },
+  {
+   "id": 1342,
+   "file": "src/kairos_imem.v",
+   "line": 51,
+   "class": "const",
+   "orig": "32'd0",
+   "repl": "32'd1",
+   "equiv": "cex",
+   "reason": "Power-on contents of the flop imem (LATCH=0, a test-only configuration). Every bench loads the whole memory first, and the shipped latch array has undefined power-on contents by design (kairos_imem.v header).",
+   "category": "unspecified behaviour"
+  },
+  {
+   "id": 1345,
+   "file": "src/kairos_imem.v",
+   "line": 63,
+   "class": "drop",
+   "orig": "we_n    <= 1'b0;",
+   "repl": ";",
+   "equiv": "skipped",
+   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
+   "category": "unobservable under the documented protocol"
+  },
+  {
+   "id": 1346,
+   "file": "src/kairos_imem.v",
+   "line": 63,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "skipped",
+   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
+   "category": "unobservable under the documented protocol"
+  },
+  {
+   "id": 1347,
+   "file": "src/kairos_imem.v",
+   "line": 64,
+   "class": "drop",
+   "orig": "waddr_n <= 6'd0;",
+   "repl": ";",
+   "equiv": "skipped",
+   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
+   "category": "unobservable under the documented protocol"
+  },
+  {
+   "id": 1348,
+   "file": "src/kairos_imem.v",
+   "line": 64,
+   "class": "const",
+   "orig": "6'd0",
+   "repl": "6'd1",
+   "equiv": "skipped",
+   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
+   "category": "unobservable under the documented protocol"
+  },
+  {
+   "id": 1352,
+   "file": "src/kairos_imem.v",
+   "line": 72,
+   "class": "const",
+   "orig": "32'd0",
+   "repl": "32'd1",
+   "equiv": "skipped",
+   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
+   "category": "unobservable under the documented protocol"
+  },
+  {
+   "id": 1560,
+   "file": "src/kairos_line.v",
+   "line": 137,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "cex",
+   "reason": "Manchester RX declares sync lost one clock later (> 2p+1 instead of > 2p). This only matters if bit_period is rewritten while the receiver is in sync, which is what ABC's counterexample does. No test reconfigures mid-frame.",
+   "category": "needs a reconfiguration mid-reception"
+  },
+  {
+   "id": 1919,
+   "file": "src/kairos_loader.v",
+   "line": 93,
+   "class": "drop",
+   "orig": "rx_sync <= 2'b11;",
+   "repl": ";",
+   "equiv": "bounded",
+   "reason": "rx_sync without reset: for 2 clocks after reset the receiver may see a false start bit. The mid-start-bit recheck rejects it. BMC found no difference in 60 clocks; no proof.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1920,
+   "file": "src/kairos_loader.v",
+   "line": 93,
+   "class": "const",
+   "orig": "2'b11",
+   "repl": "2'b10",
+   "equiv": "cex",
+   "reason": "rx_sync resets to 10: a one-clock false start right after reset, which the start-bit recheck filters out. ABC's counterexample (frame 1017) needs a real start bit inside that window, a few clocks after reset. No bench sends that early.",
+   "category": "observable only right after reset"
+  },
+  {
+   "id": 1932,
+   "file": "src/kairos_loader.v",
+   "line": 108,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "bounded",
+   "reason": "UART receiver power-on counters: r_cnt is forced to 0 in IDLE, r_bit is set at the start bit, and r_sh is fully shifted before use. BMC found no difference in 60 clocks; the UART's depth defeats the proof.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1934,
+   "file": "src/kairos_loader.v",
+   "line": 108,
+   "class": "const",
+   "orig": "3'd0",
+   "repl": "3'd1",
+   "equiv": "bounded",
+   "reason": "UART receiver power-on counters: r_cnt is forced to 0 in IDLE, r_bit is set at the start bit, and r_sh is fully shifted before use. BMC found no difference in 60 clocks; the UART's depth defeats the proof.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1936,
+   "file": "src/kairos_loader.v",
+   "line": 108,
+   "class": "const",
+   "orig": "8'h00",
+   "repl": "8'h1",
+   "equiv": "bounded",
+   "reason": "UART receiver power-on counters: r_cnt is forced to 0 in IDLE, r_bit is set at the start bit, and r_sh is fully shifted before use. BMC found no difference in 60 clocks; the UART's depth defeats the proof.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1949,
+   "file": "src/kairos_loader.v",
+   "line": 116,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "bounded",
+   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
+   "category": "within the UART tolerance margin"
+  },
+  {
+   "id": 1956,
+   "file": "src/kairos_loader.v",
+   "line": 120,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "bounded",
+   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
+   "category": "within the UART tolerance margin"
+  },
+  {
+   "id": 1957,
+   "file": "src/kairos_loader.v",
+   "line": 121,
+   "class": "drop",
+   "orig": "r_bit <= 3'd0;",
+   "repl": ";",
+   "equiv": "bounded",
+   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
+   "category": "within the UART tolerance margin"
+  },
+  {
+   "id": 1980,
+   "file": "src/kairos_loader.v",
+   "line": 150,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "bounded",
+   "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1982,
+   "file": "src/kairos_loader.v",
+   "line": 150,
+   "class": "const",
+   "orig": "1'b0",
+   "repl": "1'b1",
+   "equiv": "bounded",
+   "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1984,
+   "file": "src/kairos_loader.v",
+   "line": 150,
+   "class": "const",
+   "orig": "4'd0",
+   "repl": "4'd1",
+   "equiv": "bounded",
+   "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 1998,
+   "file": "src/kairos_loader.v",
+   "line": 156,
+   "class": "drop",
+   "orig": "t_cnt  <= {CW{1'b0}};",
+   "repl": ";",
+   "equiv": "bounded",
+   "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2264,
+   "file": "src/kairos_loader.v",
+   "line": 296,
+   "class": "const",
+   "orig": "8'h00",
+   "repl": "8'h1",
+   "equiv": "cex",
+   "reason": "cmd or arg powers up as 1, so the loader bus shows eng = 1 or wr_addr = 1 while idle (wr_en, host_push and host_pop are 0). The core ignores the bus then.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 2266,
+   "file": "src/kairos_loader.v",
+   "line": 296,
+   "class": "const",
+   "orig": "8'h00",
+   "repl": "8'h1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2268,
+   "file": "src/kairos_loader.v",
+   "line": 296,
+   "class": "const",
+   "orig": "5'd0",
+   "repl": "5'd1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2270,
+   "file": "src/kairos_loader.v",
+   "line": 296,
+   "class": "const",
+   "orig": "5'd0",
+   "repl": "5'd1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2272,
+   "file": "src/kairos_loader.v",
+   "line": 296,
+   "class": "const",
+   "orig": "8'h00",
+   "repl": "8'h1",
+   "equiv": "cex",
+   "reason": "cmd or arg powers up as 1, so the loader bus shows eng = 1 or wr_addr = 1 while idle (wr_en, host_push and host_pop are 0). The core ignores the bus then.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 2276,
+   "file": "src/kairos_loader.v",
+   "line": 297,
+   "class": "const",
+   "orig": "3'd0",
+   "repl": "3'd1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2279,
+   "file": "src/kairos_loader.v",
+   "line": 297,
+   "class": "const",
+   "orig": "5'd0",
+   "repl": "5'd1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2281,
+   "file": "src/kairos_loader.v",
+   "line": 297,
+   "class": "const",
+   "orig": "3'd0",
+   "repl": "3'd1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2283,
+   "file": "src/kairos_loader.v",
+   "line": 298,
+   "class": "const",
+   "orig": "5'd0",
+   "repl": "5'd1",
+   "equiv": "bounded",
+   "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2317,
+   "file": "src/kairos_loader.v",
+   "line": 321,
+   "class": "const",
+   "orig": "8'h00",
+   "repl": "8'h1",
+   "equiv": "bounded",
+   "reason": "'Forget the last command' stores 0x01 instead of 0x00. A CMD byte of 0x01 has seq = 0, and seq = 0 is never treated as a duplicate, so the two values behave the same. BMC found no difference in 60 clocks; no proof.",
+   "category": "likely equivalent (unproven)"
+  },
+  {
+   "id": 2448,
+   "file": "src/kairos_loader.v",
+   "line": 404,
+   "class": "eq_ne",
+   "orig": "==",
+   "repl": "!=",
+   "equiv": "cex",
+   "reason": "The STATUS word is also shifted into the buffer outside EXEC while the current op is STATUS. The response reads the same word, so the bytes sent do not change.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 2457,
+   "file": "src/kairos_loader.v",
+   "line": 410,
+   "class": "const",
+   "orig": "128'd0",
+   "repl": "128'd1",
+   "equiv": "cex",
+   "reason": "Response/payload buffer reset value. Every byte the response reads was written in the same packet first.",
+   "category": "unobservable in chip"
+  },
+  {
+   "id": 2484,
+   "file": "src/project.v",
+   "line": 52,
+   "class": "arith",
+   "orig": "-",
+   "repl": "+",
+   "equiv": "skipped",
+   "reason": "Padding width 4+NENG instead of 4-NENG. The concatenation is truncated to the 4-bit port, so the low bits are the same halted vector. No formal config (top level uses the latch imem).",
+   "category": "equivalent (by construction)"
+  }
+ ]
+}

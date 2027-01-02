@@ -1,0 +1,36 @@
+; Power-on register values, observed on the pins (test_lockstep.py::power_on: loaded WITHOUT a soft reset,
+; so the engine starts from the rst_n values, which must equal the model's constructor values).
+; Every register is shown before the program writes it, in both bit orders (uo shows bits 7:0 only).
+.program power_on_regs
+.out_base uo0 8
+.clkdiv 2                       ; div_cnt power-on value matters only with a divider
+.shift in left auto 2           ; autopush at 2 bits: shows isr_cnt's power-on value
+    jmp main
+main:
+    mov pins, x
+    mov pins, ::x
+    mov pins, y
+    mov pins, ::y
+    mov pins, isr
+    mov pins, ::isr
+    mov pins, osr
+    mov pins, ::osr
+    mov pins, t
+    mov pins, ::t
+    waitt                       ; T = 0 is in the past: no stall, then T = T + P
+    mov pins, t                 ; = P's power-on value
+    mov pins, ::t
+    mov pins, status            ; lt, eq, timeout, fifo and line flags
+    mov pins, ::status
+    jmp lt, bad
+    jmp eq, bad
+    jmp timeout, bad
+    jmp osr_not_empty, bad      ; OSR starts empty (count = 32)
+    in null, 1                  ; 1 bit: below the threshold unless isr_cnt did not start at 0
+    mov pins, status
+    mov pins, ::status
+    ret                         ; return register starts at 0: back to word 0
+bad:
+    set x, 0x55
+    mov pins, x
+    brk

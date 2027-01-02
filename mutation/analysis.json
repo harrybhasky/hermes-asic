@@ -1,0 +1,170 @@
+{
+ "1096": {
+  "category": "unobservable in chip",
+  "reason": "Engine-side guard on an incoming peer push. kairos_core only asserts peer_in_push when the target has room (peer_room), so the guard is redundant. ABC's counterexample uses a peer push the core never makes."
+ },
+ "1098": {
+  "category": "unobservable in chip",
+  "reason": "Engine-side guard on an incoming peer push. kairos_core only asserts peer_in_push when the target has room (peer_room), so the guard is redundant. ABC's counterexample uses a peer push the core never makes."
+ },
+ "1109": {
+  "category": "unobservable in chip",
+  "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read."
+ },
+ "1128": {
+  "category": "unobservable in chip",
+  "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read."
+ },
+ "1133": {
+  "category": "unobservable in chip",
+  "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read."
+ },
+ "1137": {
+  "category": "unobservable in chip",
+  "reason": "FIFO storage above the entry count (shift-in filler or reset value). It is only visible on host_rdata while rxf_empty = 1, and the loader reads host_rdata only on a pop when rxf_empty = 0. TX FIFO entries above the count are never read."
+ },
+ "1250": {
+  "category": "unobservable in chip",
+  "reason": "Bit 15 of the SET value path. op_m (at most 7 bits for SET) masks it on every real pin write. It shows on pin_wv only where pin_we = 0, which the core ignores."
+ },
+ "1340": {
+  "category": "alternative implementation",
+  "reason": "Swaps the flop and latch program memories (engine unit runs flops, lockstep and chip run latches). Both implement the same memory; they differ only in power-on contents (the latch array is undefined), and no program reads an unloaded word."
+ },
+ "1341": {
+  "category": "alternative implementation",
+  "reason": "Swaps the flop and latch program memories (engine unit runs flops, lockstep and chip run latches). Both implement the same memory; they differ only in power-on contents (the latch array is undefined), and no program reads an unloaded word."
+ },
+ "1342": {
+  "category": "unspecified behaviour",
+  "reason": "Power-on contents of the flop imem (LATCH=0, a test-only configuration). Every bench loads the whole memory first, and the shipped latch array has undefined power-on contents by design (kairos_imem.v header)."
+ },
+ "1345": {
+  "category": "unobservable under the documented protocol",
+  "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state)."
+ },
+ "1346": {
+  "category": "unobservable under the documented protocol",
+  "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state)."
+ },
+ "1347": {
+  "category": "unobservable under the documented protocol",
+  "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state)."
+ },
+ "1348": {
+  "category": "unobservable under the documented protocol",
+  "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state)."
+ },
+ "1352": {
+  "category": "unobservable under the documented protocol",
+  "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state)."
+ },
+ "1560": {
+  "category": "needs a reconfiguration mid-reception",
+  "reason": "Manchester RX declares sync lost one clock later (> 2p+1 instead of > 2p). This only matters if bit_period is rewritten while the receiver is in sync, which is what ABC's counterexample does. No test reconfigures mid-frame."
+ },
+ "1919": {
+  "category": "likely equivalent (unproven)",
+  "reason": "rx_sync without reset: for 2 clocks after reset the receiver may see a false start bit. The mid-start-bit recheck rejects it. BMC found no difference in 60 clocks; no proof."
+ },
+ "1920": {
+  "category": "observable only right after reset",
+  "reason": "rx_sync resets to 10: a one-clock false start right after reset, which the start-bit recheck filters out. ABC's counterexample (frame 1017) needs a real start bit inside that window, a few clocks after reset. No bench sends that early."
+ },
+ "1932": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART receiver power-on counters: r_cnt is forced to 0 in IDLE, r_bit is set at the start bit, and r_sh is fully shifted before use. BMC found no difference in 60 clocks; the UART's depth defeats the proof."
+ },
+ "1934": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART receiver power-on counters: r_cnt is forced to 0 in IDLE, r_bit is set at the start bit, and r_sh is fully shifted before use. BMC found no difference in 60 clocks; the UART's depth defeats the proof."
+ },
+ "1936": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART receiver power-on counters: r_cnt is forced to 0 in IDLE, r_bit is set at the start bit, and r_sh is fully shifted before use. BMC found no difference in 60 clocks; the UART's depth defeats the proof."
+ },
+ "1949": {
+  "category": "within the UART tolerance margin",
+  "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either."
+ },
+ "1956": {
+  "category": "within the UART tolerance margin",
+  "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either."
+ },
+ "1957": {
+  "category": "within the UART tolerance margin",
+  "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either."
+ },
+ "1980": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes."
+ },
+ "1982": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes."
+ },
+ "1984": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes."
+ },
+ "1998": {
+  "category": "likely equivalent (unproven)",
+  "reason": "UART transmitter power-on or start-of-byte values (t_busy, t_cnt, t_bit). They only affect a byte in flight at reset, or a value that is already 0 when idle. A response cannot be due within 10 bit times of reset, since a request takes at least 5 bytes."
+ },
+ "2264": {
+  "category": "unobservable in chip",
+  "reason": "cmd or arg powers up as 1, so the loader bus shows eng = 1 or wr_addr = 1 while idle (wr_en, host_push and host_pop are 0). The core ignores the bus then."
+ },
+ "2266": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2268": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2270": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2272": {
+  "category": "unobservable in chip",
+  "reason": "cmd or arg powers up as 1, so the loader bus shows eng = 1 or wr_addr = 1 while idle (wr_en, host_push and host_pop are 0). The core ignores the bus then."
+ },
+ "2276": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2279": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2281": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2283": {
+  "category": "likely equivalent (unproven)",
+  "reason": "Packet engine power-on values (last_cmd, len, pidx, k, rlen, rcnt, tidx). Each is assigned before its first use. last_cmd = 0x01 cannot make a packet a duplicate (seq = 0). BMC found no difference in 60 clocks."
+ },
+ "2317": {
+  "category": "likely equivalent (unproven)",
+  "reason": "'Forget the last command' stores 0x01 instead of 0x00. A CMD byte of 0x01 has seq = 0, and seq = 0 is never treated as a duplicate, so the two values behave the same. BMC found no difference in 60 clocks; no proof."
+ },
+ "2448": {
+  "category": "unobservable in chip",
+  "reason": "The STATUS word is also shifted into the buffer outside EXEC while the current op is STATUS. The response reads the same word, so the bytes sent do not change."
+ },
+ "2457": {
+  "category": "unobservable in chip",
+  "reason": "Response/payload buffer reset value. Every byte the response reads was written in the same packet first."
+ },
+ "2484": {
+  "category": "equivalent (by construction)",
+  "reason": "Padding width 4+NENG instead of 4-NENG. The concatenation is truncated to the 4-bit port, so the low bits are the same halted vector. No formal config (top level uses the latch imem)."
+ },
+ "924": {
+  "category": "likely equivalent (unproven)",
+  "reason": "OSR count powers up as 33 instead of 32; every user saturates at 32 or compares against a threshold <= 32. The engine miter is too big for ABC to prove it (BMC reached depth 3)."
+ }
+}

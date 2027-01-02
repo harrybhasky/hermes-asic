@@ -1,0 +1,14 @@
+; Power-on cfg0/cfg2/cfg3 values: only cfg1 (wrap + enable) is written (test_lockstep.py::power_on skips
+; config words that are 0). With out/set/side counts 0 no pin is written; the line unit drives line_out =
+; pin 0 (uio0) with no complement pin, so any other power-on value shows on the pins.
+.program power_on_defaults
+    cfg bit_period_lo, 3
+    mov osr, ~null
+    set pins, 1
+    mov pins, ~null
+    out line, 8
+    jmp line_busy, 4
+    mov osr, null
+    out line, 4
+    mov pins, pins
+    jmp 2

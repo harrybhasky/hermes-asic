@@ -519,3 +519,64 @@ async def test_manchester_jitter(dut):
             total += len(data)
         dut._log.info("JITTER %s: period %d, %d bits, %d bit errors (edit distance), BER %.4f",
                       "+-1 clk" if jitter else "none", period, total, errs, errs / total)
+
+
+# --------------------------------------------------------------------------- added by the mutation campaign
+@cocotb.test()
+async def test_power_on_defaults(dut):
+    """Each power-on default on its own: only the one setting a feature needs is written, everything else must
+    already have its reset value (model LineUnit()), also when rst_n hits a configured, running unit: stuff_mode with only stuff_len set, the CRC polynomial
+    and width with only crc_enable set, crc_enable left off, and nrzi_idle with only enc_mode = nrzi set.
+    Every other test configures all fields first, so mutants of the rst_n values survived (docs/mutation.md)."""
+    cases = [
+        ("stuff_mode default", dict(bit_period_lo=2, stuff_len=3)),
+        ("poly/width default", dict(bit_period_lo=2, crc_enable=1)),
+        ("crc_enable default", dict(bit_period_lo=2, crc_init=1)),
+        ("nrzi_idle default", dict(bit_period_lo=2, enc_mode=ENC["nrzi"])),
+        ("nrzi_idle default after line_reset", dict(bit_period_lo=2, enc_mode=ENC["nrzi"], line_reset=1)),
+    ]
+    dirty = dict(bit_period_lo=3, enc_mode=ENC["nrzi"], stuff_len=5, stuff_mode=1, crc_poly_lo=0x123,
+                 crc_poly_mid=0x456, crc_poly_hi=0x78, crc_width=7, crc_enable=2, nrzi_idle=0)
+    bad = []
+    for name, cfg in cases:
+        ls = Lockstep(dut, "dirty")             # rst_n must clear a unit that was configured and running
+        await ls.reset()
+        await ls.configure(**dirty)
+        await ls.step(push=(8, 0x5A))
+        for _ in range(10):
+            await ls.step()
+        ls = Lockstep(dut, name)
+        await ls.reset()
+        await ls.configure(**cfg)
+        for bits in (0xFF, 0x0F, 0xA5, 0x00):
+            await ls.step(push=(8, bits))
+            for _ in range(2 * 12):
+                await ls.step()
+        if ls.mismatches:
+            ls.report(dut._log)
+            bad.append(name)
+    assert not bad, f"mismatching cases: {bad}"
+
+
+@cocotb.test()
+async def test_push_upper_bits_ignored(dut):
+    """TX pushes of n = 31 and 32 bits with garbage above bit n-1, into an empty and a part-full queue: only
+    the low n bits may enter the queue (a stray bit 31 would be OR-ed into the next push)."""
+    bad = []
+    for n in (30, 31, 32):
+        for pre in (0, 1):
+            ls = Lockstep(dut, f"push n={n} after {pre} queued")
+            await ls.reset()
+            await ls.configure(bit_period_lo=1)
+            if pre:
+                await ls.step(push=(pre, 0))
+            await ls.step(push=(n, 0xFFFF_FFFF ^ (1 << (n - 1))))
+            while ls.m.tx_room() < 8:
+                await ls.step()
+            await ls.step(push=(8, 0x00))
+            for _ in range(60):
+                await ls.step()
+            if ls.mismatches:
+                ls.report(dut._log)
+                bad.append(ls.name)
+    assert not bad, f"mismatching cases: {bad}"

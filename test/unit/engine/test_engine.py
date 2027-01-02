@@ -575,3 +575,47 @@ async def test_random(dut):
         if n == "brk":
             continue                      # BRK never retires; it halts
         assert hist.get(n + ":retire", 0) > 0, f"random test never retired {n}"
+
+
+def raw_word(rng, length):
+    """An instruction word with a defined opcode and every other bit random: unassigned enum codes (JMP
+    conditions, WAIT sources, MOV/IN sources, IRQ modes, ...), unused operand bits and random side/delay.
+    The line unit (a stub here) and the peer link are excluded as in random_word."""
+    from kairos.asm import decode
+    while True:
+        w = random_word(rng, length)
+        olsb = SPEC["header"]["opcode"]["lsb"]                # keep the opcode, randomize everything below it
+        low = (1 << olsb) - 1
+        w = (w & ~low) | (rng.getrandbits(olsb) if rng.random() < 0.7 else (w & low))
+        name, f, _, _ = decode(w)
+        if name == "cfg":
+            continue
+        if name == "in" and f["src"] in EXCLUDE_IN or name == "out" and f["dst"] in EXCLUDE_OUT:
+            continue
+        if name == "mov" and (f["dst"] in EXCLUDE_MOV_DST or f["src"] in EXCLUDE_MOV_SRC):
+            continue
+        if name == "jmp" and rng.random() < 0.9:             # keep most jumps inside the program
+            a = SPEC["instructions"]["jmp"]["fields"]["addr"]
+            amask = ((1 << (a["msb"] - a["lsb"] + 1)) - 1) << a["lsb"]
+            w = (w & ~amask) | (rng.randrange(length) << a["lsb"])
+        return w
+
+
+@cocotb.test()
+async def test_random_raw_words(dut):
+    """Like test_random, but every operand bit is random: unassigned encodings (the model's [RULE]s: unassigned
+    JMP condition = not taken, WAIT source = never met, MOV/IN source = 0, ...) and don't-care bits must
+    behave exactly as in the model. Added by the mutation campaign (docs/mutation.md): the assembler-built
+    programs of test_random never contain such words, so mutants of the default branches survived."""
+    start_clock(dut)
+    seed = int(os.environ.get("RAW_SEED", "20270101"))
+    nprog = int(os.environ.get("RAW_PROGRAMS", "150"))
+    cycles = int(os.environ.get("RAW_CYCLES", "200"))
+    rng = random.Random(seed)
+    for i in range(nprog):
+        length = rng.randrange(4, 65)
+        words = [raw_word(rng, length) for _ in range(length)]
+        cfg = random_cfg(rng, length)
+        feed = random_feed(rng, p_toggle=rng.choice([0.01, 0.05, 0.2]), p_push=rng.random(), p_pop=rng.random(),
+                           p_irq=rng.choice([0.0, 0.02, 0.1]))
+        await lockstep(dut, words, cfg, cycles, f"raw seed={seed} prog={i}", feed)

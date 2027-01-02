@@ -2,10 +2,27 @@
 
 # Evidence index
 
-Every number in the write-up comes from one of these keys. 149 of 155 keys are filled; the rest are PENDING until their evidence file exists. `python tools/render_claims.py --list` prints the same table with the reason for each pending key.
+Every number in the write-up comes from one of these keys. 193 of 199 keys are filled; the rest are PENDING until their evidence file exists. `python tools/render_claims.py --list` prints the same table with the reason for each pending key.
 
 | Key | Value | Status | Source |
 |---|---|---|---|
+| `audit.cov.all_retired` | 5,297 | filled | `census/audit.json` |
+| `audit.cov.cond_both` | 11,127 | filled | `census/audit.json` |
+| `audit.cov.cond_never` | 1,158 | filled | `census/audit.json` |
+| `audit.cov.cond_total` | 14,422 | filled | `census/audit.json` |
+| `audit.cov.input_match_allran` | 3,060 | filled | `census/audit.json` |
+| `audit.cov.input_programs` | 3,867 | filled | `census/audit.json` |
+| `audit.cov.programs` | 6,294 | filled | `census/audit.json` |
+| `audit.cov.retired_pct` | 91.6 % | filled | `census/audit.json` |
+| `audit.excl.match_obs_all_pct` | 55.8 % | filled | `census/audit.json` |
+| `audit.machine.match_obs_all_pct` | 60.3 % | filled | `census/audit.json` |
+| `audit.machine.translated_pct` | 85.3 % | filled | `census/audit.json` |
+| `audit.machine.valid` | 6,749 | filled | `census/audit.json` |
+| `audit.text.match_obs_all` | 4,426 | filled | `census/audit.json` |
+| `audit.text.match_obs_all_pct` | 60.5 % | filled | `census/audit.json` |
+| `audit.text.translated` | 6,294 | filled | `census/audit.json` |
+| `audit.text.translated_pct` | 86.0 % | filled | `census/audit.json` |
+| `audit.text.valid` | 7,321 | filled | `census/audit.json` |
 | `census.b_active_match` | 5,073 | filled | `census/results.json` |
 | `census.b_active_match_pct` | 69.3 % | filled | `census/results.json` |
 | `census.b_exact` | 5,485 | filled | `census/results.json` |
@@ -104,6 +121,18 @@ Every number in the write-up comes from one of these keys. 149 of 155 keys are f
 | `lockstep.fuzz3_programs` | 300 | filled | `evidence/lockstep_fuzz3.xml` |
 | `lockstep.fuzz_cycles` | 500 | filled | `evidence/runs.json` |
 | `lockstep.protocols_commit` | `9d2b208` | filled | `evidence/runs.json` |
+| `mut.caught` | 11 | filled | `census/mutants.json` |
+| `mut.changed` | 1,782 | filled | `census/mutants.json` |
+| `mut.detect_pct` | 98.8 % | filled | `census/mutants.json` |
+| `mut.detected` | 1,761 | filled | `census/mutants.json` |
+| `mut.ext_cycles` | 20,000 | filled | `census/mutants.json` |
+| `mut.ext_seeds` | 16 | filled | `census/mutants.json` |
+| `mut.gap` | 21 | filled | `census/mutants.json` |
+| `mut.refused` | 24 | filled | `census/mutants.json` |
+| `mut.sample_files` | 600 | filled | `census/mutants.json` |
+| `mut.sample_programs` | 805 | filled | `census/mutants.json` |
+| `mut.total` | 11 | filled | `census/mutants.json` |
+| `mut.unexposed` | 637 | filled | `census/mutants.json` |
 | `mutation.equivalent` | 56 | filled | `mutation/results.json` |
 | `mutation.killed` | 2,472 | filled | `mutation/results.json` |
 | `mutation.mutants` | 2,568 | filled | `mutation/results.json` |
@@ -153,6 +182,21 @@ Every number in the write-up comes from one of these keys. 149 of 155 keys are f
 | `pd.write_race_delay_cells` | ~2780 | filled | `evidence/pd_history.json` |
 | `pd.write_race_skew` | ~0.5 ns | filled | `evidence/pd_history.json` |
 | `pd.write_race_skew_commit` | `47cbd72` | filled | `evidence/pd_history.json` |
+| `rt.assumed` | 1,280 | filled | `census/realtime.json` |
+| `rt.assumed_fast_125` | 833 | filled | `census/realtime.json` |
+| `rt.assumed_meets_125` | 150 | filled | `census/realtime.json` |
+| `rt.assumed_meets_150` | 156 | filled | `census/realtime.json` |
+| `rt.disagree` | 32 | filled | `census/realtime.json` |
+| `rt.div1_too_fast` | 147 | filled | `census/realtime.json` |
+| `rt.fails_divider` | 467 | filled | `census/realtime.json` |
+| `rt.known` | 1,116 | filled | `census/realtime.json` |
+| `rt.meets` | 300 | filled | `census/realtime.json` |
+| `rt.meets_pct_of_known` | 26.9 % | filled | `census/realtime.json` |
+| `rt.meets_timing_changed` | 52 | filled | `census/realtime.json` |
+| `rt.too_fast` | 265 | filled | `census/realtime.json` |
+| `rt.too_fast_pct_of_known` | 23.7 % | filled | `census/realtime.json` |
+| `rt.translated` | 6,294 | filled | `census/realtime.json` |
+| `rt.unknown` | 3,751 | filled | `census/realtime.json` |
 | `tests.evidence_date` | 2027-01-01 | filled | `evidence/runs.json` |
 | `tests.pytest_commit` | `9d2b208` | filled | `evidence/runs.json` |
 | `tests.pytest_fail` | 0 | filled | `evidence/pytest.xml` |

@@ -270,6 +270,75 @@ simple("census.rtl_all_pass", "census/rtl_all.json", lambda s: n(s.json("census/
 simple("census.rtl_all_total", "census/rtl_all.json", lambda s: n(s.json("census/rtl_all.json")["programs"]))
 simple("census.rtl_all_cycles", "census/rtl_all.json", lambda s: n(s.json("census/rtl_all.json")["cycles"]))
 
+# ---- census audit (tools/census_audit.py), translator mutants (tools/census_mutants.py), real time
+# (tools/census_realtime.py)
+AUDIT = "census/audit.json"
+MUTANTS = "census/mutants.json"
+REALTIME = "census/realtime.json"
+
+
+def _lvl(s, level):
+    return s.json(AUDIT)["levels"][level]
+
+
+for _lv in ("text", "machine"):
+    for _st in ("translated", "pins", "match", "match+obs", "match+obs+all"):
+        _k = _st.replace("+", "_")
+        simple(f"audit.{_lv}.{_k}", AUDIT, lambda s, lv=_lv, st=_st: n(_lvl(s, lv)[st]))
+        simple(f"audit.{_lv}.{_k}_pct", AUDIT,
+               lambda s, lv=_lv, st=_st: pct(_lvl(s, lv)[st], _lvl(s, lv)["valid_units"]))
+    simple(f"audit.{_lv}.valid", AUDIT, lambda s, lv=_lv: n(_lvl(s, lv)["valid_units"]))
+simple("audit.excl.match_obs_all_pct", AUDIT, lambda s: pct(s.json(AUDIT)["excluding_big_repos"]["match+obs+all"],
+                                                           s.json(AUDIT)["excluding_big_repos"]["units"]))
+_cov = lambda s: s.json(AUDIT)["coverage"]
+simple("audit.cov.retired_pct", AUDIT, lambda s: pct(_cov(s)["instructions_retired"], _cov(s)["instructions"]))
+simple("audit.cov.programs", AUDIT, lambda s: n(_cov(s)["programs"]))
+simple("audit.cov.all_retired", AUDIT, lambda s: n(_cov(s)["programs_all_retired"]))
+simple("audit.cov.cond_both", AUDIT, lambda s: n(_cov(s)["cond_jmps_both_ways"]))
+simple("audit.cov.cond_total", AUDIT, lambda s: n(_cov(s)["cond_jmps"]))
+simple("audit.cov.cond_never", AUDIT, lambda s: n(_cov(s)["cond_jmps_never_retired"]))
+simple("audit.cov.input_programs", AUDIT, lambda s: n(_cov(s)["input_programs"]["programs"]))
+simple("audit.cov.input_match_allran", AUDIT, lambda s: n(_cov(s)["input_programs"]["match_all_retired"]))
+
+_mu = lambda s: s.json(MUTANTS)
+simple("mut.caught", MUTANTS, lambda s: n(_mu(s)["caught"]))
+simple("mut.total", MUTANTS, lambda s: n(_mu(s)["total"]))
+simple("mut.sample_files", MUTANTS, lambda s: n(_mu(s)["sample_files"]))
+simple("mut.sample_programs", MUTANTS, lambda s: n(_mu(s)["sample_programs"]))
+simple("mut.detected", MUTANTS, lambda s: n(_mu(s)["detected"]))
+simple("mut.changed", MUTANTS, lambda s: n(_mu(s)["detected"] + _mu(s)["missed_exposed"]))
+simple("mut.detect_pct", MUTANTS, lambda s: pct(_mu(s)["detected"], _mu(s)["detected"] + _mu(s)["missed_exposed"]))
+simple("mut.gap", MUTANTS, lambda s: n(_mu(s)["missed_exposed"]))
+simple("mut.unexposed", MUTANTS, lambda s: n(_mu(s)["missed_unexposed"]))
+simple("mut.refused", MUTANTS, lambda s: n(_mu(s)["refused"]))
+simple("mut.ext_seeds", MUTANTS, lambda s: n(_mu(s)["ext_seeds"]))
+simple("mut.ext_cycles", MUTANTS, lambda s: n(_mu(s)["ext_cycles"]))
+
+_rt = lambda s: s.json(REALTIME)["summary"]
+_rb = lambda s, b: _rt(s)["buckets"]["1%"].get(b, 0)
+simple("rt.translated", REALTIME, lambda s: n(_rt(s)["translated_programs"]))
+simple("rt.known", REALTIME, lambda s: n(_rt(s)["groups"]["known"]))
+simple("rt.meets", REALTIME, lambda s: n(_rb(s, "meets")))
+simple("rt.meets_pct_of_known", REALTIME, lambda s: pct(_rb(s, "meets"), _rt(s)["groups"]["known"]))
+simple("rt.meets_timing_changed", REALTIME, lambda s: n(_rb(s, "meets-rate, timing changed by translation")))
+simple("rt.too_fast", REALTIME, lambda s: n(_rb(s, "fails-too-fast")))
+simple("rt.too_fast_pct_of_known", REALTIME, lambda s: pct(_rb(s, "fails-too-fast"), _rt(s)["groups"]["known"]))
+simple("rt.fails_divider", REALTIME, lambda s: n(_rb(s, "fails-divider")))
+simple("rt.disagree", REALTIME, lambda s: n(_rb(s, "values disagree")))
+simple("rt.div1_too_fast", REALTIME, lambda s: n(_rb(s, "default-div-1: fails-too-fast")))
+simple("rt.assumed", REALTIME, lambda s: n(_rb(s, "assumed-default-sysclk")
+                                          + _rb(s, "default-div-1 (inferred) + assumed-default-sysclk")))
+simple("rt.unknown", REALTIME, lambda s: n(sum(v for k, v in _rt(s)["buckets"]["1%"].items() if k.startswith("unknown"))))
+
+
+def _rt_assumed(s, key, cls):
+    return sum(1 for r in s.json(REALTIME)["programs"] if r.get(key, {}).get("1%") == cls)
+
+
+simple("rt.assumed_meets_125", REALTIME, lambda s: n(_rt_assumed(s, "classes_if_125MHz", "meets")))
+simple("rt.assumed_fast_125", REALTIME, lambda s: n(_rt_assumed(s, "classes_if_125MHz", "fails-too-fast")))
+simple("rt.assumed_meets_150", REALTIME, lambda s: n(_rt_assumed(s, "classes_if_150MHz", "meets")))
+
 
 @key("census.table.tier_a_fail", CENSUS)
 def _t_tier_a_fail(s):

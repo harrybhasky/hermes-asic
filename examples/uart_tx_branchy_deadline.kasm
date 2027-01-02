@@ -1,0 +1,31 @@
+; 8N1 UART transmitter whose code between edges depends on the data: a 1 bit runs 8 extra clocks of code
+; before its edge, a 0 bit does not. WAITT still puts every edge exactly BIT clocks after the previous one.
+; The same program with the WAITTs removed (the PIO way: timing = instruction count) drifts by 8 clocks per
+; 1 bit. tests/test_beyond_pio.py checks both.
+.program uart_tx_branchy_deadline
+.define BIT 391                 ; 45 MHz / 115200 = 390.63: 391 = 115090 baud (-0.096 %)
+.set_base uo0 1
+.out_base uo0 1
+.shift out right auto 8
+    set pins, 1                 ; idle high
+    set x, BIT
+    mov p, x                    ; deadline period = one bit
+.wrap_target
+    pull block                  ; may stall for any time, so the deadline must be re-armed
+    mov t, now
+    waitt                       ; late by construction: completes now and sets T = now + BIT
+    waitt
+    set pins, 0                 ; start bit
+    set x, 7
+bit:
+    out y, 1                    ; next data bit
+    jmp !y, zero
+    nop [7]                     ; data-dependent detour: a 1 bit costs 8 more clocks of code
+zero:
+    waitt
+    mov pins, y                 ; the edge: exactly BIT after the previous one
+    jmp x--, bit
+    waitt
+    set pins, 1                 ; stop bit
+    waitt
+.wrap

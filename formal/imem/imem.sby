@@ -1,0 +1,27 @@
+[tasks]
+row
+lock
+read
+
+[options]
+mode prove
+depth 4
+
+[engines]
+smtbmc yices
+
+[script]
+row:  read_verilog -formal -DCHECK_ROW  -I. kairos_imem.v imem_fv.sv
+lock: read_verilog -formal -DCHECK_LOCK -I. kairos_imem.v imem_fv.sv
+read: read_verilog -formal -DCHECK_READ -I. kairos_imem.v imem_fv.sv
+hierarchy -top imem_fv
+proc
+flatten
+script bind_imem.ys
+prep -top imem_fv
+
+[files]
+../../src/kairos_imem.v
+../../src/kairos_isa.vh
+imem_fv.sv
+bind_imem.ys

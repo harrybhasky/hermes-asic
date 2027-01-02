@@ -1,0 +1,9 @@
+# sby work directories and logs
+*/engine/
+*/imem/
+*/loader/
+*/line/
+*/core/
+*_*/
+*.log
+__pycache__/

@@ -46,7 +46,9 @@ def test_pending_key_fills_once_evidence_appears(tmp_path):
     root = make_root(tmp_path, "Mutation: {{ev:mutation.killed}} of {{ev:mutation.total}} ({{ev:mutation.score_pct}}).\n")
     assert run(root) == 0
     (root / "mutation").mkdir()
-    (root / "mutation" / "results.json").write_text(json.dumps({"killed": 45, "total": 50}))
+    total = {"mutants": 53, "compile_error": 1, "equivalent": 2, "killed": 43, "timeout": 2, "crash": 0,
+             "survived": 5, "score_without_reset_rule": 88.0}
+    (root / "mutation" / "results.json").write_text(json.dumps({"after": {"table": {"total": total}}}))
     assert run(root, "--check") == 1          # the rendered file is now stale
     assert run(root) == 0
     assert "Mutation: 45 of 50 (90.0 %)." in out(root)

@@ -141,7 +141,7 @@ What "explained" means: the classes above the last row are assigned by rules, no
 - Only a handful of the 79 "flagged" mismatches were inspected by hand; the rest are not proven one by
   one.
 
-688 translatable programs showed no activity at all in any seed: no pin change, no IRQ change, no RX word.
+698 translatable programs showed no activity at all in any seed: no pin change, no IRQ change, no RX word.
 Typical reasons are waiting for an IRQ from another SM, or a count loop longer than 3,000 clocks. Their
 match is vacuous. Of the 5,762 exact or one-time-offset programs, 5,073 showed activity.
 
@@ -427,7 +427,7 @@ fuzz stimulus, not the Tier B seeds.
 - **Tier B has no protocol knowledge.**
   - Random stimulus exercises the ISA semantics, not the protocol. A match means the two machines behave the
     same under this stimulus for 4 × 3,000 clocks.
-  - 688 programs showed no activity, and others cover only part of their code.
+  - 698 programs showed no activity, and others cover only part of their code.
   - Single SMs run in isolation: other SMs are replaced by random IRQ events.
 - **"Explained" classes are rule-based.** Mismatch classes other than "not explained" come from the
   translator's own timing flags and from static features (FIFO join, wide pin reads, PC leaving the program).

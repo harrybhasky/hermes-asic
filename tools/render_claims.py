@@ -524,7 +524,7 @@ simple("heldout.gl_pass", HELDOUT_RESULTS, lambda s: n(sum(
 # ---- pending evidence with a fixed schema ---------------------------------------------------------------
 
 FORMAL = "formal/results.json"      # {"proved": int, "total": int, "tool": str, "properties": [...]}
-MUTATION = "mutation/results.json"  # {"killed": int, "total": int, "survivors": [...]}
+MUTATION = "mutation/results.json"  # tools/mutate output: after.total = {mutants, killed, timeout, crash, equivalent, compile_error, ...}
 GL = "gl/results.json"              # {"passed": int, "total": int, "run": str, "sdf": bool}
 GDS = "gds/metrics.json"            # LibreLane final metrics.json, plus "run" and "commit" added by hand
 
@@ -538,9 +538,27 @@ def _req(s, rel, field):
 
 simple("formal.proved", FORMAL, lambda s: n(_req(s, FORMAL, "proved")))
 simple("formal.total", FORMAL, lambda s: n(_req(s, FORMAL, "total")))
-simple("mutation.killed", MUTATION, lambda s: n(_req(s, MUTATION, "killed")))
-simple("mutation.total", MUTATION, lambda s: n(_req(s, MUTATION, "total")))
-simple("mutation.score_pct", MUTATION, lambda s: pct(_req(s, MUTATION, "killed"), _req(s, MUTATION, "total")))
+def _mut(s):
+    return _req(s, MUTATION, "after")["table"]["total"]
+
+
+def _mut_killed(s):          # the campaign's score definition: a timeout or crash also detects the mutant
+    m = _mut(s)
+    return m["killed"] + m["timeout"] + m["crash"]
+
+
+def _mut_scored(s):
+    m = _mut(s)
+    return m["mutants"] - m["compile_error"] - m["equivalent"]
+
+
+simple("mutation.killed", MUTATION, lambda s: n(_mut_killed(s)))
+simple("mutation.total", MUTATION, lambda s: n(_mut_scored(s)))
+simple("mutation.score_pct", MUTATION, lambda s: pct(_mut_killed(s), _mut_scored(s)))
+simple("mutation.mutants", MUTATION, lambda s: n(_mut(s)["mutants"]))
+simple("mutation.equivalent", MUTATION, lambda s: n(_mut(s)["equivalent"]))
+simple("mutation.survived", MUTATION, lambda s: n(_mut(s)["survived"]))
+simple("mutation.score_without_reset_rule", MUTATION, lambda s: f"{_mut(s)['score_without_reset_rule']:.2f} %")
 simple("gl.passed", GL, lambda s: n(_req(s, GL, "passed")))
 simple("gl.total", GL, lambda s: n(_req(s, GL, "total")))
 simple("gl.run", GL, lambda s: str(_req(s, GL, "run")))

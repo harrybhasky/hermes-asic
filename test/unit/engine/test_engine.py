@@ -482,7 +482,7 @@ async def test_directed(dut):
 
 @cocotb.test()
 async def test_write_interlock(dut):
-    """Program memory ignores loader writes while the engine is enabled (kairos_engine.v imem_we). Every clock
+    """Program memory ignores loader writes while the engine is enabled (kairos_imem.v wlock, driven by cfg1.enable). Every clock
     of the run writes a random word to a random imem address, often the word being fetched; the model sees no
     write, so any write that lands shows up as a lockstep mismatch."""
     start_clock(dut)

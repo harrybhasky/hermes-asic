@@ -6,11 +6,11 @@
 #
 # Why the D->Q arc is not a functional path: a latch row is transparent only during the high phase of the
 # clock that writes it, so a D->Q path matters only if the engine fetches that row in that same clock.
-# The hardware makes this impossible: kairos_engine.v gates the program-memory write enable with the
-# engine's own enable flop (imem_we = wr_en && !wr_addr[6] && !c_enable), so no row is ever written while
-# its engine can fetch. test/unit/engine/test_engine.py::test_write_interlock writes a random word, often to
+# The hardware makes this impossible: kairos_imem.v gates the row-select capture with the engine's own
+# enable flop (we_n <= we & ~wlock, wlock = cfg1.enable from kairos_engine.v), so no row is ever written
+# while its engine can fetch. test/unit/engine/test_engine.py::test_write_interlock writes a random word, often to
 # the row being fetched, in every clock of a running program and checks the RTL against the golden model;
-# without the gate it fails at clock 12. The host already stops an engine before loading it
+# without the gate it fails within 12 clocks (latch and flop imem). The host already stops an engine before loading it
 # (docs/loader-protocol.md section 6), so the gate drops no write the protocol makes.
 # Every latch read is still timed from its GATE (clk through the row AND) to Q, and setup/hold of the write
 # into latch D are still checked.

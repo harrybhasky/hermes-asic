@@ -1,34 +1,127 @@
 {
-  "loop_ns": {"value": "31.5 ns", "commit": "5a1f601",
-    "quote": "The engine's single-cycle loop (pc -> imem read -> decode -> execute) is about 31.5 ns at the slow corner (run 52786251923)"},
-  "loop_run": {"value": "52786251923", "commit": "5a1f601",
-    "quote": "31.5 ns at the slow corner (run 52786251923)"},
-  "clock_margin_ns": {"value": "8 ns", "commit": "5a1f601",
-    "quote": "roughly 8 ns of margin with no RTL change"},
-  "synth_flop_um2": {"value": "996k um2", "commit": "95b941e",
-    "quote": "down from 996k um2 with DELAY 4 and flop memory, where detailed placement failed after CTS (DPL-0033)"},
-  "synth_latch_um2": {"value": "445k um2", "commit": "95b941e",
-    "quote": "brings synthesis to 445k um2 (37% of the 8x4 core)"},
-  "synth_latch_pct": {"value": "37%", "commit": "95b941e",
-    "quote": "445k um2 (37% of the 8x4 core)"},
-  "halfcycle_resizer_time": {"value": "4 h 40 min", "commit": "e1cd61c",
-    "quote": "The resizer chased those paths for 4 h 40 min in ResizerTimingPostCTS and the run hit the 6 h job limit (run 52725487763)."},
-  "halfcycle_run": {"value": "52725487763", "commit": "e1cd61c",
-    "quote": "the run hit the 6 h job limit (run 52725487763)"},
-  "write_race_skew": {"value": "~0.5 ns", "commit": "47cbd72",
-    "quote": "~0.5 ns of skew lost the race despite ~2780 delay cells."},
-  "write_race_delay_cells": {"value": "~2780", "commit": "47cbd72",
-    "quote": "~0.5 ns of skew lost the race despite ~2780 delay cells."},
-  "setup_margin": {"value": "zero setup slack margin", "commit": "7af9bd9",
-    "quote": "zero setup slack margin so latch time-borrowing endpoints stop resizer churn"},
-  "hold_margin_1": {"value": "0.03 ns", "commit": "b89d18a",
-    "quote": "0.03 ns post-CTS hold margin so hold repair stops padding ~1900 short paths"},
-  "hold_padded_paths": {"value": "~1900", "commit": "b89d18a",
-    "quote": "0.03 ns post-CTS hold margin so hold repair stops padding ~1900 short paths"},
-  "cg_hold_ps": {"value": "33 ps", "commit": "ad8372c",
-    "quote": "the clock-gating hold check failed by 33 ps at the fast corner (run 53043192777)"},
-  "cg_hold_run": {"value": "53043192777", "commit": "ad8372c",
-    "quote": "failed by 33 ps at the fast corner (run 53043192777)"},
-  "hold_margin_2": {"value": "0.06 ns", "commit": "d55909a",
-    "quote": "0.06 ns post-CTS hold margin to cover routing"}
+ "loop_ns": {
+  "value": "31.5 ns",
+  "commit": "5a1f601",
+  "quote": "The engine's single-cycle loop (pc -> imem read -> decode -> execute) is about 31.5 ns at the slow corner (run 52786251923)"
+ },
+ "loop_run": {
+  "value": "52786251923",
+  "commit": "5a1f601",
+  "quote": "31.5 ns at the slow corner (run 52786251923)"
+ },
+ "synth_flop_um2": {
+  "value": "996k um2",
+  "commit": "95b941e",
+  "quote": "down from 996k um2 with DELAY 4 and flop memory, where detailed placement failed after CTS (DPL-0033)"
+ },
+ "synth_latch_um2": {
+  "value": "445k um2",
+  "commit": "95b941e",
+  "quote": "brings synthesis to 445k um2 (37% of the 8x4 core)"
+ },
+ "synth_latch_pct": {
+  "value": "37%",
+  "commit": "95b941e",
+  "quote": "445k um2 (37% of the 8x4 core)"
+ },
+ "halfcycle_resizer_time": {
+  "value": "4 h 40 min",
+  "commit": "e1cd61c",
+  "quote": "The resizer chased those paths for 4 h 40 min in ResizerTimingPostCTS and the run hit the 6 h job limit (run 52725487763)."
+ },
+ "halfcycle_run": {
+  "value": "52725487763",
+  "commit": "e1cd61c",
+  "quote": "the run hit the 6 h job limit (run 52725487763)"
+ },
+ "write_race_skew": {
+  "value": "~0.5 ns",
+  "commit": "47cbd72",
+  "quote": "~0.5 ns of skew lost the race despite ~2780 delay cells."
+ },
+ "write_race_delay_cells": {
+  "value": "~2780",
+  "commit": "47cbd72",
+  "quote": "~0.5 ns of skew lost the race despite ~2780 delay cells."
+ },
+ "setup_margin": {
+  "value": "zero setup slack margin",
+  "commit": "7af9bd9",
+  "quote": "zero setup slack margin so latch time-borrowing endpoints stop resizer churn"
+ },
+ "hold_margin_1": {
+  "value": "0.03 ns",
+  "commit": "b89d18a",
+  "quote": "0.03 ns post-CTS hold margin so hold repair stops padding ~1900 short paths"
+ },
+ "hold_padded_paths": {
+  "value": "~1900",
+  "commit": "b89d18a",
+  "quote": "0.03 ns post-CTS hold margin so hold repair stops padding ~1900 short paths"
+ },
+ "cg_hold_ps": {
+  "value": "33 ps",
+  "commit": "ad8372c",
+  "quote": "the clock-gating hold check failed by 33 ps at the fast corner (run 53043192777)"
+ },
+ "cg_hold_run": {
+  "value": "53043192777",
+  "commit": "ad8372c",
+  "quote": "failed by 33 ps at the fast corner (run 53043192777)"
+ },
+ "hold_margin_2": {
+  "value": "0.06 ns",
+  "commit": "d55909a",
+  "quote": "0.06 ns post-CTS hold margin to cover routing"
+ },
+ "f1_period": {
+  "value": "30 ns (33.33 MHz)",
+  "commit": "39e5c29",
+  "quote": "post-GRT timing repair, 30 ns (33.33 MHz)"
+ },
+ "f2_raw_arrival": {
+  "value": "31.11 -> 22.26 ns",
+  "commit": "ec1deff",
+  "quote": "raw netlist, no wire, no buffering 31.11 -> 22.26 ns"
+ },
+ "f2_area": {
+  "value": "+4.3 %",
+  "commit": "ec1deff",
+  "quote": "Synth area 450410 -> 469889 um2 (+4.3 %)."
+ },
+ "f2_period": {
+  "value": "25 ns (40 MHz)",
+  "commit": "ec1deff",
+  "quote": "identical cycle behaviour; 25 ns (40 MHz)"
+ },
+ "f2_census": {
+  "value": "6294/6294",
+  "commit": "ec1deff",
+  "quote": "model == RTL lockstep, census 6294/6294"
+ },
+ "interlock_fail_clock": {
+  "value": "clock 12",
+  "commit": "27e5c95",
+  "quote": "it fails at clock 12 without the gate"
+ },
+ "p20_run": {
+  "value": "53132788197",
+  "commit": "41edcb0",
+  "quote": "20 ns did not close (run 53132788197)."
+ },
+ "congestion_runs": {
+  "value": "six runs",
+  "commit": "26de20b",
+  "quote": "synthesised to a netlist that routed with congestion in six runs"
+ },
+ "repro_runs": {
+  "value": "53218296670 and 53238902089",
+  "commit": "e3b121f",
+  "quote": "fully green, runs 53218296670 and 53238902089"
+ },
+ "interlock_quote": {
+  "value": "no latch row is written while its engine can fetch it",
+  "commit": "27e5c95",
+  "quote": "no latch row is written while its engine can fetch it"
+ }
 }

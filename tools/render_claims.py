@@ -548,7 +548,13 @@ simple("gds.run", GDS, lambda s: str(_req(s, GDS, "run")))
 simple("gds.commit", GDS, lambda s: f"`{str(_req(s, GDS, 'commit'))[:7]}`")
 simple("gds.cells", GDS, lambda s: n(int(_req(s, GDS, "design__instance__count"))))
 simple("gds.util_pct", GDS, lambda s: f"{100 * float(_req(s, GDS, 'design__instance__utilization')):.1f} %")
-simple("gds.setup_ws_slow_ns", GDS, lambda s: f"{float(_req(s, GDS, 'timing__setup__ws__corner:nom_slow_1p08V_125C')):+.2f}")
+# LibreLane clips the ws metrics at 0, so the margin is stated as fmax per corner instead.
+for _corner, _key in (("slow", "nom_slow_1p08V_125C"), ("typ", "nom_typ_1p20V_25C"), ("fast", "nom_fast_1p32V_m40C")):
+    simple(f"gds.fmax_{_corner}_mhz", GDS,
+           lambda s, _key=_key: f"{float(_req(s, GDS, f'timing__clock__fmax__corner:{_key}')):.2f}")
+simple("gds.setup_vios", GDS, lambda s: n(int(_req(s, GDS, "timing__setup_vio__count"))))
+simple("gds.hold_vios", GDS, lambda s: n(int(_req(s, GDS, "timing__hold_vio__count"))))
+simple("gds.precheck", GDS, lambda s: str(_req(s, GDS, "precheck")))
 simple("gds.hold_ws_ns", GDS, lambda s: f"{float(_req(s, GDS, 'timing__hold__ws')):+.3f}")
 simple("gds.drc", GDS, lambda s: n(int(_req(s, GDS, "route__drc_errors"))))
 simple("gds.lvs", GDS, lambda s: n(int(_req(s, GDS, "design__lvs_error__count"))))

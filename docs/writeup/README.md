@@ -2,7 +2,7 @@
 
 # Kairos: write-up
 
-Kairos is a protocol engine for Tiny Tapeout (IHP SG13CMOS5L, 8x4 tiles, 25 MHz).
+Kairos is a protocol engine for Tiny Tapeout (IHP SG13CMOS5L, 8x4 tiles, 45 MHz).
 It runs code written for another chip.
 
 Every number in these chapters is filled in by `tools/render_claims.py` from an evidence file in this
@@ -18,7 +18,7 @@ is out of date with its evidence. [EVIDENCE.md](EVIDENCE.md) lists every key, it
 | 5 | [Native protocols](05-native-protocols.md) | Protocols written for Kairos, checked against spec-based peers |
 | 6 | [Held-out trial](06-heldout.md) | Protocols drawn by a public beacon after the ISA freeze |
 | 7 | [Verification](07-verification.md) | Lockstep, encoding shuffle, formal, mutation, gate level |
-| 8 | [Physical design](08-physical-design.md) | 25 MHz, the latch memory timing story, GDS numbers |
+| 8 | [Physical design](08-physical-design.md) | 45 MHz, the latch memory timing story, GDS numbers |
 | 9 | [Limitations](09-limitations.md) | What Kairos cannot do, and where the evidence is weak |
 | 10 | [How AI was used](10-ai-use.md) | Who did what |
 | 11 | [Reproduce](11-reproduce.md) | Commands for every number |

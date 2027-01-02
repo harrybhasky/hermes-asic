@@ -3,16 +3,37 @@
 # 8. Physical design
 
 Target: Tiny Tapeout IHP SG13CMOS5L, 8x4 tiles, LibreLane 3.1.0, top module `tt_um_harrybhasky_kairos`,
-clock 25 MHz (40 ns), signed off at the slow corner. Every number in the
+clock 45 MHz (22.2222 ns), signed off at the slow corner. Every number in the
 story below is quoted from the commit message that states it (`evidence/pd_history.json`; `render_claims.py`
 checks each quote against the git history).
 
-## Why 25 MHz
+## Why 45 MHz
 
-The engine executes one instruction per clock. Its loop, PC to program-memory read to decode to execute, takes
-31.5 ns at the slow corner (CI run 52786251923). 50 MHz would need a pipelined fetch. We chose
-25 MHz, which leaves 8 ns of margin with no RTL change, and spent the time
-on evidence instead. The cost is in chapter 9.
+The engine executes one instruction per clock, and it reads program memory in the same cycle, so there is no
+fetch stage. The first layout's loop, PC to program-memory read to decode to execute, took 31.5 ns at
+the slow corner (CI run 52786251923), which set a 25 MHz first target. Three steps, none of which changes
+the ISA or the behaviour of any clock cycle, took it to 45 MHz.
+
+1. **Flow only.** A place-and-route SDC that knows about the latches, real setup margins and post-route timing
+   repair closed at 30 ns (33.33 MHz) (commit `39e5c29`).
+2. **Engine restructure.** The program memory is read through a one-hot copy of the PC, so the 6-to-64 row
+   decode moves off the start of every path. Stall logic became a flat AND-OR of one-hot opcode terms, and
+   register write enables became local to each instruction class. The worst synthesised arrival fell
+   31.11 -> 22.26 ns for +4.3 % area (commit `ec1deff`). Model and
+   RTL still agree clock for clock on the whole census (6294/6294). It closed at 25 ns (40 MHz).
+3. **An honest sign-off exception, enforced in hardware.** The remaining critical path was a write passing
+   straight through an open latch row into the fetch. That path is real only if an engine fetches a row in the
+   same clock it is written. The sign-off SDC disables only the latch D-to-Q arc (setup and hold into D are
+   still checked). The RTL makes the exception true by construction: program memory ignores writes while its
+   engine is enabled, so no latch row is written while its engine can fetch it. The test that writes random words into running programs
+   fails at clock 12 without the interlock (commit `27e5c95`).
+
+A 20 ns attempt did not close (run 53132788197). Placement at 45 MHz is sensitive to
+the synthesised netlist: one equivalent way of writing the interlock produced a netlist that routed with
+congestion in six runs (commit `26de20b`). The shipped netlist is free
+of congestion, and the flow is deterministic: two runs whose commits differ only in comments gave identical results (runs
+53218296670 and 53238902089). Because any RTL byte change re-rolls placement, RTL and flow configuration were frozen
+after that run.
 
 ## The latch memory timing story
 
@@ -47,10 +68,12 @@ them (chapter 7).
 
 | Metric | Value |
 |---|---|
-| CI run / commit | PENDING(gds.run) / PENDING(gds.commit) |
-| Cell instances | PENDING(gds.cells) |
-| Utilisation | PENDING(gds.util_pct) |
-| Setup worst slack, slow corner | PENDING(gds.setup_ws_slow_ns) ns |
-| Hold worst slack | PENDING(gds.hold_ws_ns) ns |
-| Routing DRC / LVS / antenna violations | PENDING(gds.drc) / PENDING(gds.lvs) / PENDING(gds.antenna) |
-| Tiny Tapeout precheck | PENDING |
+| CI run / commit | 53238902089 / `26de20b` |
+| Cell instances | 105,997 |
+| Utilisation | 46.7 % |
+| fmax slow / typical / fast corner | 45.72 / 73.12 / 110.67 MHz |
+| Setup / hold violations, all corners | 0 / 0 |
+| Hold worst slack | +0.047 ns |
+| Routing DRC / LVS / antenna violations | 0 / 0 / 0 |
+| Tiny Tapeout precheck | passed |
+| Gate-level test (routed netlist) | 1 of 1 passed (run 53238902089) |

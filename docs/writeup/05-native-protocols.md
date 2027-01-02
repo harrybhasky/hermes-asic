@@ -17,13 +17,13 @@ deadline waits, the line unit, ALU instructions, open-drain pins and the second 
 2. **RTL.** `test/lockstep` replays the recorded stimulus on `kairos_core`, compares RTL and model every clock,
    then runs the same protocol checks on the RTL pin trace.
 
-17 programs, 53 of 53 model cases pass,
+18 programs, 53 of 53 model cases pass,
 and 52 cases pass in RTL lockstep (run at `9d2b208`). No program
 uses more than 51 of its 64 words.
 
 | Program | Words (of 64) | Model cases pass | RTL lockstep cases pass |
 |---|---|---|---|
-| `can_tx` | 29 | 3 / 3 | 3 / 3 |
+| `can_tx` | 31 | 3 / 3 | 3 / 3 |
 | `dmx512_tx` | 25 | 1 / 1 | 1 / 1 |
 | `i2c_ctrl` | 19 | 5 / 5 | 5 / 5 |
 | `i2c_target` | 49 | 4 / 4 | 4 / 4 |
@@ -38,7 +38,8 @@ uses more than 51 of its 64 words.
 | `swd` | 14 | 1 / 1 | 1 / 1 |
 | `uart9_rx` | 31 | 7 / 7 | 7 / 7 |
 | `uart9_tx` | 24 | 6 / 6 | 6 / 6 |
-| `usb_ls_tx` | 51 | 3 / 3 | 3 / 3 |
+| `usb_ls_tx` | 45 | 3 / 3 | 3 / 3 |
+| `usb_ls_tx_2eng` | 51 | 0 / 0 | 0 / 0 |
 | `ws2812` | 13 | 1 / 1 | 1 / 1 |
 
 Some cases drive two programs at once (engine to engine over the virtual pins), so they count for both rows.
@@ -58,7 +59,7 @@ full-scale case runs on the model only.
 
 ## What it does not show
 
-- USB low speed needs 16.67 clocks per bit. At 25 MHz the nearest integer is outside the USB
+- USB low speed needs 16.67 clocks per bit. At 45 MHz the nearest integer is outside the USB
   tolerance, so the USB cases assume a 24 MHz project clock. See chapter 9.
 - No program has run on real hardware or against a real USB host, CAN controller or I2C device.
 - Biphase-mark coding (S/PDIF) has no program yet.

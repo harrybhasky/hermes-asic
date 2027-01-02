@@ -19,7 +19,7 @@ translated each one automatically, and ran it against an independent PIO referen
 | Held-out protocols, drawn by drand round {{ev:heldout.drand_round}} | {{ev:heldout.pass}} pass, {{ev:heldout.partial}} partial, {{ev:heldout.fail}} fail of {{ev:heldout.draw_n}} | [6](06-heldout.md) |
 | Formal properties proved | {{ev:formal.proved}} of {{ev:formal.total}} | [7](07-verification.md) |
 | Mutants killed by the test suite | {{ev:mutation.killed}} of {{ev:mutation.total}} ({{ev:mutation.score_pct}}) | [7](07-verification.md) |
-| GDS: routing DRC / LVS / setup slack at the slow corner | {{ev:gds.drc}} / {{ev:gds.lvs}} / {{ev:gds.setup_ws_slow_ns}} ns | [8](08-physical-design.md) |
+| GDS: routing DRC / LVS / slow-corner fmax | {{ev:gds.drc}} / {{ev:gds.lvs}} / {{ev:gds.fmax_slow_mhz}} MHz | [8](08-physical-design.md) |
 
 We lead with {{ev:census.b_active_match_pct}}, not {{ev:census.b_match_pct}}. {{ev:census.b_inactive_match}} of
 the matching programs changed no pin, IRQ flag or FIFO word under our stimulus, so their match says little.

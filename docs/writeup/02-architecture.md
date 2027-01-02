@@ -55,7 +55,7 @@ flowchart LR
 
 ## Line unit
 
-Bit-level work that is too fast for software at 25 MHz: a serial CRC of up to 32 bits with any
+Bit-level work that is too fast for software at 45 MHz: a serial CRC of up to 32 bits with any
 polynomial, bit stuffing with USB and CAN rules, NRZ/NRZI/Manchester coding and a receive clock-recovery loop.
 The engine moves bits through it with `out line, n` and `in line, n`. It runs on every clock, independent of
 its engine's clock divider. The native CAN and USB programs in chapter 5 use it.
@@ -69,7 +69,7 @@ connect the engines inside the chip with no synchronizer.
 
 ## Loader
 
-An 8N1 UART at 500 kbaud (clock / 50) with a CRC-16 packet
+An 8N1 UART at 900 kbaud (clock / 50) with a CRC-16 packet
 protocol (`docs/loader-protocol.md`). It writes program words and configuration, pulses a soft reset, and moves
 words in and out of each engine's FIFOs. Tiny Tapeout clears the design whenever the project is selected, so
 the loader is built for a one-call scripted reload (`tools/host/load_rp2350.py`, `tools/host/kairos_host.py`).

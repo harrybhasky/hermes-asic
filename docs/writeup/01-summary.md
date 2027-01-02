@@ -10,20 +10,20 @@ translated each one automatically, and ran it against an independent PIO referen
 
 | What | Result | Chapter |
 |---|---|---|
-| Valid, distinct public PIO programs found (2027-01-01) | 7,321 from 4,930 repositories | [4](04-pio-census.md) |
-| Translate to Kairos unmodified | 6,294 (86.0 %) | [4](04-pio-census.md) |
-| Match the PIO reference on every clock, under random stimulus | 5,761 (78.7 %) | [4](04-pio-census.md) |
-| **... and also show activity (pins, IRQs or FIFO words move)** | **5,072 (69.3 %)** | [4](04-pio-census.md) |
-| Translated programs that also pass RTL lockstep against the model | 6,294 of 6,294 | [4](04-pio-census.md) |
-| Our PIO reference assembler agrees with the official pioasm | 7,321 of 7,321, byte for byte | [4](04-pio-census.md) |
-| Native protocol programs, checked against peers written from the specs | 17 programs, 52 cases pass in RTL lockstep | [5](05-native-protocols.md) |
+| Valid, distinct public PIO programs found (PENDING(census.collected_at)) | PENDING(census.valid) from PENDING(census.repos) repositories | [4](04-pio-census.md) |
+| Translate to Kairos unmodified | PENDING(census.tier_a) (PENDING(census.tier_a_pct)) | [4](04-pio-census.md) |
+| Match the PIO reference on every clock, under random stimulus | PENDING(census.b_match) (PENDING(census.b_match_pct)) | [4](04-pio-census.md) |
+| **... and also show activity (pins, IRQs or FIFO words move)** | **PENDING(census.b_active_match) (PENDING(census.b_active_match_pct))** | [4](04-pio-census.md) |
+| Translated programs that also pass RTL lockstep against the model | PENDING(census.rtl_all_pass) of PENDING(census.rtl_all_total) | [4](04-pio-census.md) |
+| Our PIO reference assembler agrees with the official pioasm | PENDING(census.refasm_agree) of PENDING(census.valid), byte for byte | [4](04-pio-census.md) |
+| Native protocol programs, checked against peers written from the specs | 18 programs, 52 cases pass in RTL lockstep | [5](05-native-protocols.md) |
 | ISA encodings shuffled, everything regenerated, suite re-run | 7 of 7 re-encoded ISAs pass every check | [7](07-verification.md) |
 | Held-out protocols, drawn by drand round 35434612 | PENDING(heldout.pass) pass, PENDING(heldout.partial) partial, PENDING(heldout.fail) fail of 10 | [6](06-heldout.md) |
 | Formal properties proved | PENDING(formal.proved) of PENDING(formal.total) | [7](07-verification.md) |
 | Mutants killed by the test suite | PENDING(mutation.killed) of PENDING(mutation.total) (PENDING(mutation.score_pct)) | [7](07-verification.md) |
-| GDS: routing DRC / LVS / setup slack at the slow corner | PENDING(gds.drc) / PENDING(gds.lvs) / PENDING(gds.setup_ws_slow_ns) ns | [8](08-physical-design.md) |
+| GDS: routing DRC / LVS / slow-corner fmax | 0 / 0 / 45.72 MHz | [8](08-physical-design.md) |
 
-We lead with 69.3 %, not 78.7 %. 689 of
+We lead with PENDING(census.b_active_match_pct), not PENDING(census.b_match_pct). PENDING(census.b_inactive_match) of
 the matching programs changed no pin, IRQ flag or FIFO word under our stimulus, so their match says little.
 
 ## What Kairos is
@@ -34,7 +34,7 @@ the matching programs changed no pin, IRQ flag or FIFO word under our stimulus, 
   drift with the code in between.
 - A **line unit** per engine: CRC, bit stuffing, NRZ/NRZI/Manchester, receive clock recovery.
 - 22 pins free for protocols, plus 8 virtual pins that connect the engines.
-- A UART loader at 500 kbaud writes programs at run time. Nothing protocol-specific is in
+- A UART loader at 900 kbaud writes programs at run time. Nothing protocol-specific is in
   the silicon.
 
 ## What is unique

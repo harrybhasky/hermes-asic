@@ -7,10 +7,31 @@ checks each quote against the git history).
 
 ## Why {{ev:chip.clock_mhz}} MHz
 
-The engine executes one instruction per clock. Its loop, PC to program-memory read to decode to execute, takes
-{{ev:pd.loop_ns}} at the slow corner (CI run {{ev:pd.loop_run}}). 50 MHz would need a pipelined fetch. We chose
-{{ev:chip.clock_mhz}} MHz, which leaves {{ev:pd.clock_margin_ns}} of margin with no RTL change, and spent the time
-on evidence instead. The cost is in chapter 9.
+The engine executes one instruction per clock, and it reads program memory in the same cycle, so there is no
+fetch stage. The first layout's loop, PC to program-memory read to decode to execute, took {{ev:pd.loop_ns}} at
+the slow corner (CI run {{ev:pd.loop_run}}), which set a 25 MHz first target. Three steps, none of which changes
+the ISA or the behaviour of any clock cycle, took it to {{ev:chip.clock_mhz}} MHz.
+
+1. **Flow only.** A place-and-route SDC that knows about the latches, real setup margins and post-route timing
+   repair closed at {{ev:pd.f1_period}} (commit {{ev:pd.f1_period_commit}}).
+2. **Engine restructure.** The program memory is read through a one-hot copy of the PC, so the 6-to-64 row
+   decode moves off the start of every path. Stall logic became a flat AND-OR of one-hot opcode terms, and
+   register write enables became local to each instruction class. The worst synthesised arrival fell
+   {{ev:pd.f2_raw_arrival}} for {{ev:pd.f2_area}} area (commit {{ev:pd.f2_raw_arrival_commit}}). Model and
+   RTL still agree clock for clock on the whole census ({{ev:pd.f2_census}}). It closed at {{ev:pd.f2_period}}.
+3. **An honest sign-off exception, enforced in hardware.** The remaining critical path was a write passing
+   straight through an open latch row into the fetch. That path is real only if an engine fetches a row in the
+   same clock it is written. The sign-off SDC disables only the latch D-to-Q arc (setup and hold into D are
+   still checked). The RTL makes the exception true by construction: program memory ignores writes while its
+   engine is enabled, so {{ev:pd.interlock_quote}}. The test that writes random words into running programs
+   fails at {{ev:pd.interlock_fail_clock}} without the interlock (commit {{ev:pd.interlock_fail_clock_commit}}).
+
+A 20 ns attempt did not close (run {{ev:pd.p20_run}}). Placement at {{ev:chip.clock_mhz}} MHz is sensitive to
+the synthesised netlist: one equivalent way of writing the interlock produced a netlist that routed with
+congestion in {{ev:pd.congestion_runs}} (commit {{ev:pd.congestion_runs_commit}}). The shipped netlist is free
+of congestion, and the flow is deterministic: two runs whose commits differ only in comments gave identical results (runs
+{{ev:pd.repro_runs}}). Because any RTL byte change re-rolls placement, RTL and flow configuration were frozen
+after that run.
 
 ## The latch memory timing story
 
@@ -48,7 +69,9 @@ them (chapter 7).
 | CI run / commit | {{ev:gds.run}} / {{ev:gds.commit}} |
 | Cell instances | {{ev:gds.cells}} |
 | Utilisation | {{ev:gds.util_pct}} |
-| Setup worst slack, slow corner | {{ev:gds.setup_ws_slow_ns}} ns |
+| fmax slow / typical / fast corner | {{ev:gds.fmax_slow_mhz}} / {{ev:gds.fmax_typ_mhz}} / {{ev:gds.fmax_fast_mhz}} MHz |
+| Setup / hold violations, all corners | {{ev:gds.setup_vios}} / {{ev:gds.hold_vios}} |
 | Hold worst slack | {{ev:gds.hold_ws_ns}} ns |
 | Routing DRC / LVS / antenna violations | {{ev:gds.drc}} / {{ev:gds.lvs}} / {{ev:gds.antenna}} |
-| Tiny Tapeout precheck | PENDING |
+| Tiny Tapeout precheck | {{ev:gds.precheck}} |
+| Gate-level test (routed netlist) | {{ev:gl.passed}} of {{ev:gl.total}} passed (run {{ev:gl.run}}) |

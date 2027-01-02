@@ -40,7 +40,7 @@ the halted flags, every engine's PC and the host FIFO data on every clock.
 | Random programs, 2 engines, 500 clocks each | 1,000 programs, 0 mismatches |
 | Random programs, 3 engines | 300 programs, 0 mismatches |
 | Native protocol cases, with protocol checks on the RTL trace | 52 cases pass |
-| Every translatable census program | 6,294 of 6,294 pass |
+| Every translatable census program | PENDING(census.rtl_all_pass) of PENDING(census.rtl_all_total) pass |
 
 The unit benches in `test/unit` (engine, line unit, loader) compare each block with its model counterpart in
 the same way. `test/test.py` loads both engines through the UART loader and decodes their output
@@ -58,8 +58,8 @@ check. Killed: PENDING(mutation.killed) of PENDING(mutation.total) (PENDING(muta
 
 ## Gate level
 
-PENDING. `test/test.py` on the routed netlist of the submitted design: PENDING(gl.passed) of PENDING(gl.total) pass
-(run PENDING(gl.run)).
+PENDING. `test/test.py` on the routed netlist of the submitted design: 1 of 1 pass
+(run 53238902089).
 
 ## What is not verified
 

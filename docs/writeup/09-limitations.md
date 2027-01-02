@@ -6,17 +6,17 @@ Stated plainly, with the evidence for each.
 
 ## Chip
 
-- **25 MHz.** Most entries sign off at 45-66 MHz (`research/competitive-review-2026-12-31.md`).
-  The engine loop is 31.5 ns at the slow corner. 10BASE-T is out of reach. USB low speed needs
-  16.67 clocks per bit at 25 MHz; the nearest integer is outside the ±1.5 % tolerance, so USB needs the project
-  clock set to 24 MHz.
+- **45 MHz, with little margin.** Slow-corner fmax is 45.72 MHz, and
+  placement at this clock is sensitive to the netlist (chapter 8). Other entries sign off at 45-66 MHz
+  (`research/competitive-review-2026-12-31.md`), several of them by spending four clocks per instruction;
+  Kairos runs one instruction per clock. 10BASE-T is out of reach. USB low speed is exactly 30 clocks per bit.
 - **64 words per engine, 2 engines.** Other entries have 256-1024 words. Every
   native program and every translated census program fits (the largest translation is
-  33 words), but larger protocol stacks would not.
-- **4-word FIFOs and a 500 kbaud host link.** Host-streamed data is slow.
+  PENDING(census.largest_translation_words) words), but larger protocol stacks would not.
+- **4-word FIFOs and a 900 kbaud host link.** Host-streamed data is slow.
   More than a few WS2812 LEDs per refresh needs a local data source.
-- **Pins.** Inputs pass a 2-flop synchronizer, which caps controller-side SPI, JTAG and SWD at about 3 MHz
-  against targets with one clock of output delay (`docs/protocols.md`). Two engines cannot share one
+- **Pins.** Inputs pass a 2-flop synchronizer, which caps controller-side SPI and SWD at 4.5 MHz and JTAG at
+  5 MHz against targets with 44 ns clock-to-out (`docs/protocols.md`). Two engines cannot share one
   open-drain pin inside the chip; pins are last-writer-wins, not a wired AND.
 - **Program memory is lost** on every project select and is not cleared by reset. The host must reload.
 
@@ -29,7 +29,7 @@ single cause. Chapter 4 has the counts for each.
 ## Evidence
 
 - The census reference is our own interpreter. There is no silicon oracle (chapter 4).
-- 698 translatable programs showed no activity; their Tier B match is vacuous.
+- PENDING(census.b_no_activity) translatable programs showed no activity; their Tier B match is vacuous.
 - Tier B "explained" classes are rule-based, not proven per program.
 - Nothing has run on an FPGA or on hardware. The board loader script is untested on a board.
-- Formal, mutation and gate-level results: PENDING(formal.proved), PENDING(mutation.score_pct), PENDING(gl.passed).
+- Formal, mutation and gate-level results: PENDING(formal.proved), PENDING(mutation.score_pct), 1.

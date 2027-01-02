@@ -2,80 +2,85 @@
 
 # Evidence index
 
-Every number in the write-up comes from one of these keys. 110 of 133 keys are filled; the rest are PENDING until their evidence file exists. `python tools/render_claims.py --list` prints the same table with the reason for each pending key.
+Every number in the write-up comes from one of these keys. 93 of 151 keys are filled; the rest are PENDING until their evidence file exists. `python tools/render_claims.py --list` prints the same table with the reason for each pending key.
 
 | Key | Value | Status | Source |
 |---|---|---|---|
-| `census.b_active_match` | 5,072 | filled | `census/results.json` |
-| `census.b_active_match_pct` | 69.3 % | filled | `census/results.json` |
-| `census.b_exact` | 5,484 | filled | `census/results.json` |
-| `census.b_inactive_match` | 689 | filled | `census/results.json` |
-| `census.b_match` | 5,761 | filled | `census/results.json` |
-| `census.b_match_pct` | 78.7 % | filled | `census/results.json` |
-| `census.b_match_pct_of_a` | 91.5 % | filled | `census/results.json` |
-| `census.b_match_weighted_pct` | 73.8 % | filled | `census/results.json` |
-| `census.b_no_activity` | 698 | filled | `census/results.json` |
-| `census.b_offset` | 277 | filled | `census/results.json` |
-| `census.b_run` | 6,294 | filled | `census/results.json` |
-| `census.collected_at` | 2027-01-01 | filled | `census/collect_stats.json` |
-| `census.cycles_per_seed` | 3,000 | filled | `census/results.json` |
-| `census.download_failed` | 67 | filled | `census/collect_stats.json` |
-| `census.excl_top2_tier_a` | 4,882 | filled | `census/results.json` |
-| `census.excl_top2_tier_a_pct` | 83.4 % | filled | `census/results.json` |
-| `census.excl_top2_valid` | 5,852 | filled | `census/results.json` |
-| `census.invalid` | 368 | filled | `census/results.json` |
-| `census.largest_translation_words` | 33 | filled | `census/results.json` |
-| `census.mc_tier_a` | 5,763 | filled | `census/results.json` |
-| `census.mc_tier_a_pct` | 85.4 % | filled | `census/results.json` |
-| `census.mc_unique` | 6,749 | filled | `census/results.json` |
-| `census.pioasm_version` | 2.3.1 | filled | `census/results.json` |
-| `census.query` | extension:pio | filled | `census/collect_stats.json` |
-| `census.raw_files` | 14,230 | filled | `census/results.json` |
-| `census.refasm_agree` | 7,321 | filled | `census/results.json` |
-| `census.refasm_differ` | 0 | filled | `census/results.json` |
-| `census.repo_mean_pct` | 88.5 % | filled | `census/results.json` |
-| `census.repos` | 4,930 | filled | `census/results.json` |
-| `census.repos_with_valid` | 4,837 | filled | `census/results.json` |
-| `census.rtl_all_cycles` | 3,000 | filled | `census/rtl_all.json` |
-| `census.rtl_all_pass` | 6,294 | filled | `census/rtl_all.json` |
-| `census.rtl_all_total` | 6,294 | filled | `census/rtl_all.json` |
-| `census.seeds` | 4 | filled | `census/results.json` |
-| `census.table.invalid` | (table) | filled | `census/results.json` |
-| `census.table.tier_a_fail` | (table) | filled | `census/results.json` |
-| `census.table.tier_b` | (table) | filled | `census/results.json` |
-| `census.table.top_repos` | (table) | filled | `census/results.json` |
-| `census.tier_a` | 6,294 | filled | `census/results.json` |
-| `census.tier_a_fail` | 1,027 | filled | `census/results.json` |
-| `census.tier_a_pct` | 86.0 % | filled | `census/results.json` |
-| `census.tier_a_weighted_pct` | 88.4 % | filled | `census/results.json` |
-| `census.top2_programs` | 1,469 | filled | `census/results.json` |
-| `census.top2_repos` | Tor1121/mimic and scrapcomputing/MCEBlaster | filled | `census/results.json` |
-| `census.unique_programs` | 7,689 | filled | `census/results.json` |
-| `census.valid` | 7,321 | filled | `census/results.json` |
-| `census.valid_weighted` | 21,482 | filled | `census/results.json` |
-| `chip.clock_mhz` | 25 | filled | `info.yaml` |
-| `chip.clock_period_ns` | 40 | filled | `info.yaml` |
+| `census.b_active_match` | PENDING(census.b_active_match) | pending | `census/results.json` |
+| `census.b_active_match_pct` | PENDING(census.b_active_match_pct) | pending | `census/results.json` |
+| `census.b_exact` | PENDING(census.b_exact) | pending | `census/results.json` |
+| `census.b_inactive_match` | PENDING(census.b_inactive_match) | pending | `census/results.json` |
+| `census.b_match` | PENDING(census.b_match) | pending | `census/results.json` |
+| `census.b_match_pct` | PENDING(census.b_match_pct) | pending | `census/results.json` |
+| `census.b_match_pct_of_a` | PENDING(census.b_match_pct_of_a) | pending | `census/results.json` |
+| `census.b_match_weighted_pct` | PENDING(census.b_match_weighted_pct) | pending | `census/results.json` |
+| `census.b_no_activity` | PENDING(census.b_no_activity) | pending | `census/results.json` |
+| `census.b_offset` | PENDING(census.b_offset) | pending | `census/results.json` |
+| `census.b_run` | PENDING(census.b_run) | pending | `census/results.json` |
+| `census.collected_at` | PENDING(census.collected_at) | pending | `census/collect_stats.json` |
+| `census.cycles_per_seed` | PENDING(census.cycles_per_seed) | pending | `census/results.json` |
+| `census.download_failed` | PENDING(census.download_failed) | pending | `census/collect_stats.json` |
+| `census.excl_top2_tier_a` | PENDING(census.excl_top2_tier_a) | pending | `census/results.json` |
+| `census.excl_top2_tier_a_pct` | PENDING(census.excl_top2_tier_a_pct) | pending | `census/results.json` |
+| `census.excl_top2_valid` | PENDING(census.excl_top2_valid) | pending | `census/results.json` |
+| `census.invalid` | PENDING(census.invalid) | pending | `census/results.json` |
+| `census.largest_translation_words` | PENDING(census.largest_translation_words) | pending | `census/results.json` |
+| `census.mc_tier_a` | PENDING(census.mc_tier_a) | pending | `census/results.json` |
+| `census.mc_tier_a_pct` | PENDING(census.mc_tier_a_pct) | pending | `census/results.json` |
+| `census.mc_unique` | PENDING(census.mc_unique) | pending | `census/results.json` |
+| `census.pioasm_version` | PENDING(census.pioasm_version) | pending | `census/results.json` |
+| `census.query` | PENDING(census.query) | pending | `census/collect_stats.json` |
+| `census.raw_files` | PENDING(census.raw_files) | pending | `census/results.json` |
+| `census.refasm_agree` | PENDING(census.refasm_agree) | pending | `census/results.json` |
+| `census.refasm_differ` | PENDING(census.refasm_differ) | pending | `census/results.json` |
+| `census.repo_mean_pct` | PENDING(census.repo_mean_pct) | pending | `census/results.json` |
+| `census.repos` | PENDING(census.repos) | pending | `census/results.json` |
+| `census.repos_with_valid` | PENDING(census.repos_with_valid) | pending | `census/results.json` |
+| `census.rtl_all_cycles` | PENDING(census.rtl_all_cycles) | pending | `census/rtl_all.json` |
+| `census.rtl_all_pass` | PENDING(census.rtl_all_pass) | pending | `census/rtl_all.json` |
+| `census.rtl_all_total` | PENDING(census.rtl_all_total) | pending | `census/rtl_all.json` |
+| `census.seeds` | PENDING(census.seeds) | pending | `census/results.json` |
+| `census.table.invalid` | PENDING(census.table.invalid) | pending | `census/results.json` |
+| `census.table.tier_a_fail` | PENDING(census.table.tier_a_fail) | pending | `census/results.json` |
+| `census.table.tier_b` | PENDING(census.table.tier_b) | pending | `census/results.json` |
+| `census.table.top_repos` | PENDING(census.table.top_repos) | pending | `census/results.json` |
+| `census.tier_a` | PENDING(census.tier_a) | pending | `census/results.json` |
+| `census.tier_a_fail` | PENDING(census.tier_a_fail) | pending | `census/results.json` |
+| `census.tier_a_pct` | PENDING(census.tier_a_pct) | pending | `census/results.json` |
+| `census.tier_a_weighted_pct` | PENDING(census.tier_a_weighted_pct) | pending | `census/results.json` |
+| `census.top2_programs` | PENDING(census.top2_programs) | pending | `census/results.json` |
+| `census.top2_repos` | PENDING(census.top2_repos) | pending | `census/results.json` |
+| `census.unique_programs` | PENDING(census.unique_programs) | pending | `census/results.json` |
+| `census.valid` | PENDING(census.valid) | pending | `census/results.json` |
+| `census.valid_weighted` | PENDING(census.valid_weighted) | pending | `census/results.json` |
+| `chip.clock_mhz` | 45 | filled | `info.yaml` |
+| `chip.clock_period_ns` | 22.2222 | filled | `info.yaml` |
 | `chip.fifo_depth` | 4 | filled | `tools/kairos/model.py` |
 | `chip.loader_clks_per_bit` | 50 | filled | `src/kairos_loader.v` |
-| `chip.loader_kbaud` | 500 | filled | `info.yaml + src/kairos_loader.v` |
+| `chip.loader_kbaud` | 900 | filled | `info.yaml + src/kairos_loader.v` |
 | `chip.protocol_pins` | 22 | filled | `isa/isa.yaml` |
 | `chip.tiles` | 8x4 | filled | `info.yaml` |
 | `chip.top_module` | tt_um_harrybhasky_kairos | filled | `info.yaml` |
 | `chip.virtual_pins` | 8 | filled | `isa/isa.yaml` |
 | `formal.proved` | PENDING(formal.proved) | pending | `formal/results.json` |
 | `formal.total` | PENDING(formal.total) | pending | `formal/results.json` |
-| `gds.antenna` | PENDING(gds.antenna) | pending | `gds/metrics.json` |
-| `gds.cells` | PENDING(gds.cells) | pending | `gds/metrics.json` |
-| `gds.commit` | PENDING(gds.commit) | pending | `gds/metrics.json` |
-| `gds.drc` | PENDING(gds.drc) | pending | `gds/metrics.json` |
-| `gds.hold_ws_ns` | PENDING(gds.hold_ws_ns) | pending | `gds/metrics.json` |
-| `gds.lvs` | PENDING(gds.lvs) | pending | `gds/metrics.json` |
-| `gds.run` | PENDING(gds.run) | pending | `gds/metrics.json` |
-| `gds.setup_ws_slow_ns` | PENDING(gds.setup_ws_slow_ns) | pending | `gds/metrics.json` |
-| `gds.util_pct` | PENDING(gds.util_pct) | pending | `gds/metrics.json` |
-| `gl.passed` | PENDING(gl.passed) | pending | `gl/results.json` |
-| `gl.run` | PENDING(gl.run) | pending | `gl/results.json` |
-| `gl.total` | PENDING(gl.total) | pending | `gl/results.json` |
+| `gds.antenna` | 0 | filled | `gds/metrics.json` |
+| `gds.cells` | 105,997 | filled | `gds/metrics.json` |
+| `gds.commit` | `26de20b` | filled | `gds/metrics.json` |
+| `gds.drc` | 0 | filled | `gds/metrics.json` |
+| `gds.fmax_fast_mhz` | 110.67 | filled | `gds/metrics.json` |
+| `gds.fmax_slow_mhz` | 45.72 | filled | `gds/metrics.json` |
+| `gds.fmax_typ_mhz` | 73.12 | filled | `gds/metrics.json` |
+| `gds.hold_vios` | 0 | filled | `gds/metrics.json` |
+| `gds.hold_ws_ns` | +0.047 | filled | `gds/metrics.json` |
+| `gds.lvs` | 0 | filled | `gds/metrics.json` |
+| `gds.precheck` | passed | filled | `gds/metrics.json` |
+| `gds.run` | 53238902089 | filled | `gds/metrics.json` |
+| `gds.setup_vios` | 0 | filled | `gds/metrics.json` |
+| `gds.util_pct` | 46.7 % | filled | `gds/metrics.json` |
+| `gl.passed` | 1 | filled | `gl/results.json` |
+| `gl.run` | 53238902089 | filled | `gl/results.json` |
+| `gl.total` | 1 | filled | `gl/results.json` |
 | `heldout.commit_date` | 2027-01-01 | filled | `heldout/COMMITMENT.md` |
 | `heldout.drand_round` | 35434612 | filled | `heldout/draw.py` |
 | `heldout.drand_time` | 2027-01-05 00:00:00 UTC | filled | `heldout/COMMITMENT.md` |
@@ -105,13 +110,21 @@ Every number in the write-up comes from one of these keys. 110 of 133 keys are f
 | `native.max_words` | 51 | filled | `examples/*.kasm` |
 | `native.model_cases_pass` | 53 | filled | `evidence/pytest.xml` |
 | `native.model_cases_total` | 53 | filled | `evidence/pytest.xml` |
-| `native.programs` | 17 | filled | `tests/proto/cases.py` |
+| `native.programs` | 18 | filled | `tests/proto/cases.py` |
 | `native.rtl_cases_pass` | 52 | filled | `evidence/lockstep_protocols.log` |
 | `native.table` | (table) | filled | `examples/*.kasm + tests/proto/cases.py + evidence/pytest.xml + evidence/lockstep_protocols.log` |
 | `pd.cg_hold_ps` | 33 ps | filled | `evidence/pd_history.json` |
 | `pd.cg_hold_ps_commit` | `ad8372c` | filled | `evidence/pd_history.json` |
 | `pd.cg_hold_run` | 53043192777 | filled | `evidence/pd_history.json` |
-| `pd.clock_margin_ns` | 8 ns | filled | `evidence/pd_history.json` |
+| `pd.congestion_runs` | six runs | filled | `evidence/pd_history.json` |
+| `pd.congestion_runs_commit` | `26de20b` | filled | `evidence/pd_history.json` |
+| `pd.f1_period` | 30 ns (33.33 MHz) | filled | `evidence/pd_history.json` |
+| `pd.f1_period_commit` | `39e5c29` | filled | `evidence/pd_history.json` |
+| `pd.f2_area` | +4.3 % | filled | `evidence/pd_history.json` |
+| `pd.f2_census` | 6294/6294 | filled | `evidence/pd_history.json` |
+| `pd.f2_period` | 25 ns (40 MHz) | filled | `evidence/pd_history.json` |
+| `pd.f2_raw_arrival` | 31.11 -> 22.26 ns | filled | `evidence/pd_history.json` |
+| `pd.f2_raw_arrival_commit` | `ec1deff` | filled | `evidence/pd_history.json` |
 | `pd.halfcycle_resizer_time` | 4 h 40 min | filled | `evidence/pd_history.json` |
 | `pd.halfcycle_run` | 52725487763 | filled | `evidence/pd_history.json` |
 | `pd.halfcycle_run_commit` | `e1cd61c` | filled | `evidence/pd_history.json` |
@@ -120,8 +133,13 @@ Every number in the write-up comes from one of these keys. 110 of 133 keys are f
 | `pd.hold_margin_2` | 0.06 ns | filled | `evidence/pd_history.json` |
 | `pd.hold_margin_2_commit` | `d55909a` | filled | `evidence/pd_history.json` |
 | `pd.hold_padded_paths` | ~1900 | filled | `evidence/pd_history.json` |
+| `pd.interlock_fail_clock` | clock 12 | filled | `evidence/pd_history.json` |
+| `pd.interlock_fail_clock_commit` | `27e5c95` | filled | `evidence/pd_history.json` |
+| `pd.interlock_quote` | no latch row is written while its engine can fetch it | filled | `evidence/pd_history.json` |
 | `pd.loop_ns` | 31.5 ns | filled | `evidence/pd_history.json` |
 | `pd.loop_run` | 52786251923 | filled | `evidence/pd_history.json` |
+| `pd.p20_run` | 53132788197 | filled | `evidence/pd_history.json` |
+| `pd.repro_runs` | 53218296670 and 53238902089 | filled | `evidence/pd_history.json` |
 | `pd.setup_margin` | zero setup slack margin | filled | `evidence/pd_history.json` |
 | `pd.setup_margin_commit` | `7af9bd9` | filled | `evidence/pd_history.json` |
 | `pd.synth_flop_um2` | 996k um2 | filled | `evidence/pd_history.json` |

@@ -2,11 +2,11 @@
  "mutants_file": "mutation/mutants.json",
  "source_sha256": {
   "src/kairos_core.v": "a6a48c4365cf1db38875bb50ad7cd24e49c770504f2be4a270e569d882059ec2",
-  "src/kairos_engine.v": "6fe8fa12122d0310e13c2ff1dbd1f91e409b7ea9bd61853c80229c32b5afca87",
-  "src/kairos_imem.v": "4843ecd366449a3fe9b013f173f4d570aaa9f082f44b539f26b9025f2a3d5061",
+  "src/kairos_engine.v": "1f476e7ec5fa78aa1dc41dae6ae9c57ecc3d22db34fb6dcdf462c895262c2175",
+  "src/kairos_imem.v": "5b3d84424f3321accd22c69f3f692f8a3a524d673aa60b44779e2922905de2d6",
   "src/kairos_line.v": "b1e1cdd26932b08432a757edfcbaefa484db16eaa04511794fa22d2cec96982a",
-  "src/kairos_loader.v": "c23a8c7187d92114c8952c5a48c16fdc1c562def40877b9449b72d5b432488e7",
-  "src/project.v": "16b2987086640b76acdda5e7d7fb37c6aa738e252d9a17ae6e8757e971463916"
+  "src/kairos_loader.v": "fa03ff8b89af68ad13a26da4550378e0475765cd77c833f8fa067296ad11ce93",
+  "src/project.v": "30296bc3270bbccb15bc11129b69f0fad0d9d381f4dd9c44d9225e2fabd85b61"
  },
  "score_definition": "(killed + timeout + crash) / (mutants - compile_error - proven_equivalent)",
  "suites": "CI job rtl: test/unit/{engine,line,loader,core}, test/lockstep LOCKSTEP_SEEDS=0-199, test/",
@@ -27,82 +27,82 @@
     "score_without_reset_rule": 100.0
    },
    "total": {
-    "mutants": 2488,
+    "mutants": 2568,
     "compile_error": 0,
-    "killed": 2224,
-    "timeout": 67,
+    "killed": 2388,
+    "timeout": 81,
     "crash": 0,
-    "equivalent": 58,
-    "survived": 139,
+    "equivalent": 56,
+    "survived": 43,
     "not_run": 0,
-    "killed_only_by_reset_rule": 0,
-    "score": 94.28,
-    "score_without_reset_rule": 94.28
+    "killed_only_by_reset_rule": 29,
+    "score": 98.29,
+    "score_without_reset_rule": 97.13
    },
    "src/kairos_engine.v": {
-    "mutants": 1197,
+    "mutants": 1271,
     "compile_error": 0,
-    "killed": 1060,
-    "timeout": 57,
+    "killed": 1176,
+    "timeout": 71,
     "crash": 0,
-    "equivalent": 9,
-    "survived": 71,
+    "equivalent": 15,
+    "survived": 9,
     "not_run": 0,
-    "killed_only_by_reset_rule": 0,
-    "score": 94.02,
-    "score_without_reset_rule": 94.02
+    "killed_only_by_reset_rule": 3,
+    "score": 99.28,
+    "score_without_reset_rule": 99.04
    },
    "src/kairos_imem.v": {
-    "mutants": 26,
+    "mutants": 32,
     "compile_error": 0,
-    "killed": 17,
+    "killed": 24,
     "timeout": 0,
     "crash": 0,
     "equivalent": 0,
-    "survived": 9,
+    "survived": 8,
     "not_run": 0,
-    "killed_only_by_reset_rule": 0,
-    "score": 65.38,
-    "score_without_reset_rule": 65.38
+    "killed_only_by_reset_rule": 1,
+    "score": 75.0,
+    "score_without_reset_rule": 71.88
    },
    "src/kairos_line.v": {
     "mutants": 511,
     "compile_error": 0,
-    "killed": 472,
+    "killed": 487,
     "timeout": 0,
     "crash": 0,
-    "equivalent": 29,
-    "survived": 10,
+    "equivalent": 23,
+    "survived": 1,
     "not_run": 0,
-    "killed_only_by_reset_rule": 0,
-    "score": 97.93,
-    "score_without_reset_rule": 97.93
+    "killed_only_by_reset_rule": 6,
+    "score": 99.8,
+    "score_without_reset_rule": 98.57
    },
    "src/kairos_loader.v": {
     "mutants": 609,
     "compile_error": 0,
-    "killed": 535,
+    "killed": 560,
     "timeout": 10,
     "crash": 0,
-    "equivalent": 17,
-    "survived": 47,
+    "equivalent": 15,
+    "survived": 24,
     "not_run": 0,
-    "killed_only_by_reset_rule": 0,
-    "score": 92.06,
-    "score_without_reset_rule": 92.06
+    "killed_only_by_reset_rule": 19,
+    "score": 95.96,
+    "score_without_reset_rule": 92.76
    },
    "src/project.v": {
     "mutants": 4,
     "compile_error": 0,
-    "killed": 2,
+    "killed": 3,
     "timeout": 0,
     "crash": 0,
     "equivalent": 0,
-    "survived": 2,
+    "survived": 1,
     "not_run": 0,
     "killed_only_by_reset_rule": 0,
-    "score": 50.0,
-    "score_without_reset_rule": 50.0
+    "score": 75.0,
+    "score_without_reset_rule": 75.0
    }
   }
  },
@@ -123,69 +123,69 @@
     "score_without_reset_rule": 100.0
    },
    "total": {
-    "mutants": 2488,
+    "mutants": 2568,
     "compile_error": 0,
-    "killed": 2321,
-    "timeout": 67,
+    "killed": 2391,
+    "timeout": 81,
     "crash": 0,
-    "equivalent": 58,
-    "survived": 42,
+    "equivalent": 56,
+    "survived": 40,
     "not_run": 0,
-    "killed_only_by_reset_rule": 21,
-    "score": 98.27,
-    "score_without_reset_rule": 97.41
+    "killed_only_by_reset_rule": 31,
+    "score": 98.41,
+    "score_without_reset_rule": 97.17
    },
    "src/kairos_engine.v": {
-    "mutants": 1197,
+    "mutants": 1271,
     "compile_error": 0,
-    "killed": 1123,
-    "timeout": 57,
+    "killed": 1177,
+    "timeout": 71,
     "crash": 0,
-    "equivalent": 9,
+    "equivalent": 15,
     "survived": 8,
     "not_run": 0,
     "killed_only_by_reset_rule": 3,
-    "score": 99.33,
-    "score_without_reset_rule": 99.07
+    "score": 99.36,
+    "score_without_reset_rule": 99.12
    },
    "src/kairos_imem.v": {
-    "mutants": 26,
+    "mutants": 32,
     "compile_error": 0,
-    "killed": 18,
+    "killed": 26,
     "timeout": 0,
     "crash": 0,
     "equivalent": 0,
-    "survived": 8,
+    "survived": 6,
     "not_run": 0,
-    "killed_only_by_reset_rule": 1,
-    "score": 69.23,
-    "score_without_reset_rule": 65.38
+    "killed_only_by_reset_rule": 3,
+    "score": 81.25,
+    "score_without_reset_rule": 71.88
    },
    "src/kairos_line.v": {
     "mutants": 511,
     "compile_error": 0,
-    "killed": 481,
+    "killed": 487,
     "timeout": 0,
     "crash": 0,
-    "equivalent": 29,
+    "equivalent": 23,
     "survived": 1,
     "not_run": 0,
-    "killed_only_by_reset_rule": 0,
-    "score": 99.79,
-    "score_without_reset_rule": 99.79
+    "killed_only_by_reset_rule": 6,
+    "score": 99.8,
+    "score_without_reset_rule": 98.57
    },
    "src/kairos_loader.v": {
     "mutants": 609,
     "compile_error": 0,
-    "killed": 558,
+    "killed": 560,
     "timeout": 10,
     "crash": 0,
-    "equivalent": 17,
+    "equivalent": 15,
     "survived": 24,
     "not_run": 0,
-    "killed_only_by_reset_rule": 17,
-    "score": 95.95,
-    "score_without_reset_rule": 93.07
+    "killed_only_by_reset_rule": 19,
+    "score": 95.96,
+    "score_without_reset_rule": 92.76
    },
    "src/project.v": {
     "mutants": 4,
@@ -203,327 +203,20 @@
   },
   "newly_killed": [
    {
-    "id": 208,
+    "id": 1108,
     "file": "src/kairos_engine.v",
-    "line": 135,
+    "line": 550,
     "class": "drop",
     "suite": "lockstep",
     "tests": [
-     "reset_defines_every_flop",
-     "power_on"
+     "soft_reset_while_enabled"
     ],
     "reset_rule_only": false
    },
    {
-    "id": 209,
-    "file": "src/kairos_engine.v",
-    "line": 135,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 214,
-    "file": "src/kairos_engine.v",
-    "line": 138,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 215,
-    "file": "src/kairos_engine.v",
-    "line": 138,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 452,
-    "file": "src/kairos_engine.v",
-    "line": 263,
-    "class": "shift",
-    "suite": "lockstep",
-    "tests": [
-     "status_bits"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 453,
-    "file": "src/kairos_engine.v",
-    "line": 263,
-    "class": "logic",
-    "suite": "lockstep",
-    "tests": [
-     "status_bits"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 455,
-    "file": "src/kairos_engine.v",
-    "line": 264,
-    "class": "shift",
-    "suite": "lockstep",
-    "tests": [
-     "status_bits"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 470,
-    "file": "src/kairos_engine.v",
-    "line": 266,
-    "class": "shift",
-    "suite": "lockstep",
-    "tests": [
-     "status_bits"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 661,
-    "file": "src/kairos_engine.v",
-    "line": 383,
-    "class": "drop",
-    "suite": "engine",
-    "tests": [
-     "test_random_raw_words"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 662,
-    "file": "src/kairos_engine.v",
-    "line": 383,
-    "class": "const",
-    "suite": "engine",
-    "tests": [
-     "test_random_raw_words"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 688,
-    "file": "src/kairos_engine.v",
-    "line": 401,
-    "class": "drop",
-    "suite": "engine",
-    "tests": [
-     "test_random_raw_words"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 689,
-    "file": "src/kairos_engine.v",
-    "line": 401,
-    "class": "const",
-    "suite": "engine",
-    "tests": [
-     "test_random_raw_words"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 912,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 913,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 914,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 915,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 916,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 917,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 918,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 919,
-    "file": "src/kairos_engine.v",
-    "line": 484,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 920,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 921,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 922,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 923,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 925,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 926,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 927,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 928,
-    "file": "src/kairos_engine.v",
-    "line": 485,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 929,
-    "file": "src/kairos_engine.v",
-    "line": 486,
+    "id": 1423,
+    "file": "src/kairos_imem.v",
+    "line": 71,
     "class": "drop",
     "suite": "lockstep",
     "tests": [
@@ -532,390 +225,7 @@
     "reset_rule_only": true
    },
    {
-    "id": 930,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 931,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 932,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 933,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 934,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 935,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 936,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 937,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 938,
-    "file": "src/kairos_engine.v",
-    "line": 486,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 939,
-    "file": "src/kairos_engine.v",
-    "line": 487,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 940,
-    "file": "src/kairos_engine.v",
-    "line": 487,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 941,
-    "file": "src/kairos_engine.v",
-    "line": 487,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "reset_defines_every_flop",
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 942,
-    "file": "src/kairos_engine.v",
-    "line": 487,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 946,
-    "file": "src/kairos_engine.v",
-    "line": 489,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run",
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 948,
-    "file": "src/kairos_engine.v",
-    "line": 489,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run",
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 950,
-    "file": "src/kairos_engine.v",
-    "line": 489,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 952,
-    "file": "src/kairos_engine.v",
-    "line": 489,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run",
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 954,
-    "file": "src/kairos_engine.v",
-    "line": 489,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run",
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 956,
-    "file": "src/kairos_engine.v",
-    "line": 490,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 958,
-    "file": "src/kairos_engine.v",
-    "line": 490,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run",
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 961,
-    "file": "src/kairos_engine.v",
-    "line": 490,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 963,
-    "file": "src/kairos_engine.v",
-    "line": 490,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 965,
-    "file": "src/kairos_engine.v",
-    "line": 491,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 967,
-    "file": "src/kairos_engine.v",
-    "line": 491,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 969,
-    "file": "src/kairos_engine.v",
-    "line": 491,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 971,
-    "file": "src/kairos_engine.v",
-    "line": 491,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 973,
-    "file": "src/kairos_engine.v",
-    "line": 491,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 975,
-    "file": "src/kairos_engine.v",
-    "line": 492,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 977,
-    "file": "src/kairos_engine.v",
-    "line": 492,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_directed"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 979,
-    "file": "src/kairos_engine.v",
-    "line": 492,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1135,
-    "file": "src/kairos_engine.v",
-    "line": 578,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1139,
-    "file": "src/kairos_engine.v",
-    "line": 579,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1141,
-    "file": "src/kairos_engine.v",
-    "line": 581,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1143,
-    "file": "src/kairos_engine.v",
-    "line": 582,
-    "class": "drop",
-    "suite": "lockstep",
-    "tests": [
-     "soft_reset_mid_run"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1351,
+    "id": 1425,
     "file": "src/kairos_imem.v",
     "line": 72,
     "class": "drop",
@@ -924,379 +234,16 @@
      "reset_defines_every_flop"
     ],
     "reset_rule_only": true
-   },
-   {
-    "id": 1474,
-    "file": "src/kairos_line.v",
-    "line": 115,
-    "class": "const",
-    "suite": "line",
-    "tests": [
-     "test_push_upper_bits_ignored"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1656,
-    "file": "src/kairos_line.v",
-    "line": 173,
-    "class": "const",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1661,
-    "file": "src/kairos_line.v",
-    "line": 173,
-    "class": "drop",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1662,
-    "file": "src/kairos_line.v",
-    "line": 173,
-    "class": "const",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1665,
-    "file": "src/kairos_line.v",
-    "line": 174,
-    "class": "drop",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1666,
-    "file": "src/kairos_line.v",
-    "line": 174,
-    "class": "const",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1669,
-    "file": "src/kairos_line.v",
-    "line": 174,
-    "class": "const",
-    "suite": "lockstep",
-    "tests": [
-     "power_on"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1670,
-    "file": "src/kairos_line.v",
-    "line": 174,
-    "class": "drop",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1671,
-    "file": "src/kairos_line.v",
-    "line": 174,
-    "class": "const",
-    "suite": "line",
-    "tests": [
-     "test_power_on_defaults"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1908,
-    "file": "src/kairos_loader.v",
-    "line": 72,
-    "class": "arith",
-    "suite": "loader",
-    "tests": [
-     "test_baud_fast_4p5pct"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 1933,
-    "file": "src/kairos_loader.v",
-    "line": 108,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 1935,
-    "file": "src/kairos_loader.v",
-    "line": 108,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 1979,
-    "file": "src/kairos_loader.v",
-    "line": 150,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 1981,
-    "file": "src/kairos_loader.v",
-    "line": 150,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 1983,
-    "file": "src/kairos_loader.v",
-    "line": 150,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 1999,
-    "file": "src/kairos_loader.v",
-    "line": 156,
-    "class": "const",
-    "suite": "loader",
-    "tests": [
-     "test_response_bytes_back_to_back"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 2000,
-    "file": "src/kairos_loader.v",
-    "line": 157,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_response_bytes_back_to_back"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 2011,
-    "file": "src/kairos_loader.v",
-    "line": 162,
-    "class": "const",
-    "suite": "loader",
-    "tests": [
-     "test_response_bytes_back_to_back"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 2263,
-    "file": "src/kairos_loader.v",
-    "line": 296,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2265,
-    "file": "src/kairos_loader.v",
-    "line": 296,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2267,
-    "file": "src/kairos_loader.v",
-    "line": 296,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2269,
-    "file": "src/kairos_loader.v",
-    "line": 296,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2271,
-    "file": "src/kairos_loader.v",
-    "line": 296,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2273,
-    "file": "src/kairos_loader.v",
-    "line": 297,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2275,
-    "file": "src/kairos_loader.v",
-    "line": 297,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2277,
-    "file": "src/kairos_loader.v",
-    "line": 297,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2278,
-    "file": "src/kairos_loader.v",
-    "line": 297,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2280,
-    "file": "src/kairos_loader.v",
-    "line": 297,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2282,
-    "file": "src/kairos_loader.v",
-    "line": 298,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2316,
-    "file": "src/kairos_loader.v",
-    "line": 321,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_dedup_forgets_on_new_command"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 2427,
-    "file": "src/kairos_loader.v",
-    "line": 395,
-    "class": "logic",
-    "suite": "loader",
-    "tests": [
-     "test_abort_in_every_state"
-    ],
-    "reset_rule_only": false
-   },
-   {
-    "id": 2456,
-    "file": "src/kairos_loader.v",
-    "line": 410,
-    "class": "drop",
-    "suite": "loader",
-    "tests": [
-     "test_reset_defines_every_flop"
-    ],
-    "reset_rule_only": true
-   },
-   {
-    "id": 2485,
-    "file": "src/project.v",
-    "line": 52,
-    "class": "const",
-    "suite": "chip",
-    "tests": [
-     "test_load_and_run_two_engines"
-    ],
-    "reset_rule_only": false
    }
   ]
  },
  "equivalence": {
-  "checked": 197,
+  "checked": 99,
   "verdicts": {
-   "proven": 58,
-   "cex": 72,
-   "bounded": 59,
-   "skipped": 8
+   "skipped": 6,
+   "cex": 16,
+   "proven": 56,
+   "bounded": 21
   }
  },
  "equivalent_mutants": [
@@ -1327,7 +274,7 @@
   {
    "id": 360,
    "file": "src/kairos_engine.v",
-   "line": 221,
+   "line": 239,
    "class": "mux_swap",
    "orig": "ins[KF_IN_COUNT_MSB:KF_IN_COUNT_LSB] : ins[KF_OUT_COUNT_MSB:KF_OUT_COUNT_LSB]",
    "repl": "ins[KF_OUT_COUNT_MSB:KF_OUT_COUNT_LSB] : ins[KF_IN_COUNT_MSB:KF_IN_COUNT_LSB]"
@@ -1335,7 +282,7 @@
   {
    "id": 381,
    "file": "src/kairos_engine.v",
-   "line": 231,
+   "line": 249,
    "class": "mux_swap",
    "orig": "ins[KF_ALU_AOP_MSB:KF_ALU_AOP_LSB] : ins[KF_ALUI_AOP_MSB:KF_ALUI_AOP_LSB]",
    "repl": "ins[KF_ALUI_AOP_MSB:KF_ALUI_AOP_LSB] : ins[KF_ALU_AOP_MSB:KF_ALU_AOP_LSB]"
@@ -1343,7 +290,7 @@
   {
    "id": 384,
    "file": "src/kairos_engine.v",
-   "line": 232,
+   "line": 250,
    "class": "mux_swap",
    "orig": "ins[KF_ALU_DST_MSB] : ins[KF_ALUI_DST_MSB]",
    "repl": "ins[KF_ALUI_DST_MSB] : ins[KF_ALU_DST_MSB]"
@@ -1351,53 +298,101 @@
   {
    "id": 449,
    "file": "src/kairos_engine.v",
-   "line": 263,
+   "line": 283,
    "class": "shift",
    "orig": "<<",
    "repl": ">>"
   },
   {
-   "id": 633,
+   "id": 529,
    "file": "src/kairos_engine.v",
-   "line": 357,
+   "line": 338,
+   "class": "stuck0",
+   "orig": "(t_q == 32'd0)",
+   "repl": " 1'b0"
+  },
+  {
+   "id": 530,
+   "file": "src/kairos_engine.v",
+   "line": 338,
+   "class": "stuck1",
+   "orig": "(t_q == 32'd0)",
+   "repl": " 1'b1"
+  },
+  {
+   "id": 531,
+   "file": "src/kairos_engine.v",
+   "line": 338,
+   "class": "eq_ne",
+   "orig": "==",
+   "repl": "!="
+  },
+  {
+   "id": 532,
+   "file": "src/kairos_engine.v",
+   "line": 338,
+   "class": "const",
+   "orig": "32'd0",
+   "repl": "32'd1"
+  },
+  {
+   "id": 652,
+   "file": "src/kairos_engine.v",
+   "line": 385,
    "class": "drop",
    "orig": "alu_res = opa;",
    "repl": ";"
   },
   {
-   "id": 708,
+   "id": 727,
    "file": "src/kairos_engine.v",
-   "line": 409,
+   "line": 437,
    "class": "rel",
    "orig": ">",
    "repl": ">="
   },
   {
-   "id": 709,
+   "id": 728,
    "file": "src/kairos_engine.v",
-   "line": 409,
+   "line": 437,
    "class": "const",
    "orig": "7'd32",
    "repl": "7'd31"
   },
   {
-   "id": 731,
+   "id": 757,
    "file": "src/kairos_engine.v",
-   "line": 415,
+   "line": 446,
    "class": "rel",
    "orig": ">",
    "repl": ">="
   },
   {
-   "id": 732,
+   "id": 758,
    "file": "src/kairos_engine.v",
-   "line": 415,
+   "line": 446,
    "class": "const",
    "orig": "7'd32",
    "repl": "7'd31"
   },
   {
-   "id": 1534,
+   "id": 1033,
+   "file": "src/kairos_engine.v",
+   "line": 537,
+   "class": "arith",
+   "orig": "-",
+   "repl": "+"
+  },
+  {
+   "id": 1071,
+   "file": "src/kairos_engine.v",
+   "line": 545,
+   "class": "drop",
+   "orig": "pc_oh <= PC_OH_RESET;",
+   "repl": ";"
+  },
+  {
+   "id": 1614,
    "file": "src/kairos_line.v",
    "line": 129,
    "class": "const",
@@ -1405,7 +400,7 @@
    "repl": "17'd1"
   },
   {
-   "id": 1699,
+   "id": 1779,
    "file": "src/kairos_line.v",
    "line": 186,
    "class": "rel",
@@ -1413,7 +408,7 @@
    "repl": ">="
   },
   {
-   "id": 1700,
+   "id": 1780,
    "file": "src/kairos_line.v",
    "line": 186,
    "class": "const",
@@ -1421,15 +416,7 @@
    "repl": "12'd31"
   },
   {
-   "id": 1723,
-   "file": "src/kairos_line.v",
-   "line": 203,
-   "class": "drop",
-   "orig": "tx_b <= 1'b0;",
-   "repl": ";"
-  },
-  {
-   "id": 1724,
+   "id": 1804,
    "file": "src/kairos_line.v",
    "line": 203,
    "class": "const",
@@ -1437,15 +424,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1725,
-   "file": "src/kairos_line.v",
-   "line": 203,
-   "class": "drop",
-   "orig": "tx_cnt <= 16'd0;",
-   "repl": ";"
-  },
-  {
-   "id": 1726,
+   "id": 1806,
    "file": "src/kairos_line.v",
    "line": 203,
    "class": "const",
@@ -1453,15 +432,7 @@
    "repl": "16'd1"
   },
   {
-   "id": 1731,
-   "file": "src/kairos_line.v",
-   "line": 204,
-   "class": "drop",
-   "orig": "tx_last <= 1'b0;",
-   "repl": ";"
-  },
-  {
-   "id": 1732,
+   "id": 1812,
    "file": "src/kairos_line.v",
    "line": 204,
    "class": "const",
@@ -1469,15 +440,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1739,
-   "file": "src/kairos_line.v",
-   "line": 205,
-   "class": "drop",
-   "orig": "rx_cnt <= 17'd0;",
-   "repl": ";"
-  },
-  {
-   "id": 1740,
+   "id": 1820,
    "file": "src/kairos_line.v",
    "line": 205,
    "class": "const",
@@ -1485,15 +448,7 @@
    "repl": "17'd1"
   },
   {
-   "id": 1743,
-   "file": "src/kairos_line.v",
-   "line": 205,
-   "class": "drop",
-   "orig": "rx_p <= 1'b0;",
-   "repl": ";"
-  },
-  {
-   "id": 1744,
+   "id": 1824,
    "file": "src/kairos_line.v",
    "line": 205,
    "class": "const",
@@ -1501,15 +456,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1749,
-   "file": "src/kairos_line.v",
-   "line": 206,
-   "class": "drop",
-   "orig": "rx_last <= 1'b0;",
-   "repl": ";"
-  },
-  {
-   "id": 1750,
+   "id": 1830,
    "file": "src/kairos_line.v",
    "line": 206,
    "class": "const",
@@ -1517,7 +464,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1765,
+   "id": 1845,
    "file": "src/kairos_line.v",
    "line": 210,
    "class": "drop",
@@ -1525,7 +472,7 @@
    "repl": ";"
   },
   {
-   "id": 1766,
+   "id": 1846,
    "file": "src/kairos_line.v",
    "line": 210,
    "class": "const",
@@ -1533,7 +480,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1767,
+   "id": 1847,
    "file": "src/kairos_line.v",
    "line": 210,
    "class": "drop",
@@ -1541,7 +488,7 @@
    "repl": ";"
   },
   {
-   "id": 1768,
+   "id": 1848,
    "file": "src/kairos_line.v",
    "line": 210,
    "class": "const",
@@ -1549,7 +496,7 @@
    "repl": "16'd1"
   },
   {
-   "id": 1772,
+   "id": 1852,
    "file": "src/kairos_line.v",
    "line": 211,
    "class": "drop",
@@ -1557,7 +504,7 @@
    "repl": ";"
   },
   {
-   "id": 1773,
+   "id": 1853,
    "file": "src/kairos_line.v",
    "line": 211,
    "class": "const",
@@ -1565,7 +512,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1780,
+   "id": 1860,
    "file": "src/kairos_line.v",
    "line": 212,
    "class": "drop",
@@ -1573,7 +520,7 @@
    "repl": ";"
   },
   {
-   "id": 1781,
+   "id": 1861,
    "file": "src/kairos_line.v",
    "line": 212,
    "class": "const",
@@ -1581,7 +528,7 @@
    "repl": "17'd1"
   },
   {
-   "id": 1784,
+   "id": 1864,
    "file": "src/kairos_line.v",
    "line": 212,
    "class": "drop",
@@ -1589,7 +536,7 @@
    "repl": ";"
   },
   {
-   "id": 1785,
+   "id": 1865,
    "file": "src/kairos_line.v",
    "line": 212,
    "class": "const",
@@ -1597,7 +544,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1789,
+   "id": 1869,
    "file": "src/kairos_line.v",
    "line": 213,
    "class": "drop",
@@ -1605,7 +552,7 @@
    "repl": ";"
   },
   {
-   "id": 1790,
+   "id": 1870,
    "file": "src/kairos_line.v",
    "line": 213,
    "class": "const",
@@ -1613,7 +560,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1849,
+   "id": 1929,
    "file": "src/kairos_line.v",
    "line": 255,
    "class": "drop",
@@ -1621,7 +568,7 @@
    "repl": ";"
   },
   {
-   "id": 1850,
+   "id": 1930,
    "file": "src/kairos_line.v",
    "line": 255,
    "class": "const",
@@ -1629,7 +576,7 @@
    "repl": "4'd1"
   },
   {
-   "id": 1905,
+   "id": 1985,
    "file": "src/kairos_loader.v",
    "line": 70,
    "class": "rel",
@@ -1637,7 +584,7 @@
    "repl": "<="
   },
   {
-   "id": 1931,
+   "id": 2011,
    "file": "src/kairos_loader.v",
    "line": 108,
    "class": "drop",
@@ -1645,7 +592,7 @@
    "repl": ";"
   },
   {
-   "id": 1937,
+   "id": 2017,
    "file": "src/kairos_loader.v",
    "line": 109,
    "class": "drop",
@@ -1653,7 +600,7 @@
    "repl": ";"
   },
   {
-   "id": 1938,
+   "id": 2018,
    "file": "src/kairos_loader.v",
    "line": 109,
    "class": "const",
@@ -1661,7 +608,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1939,
+   "id": 2019,
    "file": "src/kairos_loader.v",
    "line": 109,
    "class": "drop",
@@ -1669,7 +616,7 @@
    "repl": ";"
   },
   {
-   "id": 1940,
+   "id": 2020,
    "file": "src/kairos_loader.v",
    "line": 109,
    "class": "const",
@@ -1677,7 +624,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 1943,
+   "id": 2023,
    "file": "src/kairos_loader.v",
    "line": 112,
    "class": "drop",
@@ -1685,15 +632,7 @@
    "repl": ";"
   },
   {
-   "id": 1985,
-   "file": "src/kairos_loader.v",
-   "line": 150,
-   "class": "drop",
-   "orig": "t_sh <= 9'h1FF;",
-   "repl": ";"
-  },
-  {
-   "id": 1986,
+   "id": 2066,
    "file": "src/kairos_loader.v",
    "line": 150,
    "class": "const",
@@ -1701,7 +640,7 @@
    "repl": "9'h1FE"
   },
   {
-   "id": 2017,
+   "id": 2097,
    "file": "src/kairos_loader.v",
    "line": 166,
    "class": "const",
@@ -1709,7 +648,7 @@
    "repl": "1'b0"
   },
   {
-   "id": 2033,
+   "id": 2113,
    "file": "src/kairos_loader.v",
    "line": 176,
    "class": "const",
@@ -1717,7 +656,7 @@
    "repl": "3'd6"
   },
   {
-   "id": 2077,
+   "id": 2157,
    "file": "src/kairos_loader.v",
    "line": 207,
    "class": "drop",
@@ -1725,7 +664,7 @@
    "repl": ";"
   },
   {
-   "id": 2274,
+   "id": 2354,
    "file": "src/kairos_loader.v",
    "line": 297,
    "class": "const",
@@ -1733,7 +672,7 @@
    "repl": "16'hFFFE"
   },
   {
-   "id": 2284,
+   "id": 2364,
    "file": "src/kairos_loader.v",
    "line": 298,
    "class": "drop",
@@ -1741,7 +680,7 @@
    "repl": ";"
   },
   {
-   "id": 2285,
+   "id": 2365,
    "file": "src/kairos_loader.v",
    "line": 298,
    "class": "const",
@@ -1749,15 +688,7 @@
    "repl": "1'b1"
   },
   {
-   "id": 2286,
-   "file": "src/kairos_loader.v",
-   "line": 298,
-   "class": "drop",
-   "orig": "nak_crc <= 1'b0;",
-   "repl": ";"
-  },
-  {
-   "id": 2287,
+   "id": 2367,
    "file": "src/kairos_loader.v",
    "line": 298,
    "class": "const",
@@ -1767,20 +698,20 @@
  ],
  "survivors": [
   {
-   "id": 924,
+   "id": 1050,
    "file": "src/kairos_engine.v",
-   "line": 485,
+   "line": 543,
    "class": "const",
    "orig": "6'd32",
    "repl": "6'd33",
    "equiv": "bounded",
-   "reason": "OSR count powers up as 33 instead of 32; every user saturates at 32 or compares against a threshold <= 32. The engine miter is too big for ABC to prove it (BMC reached depth 3).",
+   "reason": "OSR count powers up as 33 instead of 32; every user saturates at 32 or compares against a threshold <= 32. The engine miter is too big for ABC to prove it (BMC reached depth 3, also in the 30-minute second pass).",
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1096,
+   "id": 1172,
    "file": "src/kairos_engine.v",
-   "line": 552,
+   "line": 586,
    "class": "rel",
    "orig": "<",
    "repl": "<=",
@@ -1789,9 +720,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1098,
+   "id": 1174,
    "file": "src/kairos_engine.v",
-   "line": 552,
+   "line": 586,
    "class": "const",
    "orig": "4'd4",
    "repl": "4'd5",
@@ -1800,9 +731,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1109,
+   "id": 1185,
    "file": "src/kairos_engine.v",
-   "line": 558,
+   "line": 592,
    "class": "const",
    "orig": "32'd0",
    "repl": "32'd1",
@@ -1811,9 +742,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1128,
+   "id": 1204,
    "file": "src/kairos_engine.v",
-   "line": 571,
+   "line": 605,
    "class": "const",
    "orig": "32'd0",
    "repl": "32'd1",
@@ -1822,9 +753,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1133,
+   "id": 1209,
    "file": "src/kairos_engine.v",
-   "line": 578,
+   "line": 612,
    "class": "const",
    "orig": "128'd0",
    "repl": "128'd1",
@@ -1833,9 +764,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1137,
+   "id": 1213,
    "file": "src/kairos_engine.v",
-   "line": 579,
+   "line": 613,
    "class": "const",
    "orig": "128'd0",
    "repl": "128'd1",
@@ -1844,9 +775,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1250,
+   "id": 1324,
    "file": "src/kairos_engine.v",
-   "line": 622,
+   "line": 656,
    "class": "const",
    "orig": "17'd0",
    "repl": "17'd1",
@@ -1855,9 +786,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 1340,
+   "id": 1416,
    "file": "src/kairos_imem.v",
-   "line": 47,
+   "line": 55,
    "class": "cond_neg",
    "orig": "LATCH == 0",
    "repl": "!(LATCH == 0)",
@@ -1866,9 +797,9 @@
    "category": "alternative implementation"
   },
   {
-   "id": 1341,
+   "id": 1417,
    "file": "src/kairos_imem.v",
-   "line": 47,
+   "line": 55,
    "class": "eq_ne",
    "orig": "==",
    "repl": "!=",
@@ -1877,9 +808,9 @@
    "category": "alternative implementation"
   },
   {
-   "id": 1342,
+   "id": 1418,
    "file": "src/kairos_imem.v",
-   "line": 51,
+   "line": 59,
    "class": "const",
    "orig": "32'd0",
    "repl": "32'd1",
@@ -1888,20 +819,9 @@
    "category": "unspecified behaviour"
   },
   {
-   "id": 1345,
+   "id": 1424,
    "file": "src/kairos_imem.v",
-   "line": 63,
-   "class": "drop",
-   "orig": "we_n    <= 1'b0;",
-   "repl": ";",
-   "equiv": "skipped",
-   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
-   "category": "unobservable under the documented protocol"
-  },
-  {
-   "id": 1346,
-   "file": "src/kairos_imem.v",
-   "line": 63,
+   "line": 71,
    "class": "const",
    "orig": "1'b0",
    "repl": "1'b1",
@@ -1910,20 +830,9 @@
    "category": "unobservable under the documented protocol"
   },
   {
-   "id": 1347,
+   "id": 1426,
    "file": "src/kairos_imem.v",
-   "line": 64,
-   "class": "drop",
-   "orig": "waddr_n <= 6'd0;",
-   "repl": ";",
-   "equiv": "skipped",
-   "reason": "Reset values of the latch imem write port. In the first clock after reset this can write one word (row waddr_n, data wdata_q). The host always loads programs after a reset (docs/loader-protocol.md), which overwrites it. No formal check (latch array, no common start state).",
-   "category": "unobservable under the documented protocol"
-  },
-  {
-   "id": 1348,
-   "file": "src/kairos_imem.v",
-   "line": 64,
+   "line": 72,
    "class": "const",
    "orig": "6'd0",
    "repl": "6'd1",
@@ -1932,9 +841,9 @@
    "category": "unobservable under the documented protocol"
   },
   {
-   "id": 1352,
+   "id": 1432,
    "file": "src/kairos_imem.v",
-   "line": 72,
+   "line": 80,
    "class": "const",
    "orig": "32'd0",
    "repl": "32'd1",
@@ -1943,7 +852,7 @@
    "category": "unobservable under the documented protocol"
   },
   {
-   "id": 1560,
+   "id": 1640,
    "file": "src/kairos_line.v",
    "line": 137,
    "class": "const",
@@ -1954,7 +863,7 @@
    "category": "needs a reconfiguration mid-reception"
   },
   {
-   "id": 1919,
+   "id": 1999,
    "file": "src/kairos_loader.v",
    "line": 93,
    "class": "drop",
@@ -1965,18 +874,18 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1920,
+   "id": 2000,
    "file": "src/kairos_loader.v",
    "line": 93,
    "class": "const",
    "orig": "2'b11",
    "repl": "2'b10",
-   "equiv": "cex",
-   "reason": "rx_sync resets to 10: a one-clock false start right after reset, which the start-bit recheck filters out. ABC's counterexample (frame 1017) needs a real start bit inside that window, a few clocks after reset. No bench sends that early.",
+   "equiv": "bounded",
+   "reason": "rx_sync resets to 10: a one-clock false start right after reset, which the start-bit recheck filters out. The previous run's counterexample (CLKS_PER_BIT = 50, frame 1017) needs a real start bit inside that window, a few clocks after reset. No bench sends that early. With the chip's CLKS_PER_BIT = 90 the formal check no longer reaches that depth (bounded at 60 clocks).",
    "category": "observable only right after reset"
   },
   {
-   "id": 1932,
+   "id": 2012,
    "file": "src/kairos_loader.v",
    "line": 108,
    "class": "const",
@@ -1987,7 +896,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1934,
+   "id": 2014,
    "file": "src/kairos_loader.v",
    "line": 108,
    "class": "const",
@@ -1998,7 +907,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1936,
+   "id": 2016,
    "file": "src/kairos_loader.v",
    "line": 108,
    "class": "const",
@@ -2009,40 +918,40 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1949,
+   "id": 2029,
    "file": "src/kairos_loader.v",
    "line": 116,
    "class": "const",
    "orig": "1'b0",
    "repl": "1'b1",
    "equiv": "bounded",
-   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
+   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit in the loader unit bench at CLKS_PER_BIT = 50; 1.1 % in the chip at 90). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
    "category": "within the UART tolerance margin"
   },
   {
-   "id": 1956,
+   "id": 2036,
    "file": "src/kairos_loader.v",
    "line": 120,
    "class": "const",
    "orig": "1'b0",
    "repl": "1'b1",
    "equiv": "bounded",
-   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
+   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit in the loader unit bench at CLKS_PER_BIT = 50; 1.1 % in the chip at 90). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
    "category": "within the UART tolerance margin"
   },
   {
-   "id": 1957,
+   "id": 2037,
    "file": "src/kairos_loader.v",
    "line": 121,
    "class": "drop",
    "orig": "r_bit <= 3'd0;",
    "repl": ";",
    "equiv": "bounded",
-   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
+   "reason": "The receiver restarts its bit counter from all-ones (or keeps r_bit), which moves the sample point 1 clock (2 % of a bit in the loader unit bench at CLKS_PER_BIT = 50; 1.1 % in the chip at 90). The new +/-4.5/5 % edge tests catch a 2-clock shift, not 1. No bounded counterexample either.",
    "category": "within the UART tolerance margin"
   },
   {
-   "id": 1980,
+   "id": 2060,
    "file": "src/kairos_loader.v",
    "line": 150,
    "class": "const",
@@ -2053,7 +962,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1982,
+   "id": 2062,
    "file": "src/kairos_loader.v",
    "line": 150,
    "class": "const",
@@ -2064,7 +973,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1984,
+   "id": 2064,
    "file": "src/kairos_loader.v",
    "line": 150,
    "class": "const",
@@ -2075,7 +984,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 1998,
+   "id": 2078,
    "file": "src/kairos_loader.v",
    "line": 156,
    "class": "drop",
@@ -2086,7 +995,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2264,
+   "id": 2344,
    "file": "src/kairos_loader.v",
    "line": 296,
    "class": "const",
@@ -2097,7 +1006,7 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 2266,
+   "id": 2346,
    "file": "src/kairos_loader.v",
    "line": 296,
    "class": "const",
@@ -2108,7 +1017,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2268,
+   "id": 2348,
    "file": "src/kairos_loader.v",
    "line": 296,
    "class": "const",
@@ -2119,7 +1028,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2270,
+   "id": 2350,
    "file": "src/kairos_loader.v",
    "line": 296,
    "class": "const",
@@ -2130,7 +1039,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2272,
+   "id": 2352,
    "file": "src/kairos_loader.v",
    "line": 296,
    "class": "const",
@@ -2141,7 +1050,7 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 2276,
+   "id": 2356,
    "file": "src/kairos_loader.v",
    "line": 297,
    "class": "const",
@@ -2152,7 +1061,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2279,
+   "id": 2359,
    "file": "src/kairos_loader.v",
    "line": 297,
    "class": "const",
@@ -2163,7 +1072,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2281,
+   "id": 2361,
    "file": "src/kairos_loader.v",
    "line": 297,
    "class": "const",
@@ -2174,7 +1083,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2283,
+   "id": 2363,
    "file": "src/kairos_loader.v",
    "line": 298,
    "class": "const",
@@ -2185,7 +1094,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2317,
+   "id": 2397,
    "file": "src/kairos_loader.v",
    "line": 321,
    "class": "const",
@@ -2196,7 +1105,7 @@
    "category": "likely equivalent (unproven)"
   },
   {
-   "id": 2448,
+   "id": 2528,
    "file": "src/kairos_loader.v",
    "line": 404,
    "class": "eq_ne",
@@ -2207,7 +1116,7 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 2457,
+   "id": 2537,
    "file": "src/kairos_loader.v",
    "line": 410,
    "class": "const",
@@ -2218,9 +1127,9 @@
    "category": "unobservable in chip"
   },
   {
-   "id": 2484,
+   "id": 2564,
    "file": "src/project.v",
-   "line": 52,
+   "line": 53,
    "class": "arith",
    "orig": "-",
    "repl": "+",

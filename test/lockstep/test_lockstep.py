@@ -4,7 +4,7 @@ import pathlib
 import random
 
 import cocotb
-from cocotb.triggers import ReadOnly, RisingEdge
+from cocotb.triggers import ReadOnly, RisingEdge, Timer
 
 from lockstep import REPO, run_case
 from kairos.asm import assemble
@@ -30,7 +30,7 @@ def seeds():
 # design, see kairos_imem.v). Checked by reset_defines_every_flop.
 ENGINE_FLOPS = ["cfg0_q", "cfg1_q", "cfg2_q", "cfg3_q", "pc_q", "x_q", "y_q", "isr_q", "osr_q", "t_q", "p_q",
                 "isr_cnt_q", "osr_cnt_q", "lt_q", "eq_q", "to_q", "ret_q", "delay_q", "div_cnt_q", "issued_q",
-                "halted_q", "txf_q", "txf_cnt", "rxf_q", "rxf_cnt"]
+                "halted_q", "txf_q", "txf_cnt", "rxf_q", "rxf_cnt", "pc_oh"]
 LINE_FLOPS = ["poly", "wm1", "crc_r", "crc_en", "stuff_len", "smode", "enc", "period", "nidle", "txq", "txc", "tx_v",
               "tx_b", "tx_cnt", "tx_lvl", "tx_run", "tx_last", "tx_sn", "rxq", "rxc", "rx_cnt", "rx_pv", "rx_p",
               "rx_np", "rx_run", "rx_last", "rx_drop", "rx_sync", "serr"]
@@ -46,21 +46,35 @@ async def reset_defines_every_flop(dut):
     (docs/mutation.md): a flop whose reset assignment is dropped reads as X, which Verilog `if` treats as
     false, so the model comparisons alone did not notice (e.g. LT/TO/return register)."""
     from lockstep import Lockstep
+
+    def undefined():
+        bad = [n for n in CORE_FLOPS if not getattr(dut, n).value.is_resolvable]
+        for i in range(NENG):
+            eng = dut.g_eng[i].u_eng
+            bad += [f"e{i}.{n}" for n in ENGINE_FLOPS if not getattr(eng, n).value.is_resolvable]
+            bad += [f"e{i}.line.{n}" for n in LINE_FLOPS if not getattr(eng.u_line, n).value.is_resolvable]
+            try:
+                lat = eng.u_imem.g_latches          # IMEM_LATCH=1 (the default, as shipped)
+            except AttributeError:
+                lat = None
+            if lat is not None:
+                bad += [f"e{i}.imem.{n}" for n in IMEM_LATCH_FLOPS if not getattr(lat, n).value.is_resolvable]
+        return bad
+
     ls = Lockstep(dut, NENG)
-    await ls.reset()
+    rst = cocotb.start_soon(ls.reset())
+    # While rst_n is still low (clock running): a flop the reset does not assign is still X here, even if the
+    # first clock after the release would overwrite it (pc_oh <= pc_oh_next runs every clock, so a dropped
+    # pc_oh reset is invisible once rst_n is released; found by the mutation campaign on e3b121f).
+    await Timer(2 * ls.period_ns + 1, unit="ns")
+    await ReadOnly()
+    assert int(dut.rst_n.value) == 0
+    bad = undefined()
+    assert not bad, f"not defined while rst_n is low: {bad}"
+    await rst
     await RisingEdge(dut.clk)
     await ReadOnly()
-    bad = [n for n in CORE_FLOPS if not getattr(dut, n).value.is_resolvable]
-    for i in range(NENG):
-        eng = dut.g_eng[i].u_eng
-        bad += [f"e{i}.{n}" for n in ENGINE_FLOPS if not getattr(eng, n).value.is_resolvable]
-        bad += [f"e{i}.line.{n}" for n in LINE_FLOPS if not getattr(eng.u_line, n).value.is_resolvable]
-        try:
-            lat = eng.u_imem.g_latches          # IMEM_LATCH=1 (the default, as shipped)
-        except AttributeError:
-            lat = None
-        if lat is not None:
-            bad += [f"e{i}.imem.{n}" for n in IMEM_LATCH_FLOPS if not getattr(lat, n).value.is_resolvable]
+    bad = undefined()
     assert not bad, f"not defined by rst_n: {bad}"
 
 
@@ -267,6 +281,66 @@ async def soft_reset_mid_run(dut):
             for op in ops:
                 await ls.step(Step(0, 0, []), bus=op)
             await ls.run(gen_stimulus(random.Random(10_000 + seed), CYCLES or 250, NENG))
+
+
+@cocotb.test()
+async def soft_reset_while_enabled(dut):
+    """Soft reset of a running engine with cfg1.enable left at 1. The loader accepts CTRL in any state, and the
+    model restarts the program at pc 0 in the next clock. programs/srst_running.kasm loops at pc 4-5; the soft
+    reset lands at 8 different clocks (both loop phases), on engine 0 and on the last engine. The documented
+    load flow always disables first (docs/loader-protocol.md), so before this test no soft reset ever met an
+    enabled engine. Added by the mutation campaign on e3b121f (docs/mutation.md): a mutant that dropped the soft
+    reset of the one-hot fetch register pc_oh (pc_q back at 0, pc_oh still at the old pc) survived, because
+    with the engine disabled pc_oh catches up with pc_q one clock later.
+    Harness limit: Lockstep.step models a soft reset as "clock the chip, then Engine.reset()", so the model engine
+    still executes in the soft-reset clock, while the RTL holds it (active = !soft_reset). The loop is idempotent
+    (set pins 3 / jmp loop), so that extra model step is invisible here; random programs soft-reset while
+    enabled do diverge on it (e.g. a pin write in the reset clock), which is why this test is directed."""
+    from lockstep import Lockstep
+    from kairos.fuzz import Step
+    prog = _prog("srst_running.kasm")
+    first = True
+    for e in sorted({0, NENG - 1}):
+        for k in range(8):
+            programs = [None] * NENG
+            programs[e] = prog
+            ls = Lockstep(dut, NENG)
+            ls.label = f"soft reset while enabled, engine {e}, offset {k}"
+            await ls.reset(start_clock=first)
+            first = False
+            await ls.load(programs, fill=True)
+            await ls.run(_quiet_stimulus(100 + k, 30 + k))
+            await ls.step(Step(0, 0, []), bus=("srst", e))
+            await ls.run(_quiet_stimulus(200 + k, 30))
+
+
+@cocotb.test()
+async def imem_write_interlock(dut):
+    """Program memory ignores loader writes while the engine is enabled (kairos_imem.v `wlock`, docs/loader-protocol.md),
+    here with the shipped latch imem (the engine unit test_write_interlock runs the flop imem). srst_running.kasm
+    loops at pc 4-5; the host overwrites word 4 with word 0 (`set pins, 1 [3]`) while the engine runs, on engine 0
+    and on the last engine, at 4 offsets. The model keeps the old word; a write that got through changes the pins.
+    Added by the mutation campaign on e3b121f: the generated mutants cannot drop the interlock outright (no
+    operator deletes one term of `we & ~wlock`), and no chip-level test wrote to a running engine."""
+    from lockstep import Lockstep
+    from kairos.fuzz import Step
+    prog = _prog("srst_running.kasm")
+    first = True
+    for e in sorted({0, NENG - 1}):
+        for k in range(4):
+            programs = [None] * NENG
+            programs[e] = prog
+            ls = Lockstep(dut, NENG)
+            ls.label = f"imem write while enabled, engine {e}, offset {k}"
+            await ls.reset(start_clock=first)
+            first = False
+            await ls.load(programs, fill=True)
+            await ls.run(_quiet_stimulus(300 + k, 20 + k))
+            imem = ls.chip.engines[e].imem
+            keep = imem[4]
+            await ls.step(Step(0, 0, []), bus=("wr", e, 4, imem[0]))
+            imem[4] = keep                      # the model applies every write; the RTL must drop this one
+            await ls.run(_quiet_stimulus(400 + k, 30))
 
 
 @cocotb.test()

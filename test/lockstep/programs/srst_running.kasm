@@ -1,0 +1,13 @@
+; For test_lockstep.py::soft_reset_while_enabled: the engine ends in a two-instruction loop far from pc 0. A soft
+; reset with cfg1.enable still 1 must restart it at pc 0 in the next clock (pins 1 for 4 clocks, then 2, then 3).
+; An engine that resumed the loop, or ran the old loop word once at pc 0, shows a different pin sequence.
+; The loop is idempotent, so the extra step the lockstep model takes in the soft-reset clock changes nothing.
+.program srst_running
+.set_base uo0 2
+    set pins, 1 [3]
+    set pins, 2
+    set x, 7
+    set y, 9
+loop:
+    set pins, 3
+    jmp loop

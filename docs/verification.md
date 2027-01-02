@@ -4,7 +4,7 @@ Rule for this file: a claim is ✅ only if a named test or proof checks it and t
 Everything else stays ⬜ (open) or 🟡 (partly checked, with what is missing). Updated with every change that
 adds or removes a check.
 
-Last updated: 2027-01-01 (mutation campaign).
+Last updated: 2027-01-02 (mutation campaign rerun on the final RTL).
 
 ## Chip flow (Tiny Tapeout)
 
@@ -48,7 +48,7 @@ Last updated: 2027-01-01 (mutation campaign).
 | Loader protocol works and rejects bad packets | 🟡 passes locally; CI job `rtl` added, first run pending | `test/unit/loader`: 13 tests incl. bad CRC, resync, ±4% baud, duplicate suppression |
 | Random programs: model ≡ RTL ≡ gate-level netlist | 🟡 model ≡ RTL | `test/lockstep`: 1000 two-engine + 300 three-engine random programs, every pin every clock, 0 mismatches locally; CI job `rtl` runs 200 seeds; ⬜ gate level |
 | Per-opcode formal checks and timing contract (SymbiYosys) | ⬜ | planned |
-| Mutation score of the RTL test suite | 🟡 measured, not a CI job | [docs/mutation.md](mutation.md): 2488 source mutants of all six RTL files against the CI `rtl` suites; 58 proven equivalent (ABC `dprove`) and excluded, 0 compile errors; score **98.27 %** (97.41 % without the reset-rule-only kills), up from 94.28 % before the 14 tests (and one chip-test assertion) it added; all 42 survivors explained. Reproduce: `tools/mutate/campaign.sh` |
+| Mutation score of the RTL test suite | 🟡 measured, not a CI job | [docs/mutation.md](mutation.md): on the final RTL `e3b121f`, 2568 source mutants of all six RTL files against the CI `rtl` suites; 56 proven equivalent (ABC `dprove`) and excluded, 0 compile errors; score **98.41 %** (97.17 % without the reset-rule-only kills), up from 98.29 % before the 2 lockstep tests (and one extended reset check) this run added; all 40 survivors explained. Previous run on `exp/freeze`: 2488 mutants, 98.27 %. Reproduce: `tools/mutate/campaign.sh` |
 
 ## Real hardware
 

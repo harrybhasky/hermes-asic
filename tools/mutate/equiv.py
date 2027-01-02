@@ -43,7 +43,7 @@ MOD_RE = re.compile(r"\b(" + "|".join(MODS) + r")\b")
 # file -> list of (top, params, files). Every config must be proven for a `proven` verdict.
 CONFIGS = {
     "src/kairos_line.v":   [("kairos_line", {}, ["kairos_line.v"])],
-    "src/kairos_loader.v": [("kairos_loader", {"CLKS_PER_BIT": 50}, ["kairos_loader.v"])],
+    "src/kairos_loader.v": [("kairos_loader", {"CLKS_PER_BIT": 90}, ["kairos_loader.v"])],
     "src/kairos_engine.v": [("kairos_engine", {"IMEM_LATCH": 0}, ["kairos_engine.v", "kairos_imem.v",
                                                                   "kairos_line.v"])],
     "src/kairos_core.v":   [("kairos_core", {"NENG": 2, "IMEM_LATCH": 0},

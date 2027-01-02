@@ -1,0 +1,916 @@
+{
+ "format": "pico-check-sample/1",
+ "seed": "kairos-pico-check-2027",
+ "results_generated": "2027-01-01",
+ "rule": "census programs in hash order sha256(seed:key); keep those that pass the exclusions (refmodel.build + _prefilter), one per machine code, until every stratum quota is full",
+ "strata": [
+  {
+   "name": "in-rx",
+   "quota": 10,
+   "description": "reads stimulus inputs and pushes RX words"
+  },
+  {
+   "name": "in-pins",
+   "quota": 10,
+   "description": "reads stimulus inputs, drives pins, no RX words"
+  },
+  {
+   "name": "out-tx",
+   "quota": 10,
+   "description": "no inputs, drives pins, consumes TX words beyond the prefill"
+  },
+  {
+   "name": "out-other",
+   "quota": 10,
+   "description": "no inputs, drives pins, no TX consumption beyond the prefill"
+  }
+ ],
+ "programs": [
+  {
+   "key": "cf59a79968aa658d1810",
+   "name": "hub75_row",
+   "mc_key": "de080c467af08c576d12",
+   "repo": "not-na/particlesim-pico",
+   "path": "hub75.pio",
+   "commit": "b6393e500709ae3cebc73f309e966776c908b670",
+   "sha256": "6adac0cdf0471a6e0161d7e5e36fc387e163d48b4681ff8d440b0e66cf329203",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 6,
+    "rx_words": 0,
+    "tx_words_pushed": 6
+   },
+   "census_class": "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)"
+  },
+  {
+   "key": "0edf9dba9d0eec357925",
+   "name": "blink",
+   "mc_key": "940e941424cd1eb5e490",
+   "repo": "Apress/RP2040-Assembly-Language-Programming",
+   "path": "Chapter 10/1/blink.pio",
+   "commit": "33bf6f7d8a7edea1ce3b69a7f574c37dcfb020f8",
+   "sha256": "b94250d765649beda237c626dc92d3b4ca4dd3e6bf3c9856b8ee122fe53daf9c",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 5
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "cd59be420a1a4831a3a9",
+   "name": "audio_i2s",
+   "mc_key": "997dbb7bfd623033ec37",
+   "repo": "biarkiw/ECE484-Project",
+   "path": "Pico_dev/Pico1_Audio/custom_i2s/audio_i2s.pio",
+   "commit": "496c26b02a4b8b598d19d0a3675d1c4ee9298192",
+   "sha256": "485ebc94bee3f2c033df5078666013f253195000e74ec52a5cf6c39477e5d6fb",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 48
+   },
+   "census_class": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "key": "8b075e8053584376c273",
+   "name": "ps2_rx",
+   "mc_key": "7394a70c6b5dd20dcf07",
+   "repo": "NotoriousArnav/tm1386-synaptics-rp2040-example",
+   "path": "lib/ps2/ps2.pio",
+   "commit": "fe1195593b339e9bcda58cdc17ae5a5194ef8ad7",
+   "sha256": "a8ecd5f8ba51c2cee00e80cf1e548e9e4744f63aa79e934ece933bc1244a690f",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5,
+    6
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 40,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "10af0b19c2d5397c6020",
+   "name": "quadrature_encoder",
+   "mc_key": "2f557708f5a845cf4979",
+   "repo": "alxliv/Wanderer",
+   "path": "firmware/airframe/src/quadrature_encoder.pio",
+   "commit": "37374bba5eb8f142dd1bc23e18762fc18e74e61f",
+   "sha256": "9dc8ae517ac4c3655105c7892a986786e1795e5d2958329b0a9806c879564f67",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5,
+    6
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 313,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "e7f6de92a5aa8085d804",
+   "name": "aud_ram_in",
+   "mc_key": "b5193661a8e1a0e1a4c7",
+   "repo": "Tor1121/mimic",
+   "path": "verif/heldout/runs/aud/aud.pio",
+   "commit": "85e05c86bf2a0789aac0328f0d33286ae5e7eb01",
+   "sha256": "6bd2fb17b462fcf7f6d687d8181f550fc320b48b7a45a0d73ea18e2b23212209",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 68,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "e6a3f01ed23ac5d2b787",
+   "name": "fpga",
+   "mc_key": "b18b87fe1188050923db",
+   "repo": "ZXMicroJack/mist-firmware-rp2040",
+   "path": "drivers/fpga.pio",
+   "commit": "4f0e7f6b95c43528b9d3ce912e27ff73c67bd864",
+   "sha256": "f78574d707076fcec94d16144fb887bf2b81701bfb029e1a5b8fc44a87c4d091",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 43
+   },
+   "census_class": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "key": "bb099bc3fb177c23200a",
+   "name": "spi_cpha0_hs6",
+   "mc_key": "9c2ababa2e9b4743f745",
+   "repo": "drewpo28/pico-speccy",
+   "path": "src/drivers/sdcard/spi.pio",
+   "commit": "9aea2b712e80b968a200e68fbd7a162cc4c91351",
+   "sha256": "5e3fdb2a9860a47157c091195775b2c87ab176bed8cc790f43086ec5bc57dd81",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "01f965f35ce1b467d16c",
+   "name": "n64send_dma",
+   "mc_key": "3c136a735e038a9607b7",
+   "repo": "Darkone83/dc-ogx-w",
+   "path": "src/src/USBDevice/DeviceDriver/N64/n64send.pio",
+   "commit": "f10b2740666717b380c8fe3a977fb6fe801cb579",
+   "sha256": "ed59d6f62cd0f48251235f9268113e6e95260ebc4b7e3c7b5444abef2fe29227",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    5
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 5
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "c1b20dce0fed434279f3",
+   "name": "dshot",
+   "mc_key": "bbcdd3cf1c9d89985078",
+   "repo": "Marian-Vittek/raspberry-pi-dshot-pio",
+   "path": "dshot.pio",
+   "commit": "b28ddb1e4a7ddbd15f777c6fd6de8ad9a65f1532",
+   "sha256": "23005071e8d274850f2115cdd167759129e021fc22ad91d4e91dd9343ebff837",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "4c998fdd7dbdd97aaaac",
+   "name": "quadrature",
+   "mc_key": "b72afbd2e92fa62c37fc",
+   "repo": "SirCrashAlot79/lathe_dro",
+   "path": "quadrature.pio",
+   "commit": "fa726efe1bb56deb9269c6b79b5191b691c80b8a",
+   "sha256": "b22f5b5ee7f6cd50ec79fa9f2e7221e26a3adeea8765811ea4bd241d77fc131c",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5,
+    6
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 289,
+    "tx_words_pushed": 0
+   },
+   "census_class": "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)"
+  },
+  {
+   "key": "42a5ae7f38537ebd5de5",
+   "name": "bridge_tx",
+   "mc_key": "1f585b92a0957ed98152",
+   "repo": "Enivseven/esl-v300-nebular-toolkit",
+   "path": "firmware/pico-hanshow-sws-readback/src/serial.pio",
+   "commit": "d3282e555521be21e4aa85689bb68b15349a4053",
+   "sha256": "87263e2413b746ca513a6a6a6c8060bf6607c7570b85920426725b1c98743946",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 36
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "26e90cc70fd88e48ade8",
+   "name": "uart_rx_decoder",
+   "mc_key": "17701d4b74a14c92bc96",
+   "repo": "AdamLaurie/raiden-pico",
+   "path": "src/glitch.pio",
+   "commit": "3f1d90bc94c9b4f5311317611dbc2c0b04053108",
+   "sha256": "2e531d8fb44bbf22178247fe4361f3ed03f173b17162c837372d71720b3bb253",
+   "stratum": "in-rx",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 31,
+    "tx_words_pushed": 5
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "436e7bd5589c59509948",
+   "name": "audio_i2s",
+   "mc_key": "accc8a181bf811556582",
+   "repo": "ZXMicroJack/mist-firmware-rp2040",
+   "path": "drivers/audio_i2s.pio",
+   "commit": "4f0e7f6b95c43528b9d3ce912e27ff73c67bd864",
+   "sha256": "4c070f6856adb3ae130fbad191459b6a1e4e2a69fb7786d344146f345cb2be46",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8,
+    9,
+    10
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 3,
+    "rx_words": 0,
+    "tx_words_pushed": 36
+   },
+   "census_class": "match with a one-time offset (Kairos 1-2 clocks ahead from one OUT on; autopull stall, flagged)"
+  },
+  {
+   "key": "d7cb6c44b36a7eed2634",
+   "name": "i2s_out",
+   "mc_key": "8762791cb503d71caf2f",
+   "repo": "devtank-ltd/osm_firmware_v2",
+   "path": "src/ports/rp2350/i2s.pio",
+   "commit": "a15a0e61f9c644a9fd2f099bdd01316ff9f56b80",
+   "sha256": "ba1a06affc54d02dec8ba57e8f457d121a18a652e0e1807557d5d6ec087d86eb",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8,
+    9,
+    10
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 3,
+    "rx_words": 0,
+    "tx_words_pushed": 48
+   },
+   "census_class": "match on steady-feed seeds; differs under host starvation/backpressure with FIFO join (8 vs 4 deep)"
+  },
+  {
+   "key": "2483a974cca7d561e6fc",
+   "name": "hsync_768p_16x9",
+   "mc_key": "538f8d0ff24c5020b054",
+   "repo": "DjokiTheKing/MyVGA_lib",
+   "path": "pios/768p_16x9/hsync_768p_16x9.pio",
+   "commit": "d0dea092f184facc726469cc38867f8350e26776",
+   "sha256": "ba8a4556d190e2551a107b6cddd6d5fb54dedc901f93c748f38629e4e780fdc3",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "0aad2f71fd3f626cf659",
+   "name": "sequencer_pio_clock_freerun_start_rising",
+   "mc_key": "43e0315a6392afba7d7b",
+   "repo": "ErichZimmer/opensync",
+   "path": "firmware/prototypes/opensync_arbitrary_pulse_generator/src/pio_assembly/sequencer_pio_clock_start_rising.pio",
+   "commit": "92da88892d089379d3a3742a3151689e18cf5eec",
+   "sha256": "d3bc079ed228f47d53e8604a4b1c53f4ec7df63bcd442f779ef0175b817105ab",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 6
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "12d85a81b27b08fefa54",
+   "name": "co5300_oled",
+   "mc_key": "26bad0b58e3eba6f0ca9",
+   "repo": "michaelps100/PicoDMG",
+   "path": "Pico8/src/arch/pico/video/dwoqspipio.pio",
+   "commit": "b120fe772242ac1d1726f82c9292c11cce92b8c3",
+   "sha256": "41113be4f9f9fbe34b2af2f92080d0b9ed584aad05dbaade0d788a8e689b538a",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 5,
+    "rx_words": 0,
+    "tx_words_pushed": 165
+   },
+   "census_class": "match on steady-feed seeds; differs only with TX underrun/RX backpressure (documented autopull stall)"
+  },
+  {
+   "key": "0065759cc17ee8f23cdd",
+   "name": "io",
+   "mc_key": "ed06501239675b43e546",
+   "repo": "fortuna-computers/fortuna-box",
+   "path": "firmware/storage-pico/src/io.pio",
+   "commit": "e62e0cc2503e219425d1fbe677d41fd620adc87f",
+   "sha256": "b7b590224eee441d8edf94a44012e7e89ca7b61c87d364d0db2a099305baba81",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8,
+    9,
+    10
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "7320e26389551c5d0e47",
+   "name": "daisychain_tx",
+   "mc_key": "f51da05778ca702cc8f7",
+   "repo": "catphish/ti-daisychain-bms",
+   "path": "firmware-pico/bms.pio",
+   "commit": "db352df68cf236dbb08b00fd50f50255a531adbe",
+   "sha256": "e6c4fcfa5268819de8d7743b7432c792f29c274c8185f2ba822e181bc34f7e8d",
+   "stratum": "out-tx",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 25
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "5339bdf5a5c7ade8f9c2",
+   "name": "set_scl_sda",
+   "mc_key": "b21bb559f3ef6bf473b7",
+   "repo": "DangerousPrototypes/BusPirate5-firmware",
+   "path": "src/pirate/hw2wire.pio",
+   "commit": "2deb6a4c33b797372f892e9486844082c49746dc",
+   "sha256": "0c4657df19ea1d453068491f78c0edc31c1a1151bd662f9d040aa41d0bec4809",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "d6568f81cbcc9cb3e526",
+   "name": "trigger_level_high",
+   "mc_key": "d313ca6a9e7e99182489",
+   "repo": "dgatf/logic_analyzer_rp2040",
+   "path": "src/capture.pio",
+   "commit": "1b93e38126ca159a57b13c624b816e8e6eee15e9",
+   "sha256": "610582e145bd27a9028e0dd35034151f3951401c9ed43a806daf69d3ab4f65b9",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 1,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "8681e8bb57f10ff007aa",
+   "name": "trigger_edge_low",
+   "mc_key": "9f7cd8df33b70481210c",
+   "repo": "dgatf/logic_analyzer_rp2040",
+   "path": "src/capture.pio",
+   "commit": "1b93e38126ca159a57b13c624b816e8e6eee15e9",
+   "sha256": "610582e145bd27a9028e0dd35034151f3951401c9ed43a806daf69d3ab4f65b9",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 1,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "1a53a07a99ab282ab305",
+   "name": "ADC121S021",
+   "mc_key": "5443e098a6fa1e28c234",
+   "repo": "luckymuniza/timetable",
+   "path": "FW/timer_control/ADC121S021.pio",
+   "commit": "706c54209eb63e234db9c1815207e42b11827dfb",
+   "sha256": "38c0eb3cc711ab417ad0c17cc5bc422553ddf07362083dcd5c59e633a30f407b",
+   "stratum": "in-rx",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 2,
+    "rx_words": 3,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "f284d6649f6f409c2da6",
+   "name": "sn74hc595",
+   "mc_key": "7af948134956ff851e44",
+   "repo": "wowkster/floppier",
+   "path": "floppier-client/src/sn74hc595.pio",
+   "commit": "c3f52b77a138c60aac93c5fe30638002e6e06860",
+   "sha256": "ec1aaf3e5fdb2b0262a42fd2a1c204f37da9b2b2b20365e03e713dffade410ae",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8,
+    9,
+    10
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "9f42b41ec01928002842",
+   "name": "squarewave_wrap",
+   "mc_key": "f204a873822fcd564bf0",
+   "repo": "100askTeam/pico-100ask-examples",
+   "path": "pio/squarewave/squarewave_wrap.pio",
+   "commit": "685493158a87474b1f73c4983629036957671ed3",
+   "sha256": "393588fa6ca621d39b05ceda64ea4fdeef2301de1051fda5b7412081b4118ae2",
+   "stratum": "out-other",
+   "sm0_pins": [
+    5
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "190f466cc40f3ab4000d",
+   "name": "spi_cpha0_cs",
+   "mc_key": "465915a7d2be021e12ee",
+   "repo": "100askTeam/pico-100ask-examples",
+   "path": "pio/spi/spi.pio",
+   "commit": "685493158a87474b1f73c4983629036957671ed3",
+   "sha256": "6dc4dee07517968242d8f437d2445c703ebb0823110e1da020afd4f2aa1fdccc",
+   "stratum": "in-rx",
+   "sm0_pins": [
+    8,
+    9,
+    10
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 2,
+    "rx_words": 19,
+    "tx_words_pushed": 24
+   },
+   "census_class": "mismatch, explained by a translator-flagged timing difference"
+  },
+  {
+   "key": "83c34529c936a3165088",
+   "name": "rotary",
+   "mc_key": "efe2940e16cda732d032",
+   "repo": "michaelgroni/tr-pll",
+   "path": "rotaryEncoder.pio",
+   "commit": "5d7344e310a5a0538c4d31962541977b4d6b6ba1",
+   "sha256": "a7f10040039a9051d433bca2dff1e014eae143545f717e1f060801f7d37711c6",
+   "stratum": "in-rx",
+   "sm0_pins": [],
+   "stim_pins": [
+    5,
+    6
+   ],
+   "activity": {
+    "pins": 0,
+    "rx_words": 324,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "7a752259b6fc521e5dda",
+   "name": "humidity",
+   "mc_key": "10f4a0cd905c220642bf",
+   "repo": "Tor1121/mimic",
+   "path": "verif/heldout/runs5/gt_wt_02/gt_wt_02.pio",
+   "commit": "85e05c86bf2a0789aac0328f0d33286ae5e7eb01",
+   "sha256": "be000bf6bf759d6a215aaf0fdd17fab9e90bfcfb18e5bc3129f9fe3e2a4a79d1",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "c4f2c0e3a3b036a8f17a",
+   "name": "swd_write_ignore_error",
+   "mc_key": "74ed2856596a04e3d5e1",
+   "repo": "MichaelBell/swd-program",
+   "path": "swd.pio",
+   "commit": "6bb8cb401f4b1b31bda467162b72d87c9fbcc886",
+   "sha256": "759c389b3e49097e402a6e7635bf794cba8d8c6886b4df7ecb07df91f47616dd",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    6,
+    8,
+    9
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 3,
+    "rx_words": 0,
+    "tx_words_pushed": 29
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "1af78a71efb764f00e4b",
+   "name": "ws2812",
+   "mc_key": "fc923e5125d2c1c0d500",
+   "repo": "samuelswedberg/sim-wheel",
+   "path": "Pico_Wheel/Test Codes/Neo/neopixel.pio",
+   "commit": "6b0755900cfff869224aed92f39333db89b48314",
+   "sha256": "50b7ff27fdf369f2dbd13d7a833e06167b0975e4c5f8b24eb6002a66217eb83a",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "d273864fa67185040f41",
+   "name": "fx_idle",
+   "mc_key": "12f9825ba877e0b00f32",
+   "repo": "kingyoPiyo/RasPico_SHIBAKI_Board",
+   "path": "firmware/fx_capture/fx_capture.pio",
+   "commit": "f9918fdd47684be39944635b6a3f388ea0c0f03a",
+   "sha256": "a7beba8a95f4532e70e0019f48476a6b49d41568b58efdfd29b97a94272bf5eb",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "3060e8c9c079d08536c4",
+   "name": "customtx",
+   "mc_key": "db460a6fc95c3fff358f",
+   "repo": "ChaturVasireddy/hydrophones",
+   "path": "ADC/customtx.pio",
+   "commit": "49b873c00e7383969c481b8149e01f0ca0fd4dc4",
+   "sha256": "23cbc8c0838f262cdbe5b57c0d378aa50a5e3905a0505a40c756cc80b29d794b",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 17
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "bacf379628f38b2096f6",
+   "name": "hsync_1080p",
+   "mc_key": "89a9a3b827f6fe772751",
+   "repo": "DjokiTheKing/MyVGA_lib",
+   "path": "pios/1080p/hsync_1080p.pio",
+   "commit": "d0dea092f184facc726469cc38867f8350e26776",
+   "sha256": "97843a9ec7c15e49eff63bb9e7968e045d3d98e79480ba1e696ab4944a531edc",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "8c5d5e8dd55e998dcb87",
+   "name": "n64_tx",
+   "mc_key": "2f906bb7c4b61bf7db86",
+   "repo": "Jay-Day/RP-Sixty-Four",
+   "path": "src/n64_protocol.pio",
+   "commit": "027fcd8ca439ca4d8de99fae7d4e231b8a49aac1",
+   "sha256": "5b90c53f59525d28f1c04aa743bc41a5220e92edcdf9d429bfffd09b9900ab88",
+   "stratum": "out-other",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "11a04d64f8c26f3e740d",
+   "name": "wiznet_spi_write_read",
+   "mc_key": "ee7acc6f309ace70c3b7",
+   "repo": "aimee0000/WizFi360-SPI-PICO-C",
+   "path": "port/ioLibrary_Driver/src/wizchip_qspi_pio.pio",
+   "commit": "a141d054c54e796300885d0643e4f217c7fe0a92",
+   "sha256": "a16054e9e980237ba55b6092ef2b4e39428b67b6b39edec5d3de070b3d933e4d",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    6,
+    8,
+    9
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "7ad7a6783c4e0be58c07",
+   "name": "stereo_detection",
+   "mc_key": "d56ceb51956cc6f717d9",
+   "repo": "picovox/picovox",
+   "path": "devices/pio/stereo.pio",
+   "commit": "5d3c2a9c1608ce8b7d1c2ff08c8214df9ca9bad7",
+   "sha256": "eb40eab676edff42eda9529987962f24d9367aa5a17c67e3ff487afe6e84cce6",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 1,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "6fb49f6f82346d3cbf91",
+   "name": "i2s_rx",
+   "mc_key": "7fe86935e40a23daeb53",
+   "repo": "0x546/pico-inmp441",
+   "path": "firmware/src/i2s_rx.pio",
+   "commit": "ecdfcae48fffcf49b82268e5c1c36fe6e0b6e0b2",
+   "sha256": "ebf35e3e2d2af5e0baff05708dd46326d73c69ee58eebe744c410f32dad3d38c",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "b093a166934eb51f3f42",
+   "name": "i2sin_left_32",
+   "mc_key": "3e6b7de3c4dacaa44add",
+   "repo": "MakerClassCZ/cp-desktop-lab",
+   "path": "ports/raspberrypi/common-hal/audioi2sin/i2sin_left_32.pio",
+   "commit": "cc2bd281509de8c257571905fb764c546ff82d2b",
+   "sha256": "b96d30280f5b1a6ee071fbfe41b353db92b76ee0c0a0a8f20327899dbc251ef0",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [
+    5
+   ],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 4
+   },
+   "census_class": "exact"
+  },
+  {
+   "key": "b2797a8eb3dd52599aae",
+   "name": "ft_fsi_tx",
+   "mc_key": "017177f410ce5fb71880",
+   "repo": "kuba2k2/piconerd",
+   "path": "src/ctrl/ft-fsi/ft_fsi.pio",
+   "commit": "a562b27f25c23ad245b9c0e9de1da16dac6e2271",
+   "sha256": "3701a2fccde85af24c1cecc2cf71cd0eabf3dee6ed7056ae3218ff1713130e1d",
+   "stratum": "in-pins",
+   "sm0_pins": [
+    8,
+    9
+   ],
+   "stim_pins": [
+    5,
+    6
+   ],
+   "activity": {
+    "pins": 2,
+    "rx_words": 0,
+    "tx_words_pushed": 64
+   },
+   "census_class": "mismatch, explained by a translator-flagged timing difference"
+  }
+ ],
+ "built": 147,
+ "exclusions_seen": {
+  "not translated / not run in Tier B": 54,
+  "`wait gpio`": 54,
+  "waits on an IRQ flag (needs the harness IRQ events)": 31,
+  "stratum out-tx full": 29,
+  "stratum in-rx full": 29,
+  "no observable activity on the recorded pins or RX": 26,
+  "pio_version 1 (RP2350 features)": 18,
+  "stratum out-other full": 12,
+  "more than 30 instructions": 9,
+  "does not fit the 7 analyser pins": 7,
+  "32-bit pin read": 3,
+  "an input pin is also an output of the program (open-drain / bidirectional bus)": 3,
+  "reference PC left the program at cycle 12 (OUT/MOV PC with random data)": 1
+ }
+}

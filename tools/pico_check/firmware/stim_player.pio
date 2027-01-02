@@ -1,0 +1,15 @@
+; Stimulus player of the Kairos pico-check kit (our own program, not a census program).
+; Runs on PIO0 SM1 with the same integer clock divider as the program under test (SM0); both are started
+; with pio_enable_sm_mask_in_sync, so their divided clocks tick on the same system clock edge.
+; Every cycle it shifts the next stimulus byte onto the stimulus pins (OUT group; its pin count is the
+; number of stimulus pins, the unused top bits of the byte are dropped). The side-set drives the trigger /
+; cycle-clock pin: high after even PIO cycles, low after odd ones, so its first rising edge marks SM0's
+; first cycle and every later edge marks one PIO clock (the compare script fits the cycle period to it).
+; Autopull with threshold 32: four cycles per FIFO word. The firmware primes the OSR with an exec'd PULL
+; before enabling, so the first OUT does not find the OSR empty.
+.program stim_player
+.side_set 1
+.wrap_target
+    out pins, 8         side 1
+    out pins, 8         side 0
+.wrap

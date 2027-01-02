@@ -1,0 +1,16 @@
+# Kairos pico-check firmware (RP2040 / Raspberry Pi Pico). Build: see docs/pico-check.md.
+cmake_minimum_required(VERSION 3.13)
+set(PICO_BOARD pico CACHE STRING "board")
+set(PICO_PLATFORM rp2040 CACHE STRING "platform")
+include(pico_sdk_import.cmake)
+project(pico_check C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+
+add_executable(pico_check main.c case_format.c)
+pico_generate_pio_header(pico_check ${CMAKE_CURRENT_LIST_DIR}/stim_player.pio)
+target_compile_options(pico_check PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+target_link_libraries(pico_check pico_stdlib hardware_pio hardware_dma hardware_resets)
+pico_enable_stdio_usb(pico_check 1)
+pico_enable_stdio_uart(pico_check 0)
+pico_add_extra_outputs(pico_check)
